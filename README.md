@@ -4,7 +4,11 @@ Live site: https://www.chartxmr.com
 
 > **Official site and code:** chartxmr.com and this repository are the only official ones. Copies run by others are not reviewed or endorsed, and may have been changed. ChartXMR has no app to install and never asks for a wallet seed, private key or password.
 
-A free XMR/USD and XMR/BTC reference chart built only from decentralized venues: **Bisq, Haveno, Eigenwallet and BasicSwap**. It reads no centralized-exchange prices or feeds for the live price, the BTC/USD conversion or the chart history. The people who post offers set their own prices, and many follow exchange prices when they do (see [Common questions](#common-questions)).
+One Monero price, in USD and BTC, averaged from as many decentralized markets as possible. Today those are **Bisq, RetoSwap (a Haveno network), Eigenwallet and BasicSwap**. THORChain joins once its XMR pool qualifies, Serai is planned, and [other markets are welcome](CONTRIBUTING.md#suggesting-a-source).
+
+ChartXMR takes no prices directly from centralized exchanges. The offers it reads are not isolated from them, though (see [Common questions](#common-questions)). The price shows what decentralized markets are asking and bidding, so it is often higher than exchange prices and isn't meant to match them.
+
+This project is built with the help of AI coding tools. The maintainer directs the work and decides what is published, and the price rules are covered by automated tests.
 
 ## Scope
 Indicative reference only. The price is not executable. ChartXMR is not an exchange, broker, swap, trading, custody or trade-routing service and does not execute transactions. Sources are public, permissionless venues that need no account, invite or partnership. See the site's Terms and Privacy pages in `pages/`.
@@ -39,8 +43,18 @@ Because three venues share one Pi, a Pi outage removes them together. The site t
 ## How the reference is calculated
 The About panel on the site has the full, user-facing explanation. In short:
 
+| Source | Offers used for the dollar price | Price in the BTC view |
+|---|---|---|
+| Bisq | XMR/BTC, converted | its XMR/BTC offers |
+| Eigenwallet | XMR/BTC (sell offers only), converted | its XMR/BTC offers |
+| BasicSwap | XMR/BTC, converted, plus USDT0 and USDC when each has at least 3 offers per side; the median of those readings | its XMR/BTC offers |
+| RetoSwap (Haveno) | USD, USDT, USDC and DAI; the median of the markets that qualify | its XMR/BTC offers |
+| THORChain (not live yet) | its XMR and BTC pools as XMR/BTC, converted | the same pool ratio |
+
+Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD rate described below.
+
 - **Per venue:** the midpoint of best bid and best sell, used only with a two-sided book (up to 2% overlap tolerated; best buy and best sell at most 10% apart, the same limit for BasicSwap, Bisq and each Haveno market). When BasicSwap's best buy and best sell are more than 10% apart, or it has no buys, its price is the average of its two lowest sell offers, so it stays in. BasicSwap's USD price also counts its XMR/USDT0 (Stable) and XMR/USDC (Arc) books (BasicSwap 0.19.4+), each stablecoin = $1, by the Haveno dollar-market rule: a book needs ≥2 offers per side (≥3 per side when BasicSwap also has an XMR/BTC reading, Dec 21 2026) and best buy/sell ≤10% apart, books >15% from the median of BasicSwap's books are dropped, and its USD price is the median of the rest (XMR/BTC converted with the BTC/USD rate counts as one book; two books → their average). Its BTC price is its XMR/BTC reading only; with no usable XMR/BTC book it reports USD only. Eigenwallet lists only asks, so it uses the average of its two lowest maker asks, ignoring dust-size makers (< 0.005 BTC max swap when ≥2 larger makers exist). Makers quoting a max swap of 0 (no XMR available) or running a version below 5.0.0 (which Eigenwallet's own app treats as incompatible) are left out entirely. All four sources ignore offers more than 50% from that source's middle (when ≥3 offers remain); Bisq, Haveno and BasicSwap also ignore offers under 0.5 XMR (when ≥2 larger offers remain on that side).
-- **THORChain (Dec 19 2026):** read on the site's server (not the Pi) from a public THORNode (`THORNODE_URL`, comma-separated fallbacks; default Liquify gateway, then thornode.thorchain.network, then api.redacted.money). Its XMR pool joins the price only once its status is `Available` and it holds at least 10 XMR (`THORCHAIN_MIN_XMR`). Price: XMR/BTC = (pool RUNE ÷ pool XMR) ÷ (BTC pool RUNE ÷ BTC pool BTC), converted to USD with the same BTC/USD rate as the other BTC sources; the 5% outlier check applies like any other source. It is a pool priced partly by arbitrage, not posted offers, so it adds nothing to Depth. Until it qualifies nothing about it is shown. `/api/thorchain/xmr-pool` shows its current status.
+- **THORChain (Dec 19 2026):** read on the site's server (not the Pi) from a public THORNode (`THORNODE_URL`, comma-separated fallbacks; default Liquify gateway, then thornode.thorchain.network, then api.redacted.money). Its XMR pool joins the price only while its status is `Available`, it holds at least 10 XMR (`THORCHAIN_MIN_XMR`), and THORChain reports trading open on both the Monero and Bitcoin chains. Price: XMR/BTC = (pool RUNE ÷ pool XMR) ÷ (BTC pool RUNE ÷ BTC pool BTC), converted to USD with the same BTC/USD rate as the other BTC sources; the 5% outlier check applies like any other source. It is a pool priced partly by arbitrage, not posted offers, so it adds nothing to Depth. Until it qualifies nothing about it is shown. `/api/thorchain/xmr-pool` shows its current status.
 - **Outliers:** with three or more venues reporting, a venue more than 5% from the median is left out (checked independently in USD and BTC).
 - **Reference:** the plain average (equal weight) of the remaining venues. A venue with no fresh reading in the last 10 minutes is left out. Saved candles keep the price as recorded, so a day when a venue was down reflects only the venues that were reporting.
 - **BTC/USD conversion:** two readings of decentralized markets, each the median of its last 10 minutes: the rate implied by Haveno's own offers (USD price ÷ BTC price; its XMR/BTC book needs ≥2 offers per side) and the BTC/USD offers read by the site's own Bisq node. Averaged when within 3% of each other, otherwise Haveno's. With neither in 10 minutes, the latest reading within 30 minutes; never older. No exchange rate is used. If no BTC/USD rate is available, pure XMR/BTC ingest and the BTC chart continue running without interruption.
@@ -51,7 +65,7 @@ The About panel on the site has the full, user-facing explanation. In short:
 
 ## Common questions
 
-**Is this really independent of exchanges?** ChartXMR never reads an exchange. The offers it reads are posted by people and by automated sellers, and many of them watch exchange prices. For example, Eigenwallet's maker software can take a market price from a feed such as Kraken's and add a markup, and Bisq and Haveno let users set a price as a percentage of a market rate. The chart shows what people are asking and bidding on decentralized markets. It doesn't claim that those prices form in isolation.
+**Is this really independent of exchanges?** Not fully, and it doesn't claim to be. ChartXMR's own code never asks an exchange for a price. The offers it reads are posted by people and by automated sellers, and many follow exchange prices. Eigenwallet's maker software can take a market price from a feed such as Kraken's and add a markup. Bisq and Haveno let users price an offer as a percentage of a market rate, and the Bisq and Haveno software that ChartXMR's nodes run fetches that rate from those networks' own price servers, which draw on exchanges. Those offers are counted like any other. The chart shows what people are asking and bidding on decentralized markets. It doesn't claim that those prices form in isolation.
 
 **Is ChartXMR itself decentralized?** No. The markets it reads are. The site is one website run by one operator, so you are trusting its nodes and its code. The code is public so the method can be checked.
 
@@ -64,6 +78,8 @@ The About panel on the site has the full, user-facing explanation. In short:
 **Is the Offer pool total real liquidity?** It is what is listed, not a guarantee. Eigenwallet's part is each maker's largest single swap, the same XMR may be listed on more than one source, and nobody verifies that an offer can be filled.
 
 **What if someone posts a fake offer?** Offers under 0.5 XMR and offers far from the rest are ignored when enough others remain, a book that is too wide or crossed isn't used, and with three or more sources a source more than 5% from the median is left out. This limits manipulation of thin books. It doesn't make it impossible, and with only two sources reporting there is no such check.
+
+**How is a THORChain pool priced?** A pool has no offers. It holds two coins, and its price is the ratio between them, so ChartXMR divides RUNE per XMR by RUNE per BTC. A small pool can be moved by a small trade until traders correct it. The pool leaves the price when trading is halted, and the 5% check applies to it like any other source.
 
 **What is the weakest point?** The BTC/USD rate. Most sources quote XMR in BTC, and the rate comes from RetoSwap's and Bisq's offers. When only one of them reports, an error in that rate moves every converted dollar price together, and comparing the sources can't reveal it. The BTC view is not affected.
 
@@ -111,6 +127,9 @@ You can run a modified copy under the license below. Before you publish it:
 - Follow the terms of any source you read and the laws that apply to you, including financial, privacy, tax and sanctions rules. You are responsible for your own copy.
 
  A new copy starts with the bundled Bisq history only; ChartXMR's recorded bars from December 3, 2026 are not in this repository.
+
+## Contact
+[@chartxmr](mailto:@chartxmr) or [@chartxmr on X](https://x.com/chartxmr).
 
 ## License
 The code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). If you run a modified version for others over a network, the license requires you to offer them its source code. There is no warranty.

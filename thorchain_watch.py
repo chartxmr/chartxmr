@@ -73,6 +73,26 @@ def btc_per_xmr(xmr_pool: Any, btc_pool: Any) -> float | None:
     return v if 0 < v < 1 else None
 
 
+def trading_open(inbound: Any, chains: tuple[str, ...]) -> tuple[bool, str]:
+    """(True, "") only when every chain is listed and not halted or paused.
+
+    THORNode keeps a pool's status at "Available" while trading on its chain is
+    halted, and its balances then stop following the market. So the price also
+    needs GET /thorchain/inbound_addresses to show trading open on both chains
+    it uses. Anything missing or unreadable counts as not open.
+    """
+    if not isinstance(inbound, list):
+        return False, "trading status unavailable"
+    by = {str(x.get("chain") or "").upper(): x for x in inbound if isinstance(x, dict)}
+    for chain in chains:
+        row = by.get(chain.upper())
+        if row is None:
+            return False, f"{chain} is not listed for trading"
+        if row.get("halted") is not False or row.get("global_trading_paused") or row.get("chain_trading_paused"):
+            return False, f"trading is halted on {chain}"
+    return True, ""
+
+
 async def _get_json(client: Any, url: str) -> tuple[int, Any]:
     # Liquify asks public users to send an x-client-id header (THORChain dev docs).
     r = await client.get(url, headers={"Accept": "application/json", "x-client-id": "chartxmr"})
@@ -116,8 +136,15 @@ async def fetch_price(client: Any, base_urls: list[str], asset: str, min_xmr: fl
         else:
             rec = parse_pool(data, min_xmr)
             if rec["usable"]:
+                try:
+                    _, inbound = await _get_json(client, base + "/thorchain/inbound_addresses")
+                except Exception:
+                    inbound = None
+                is_open, why = trading_open(inbound, (asset.split(".", 1)[0], "BTC"))
                 b = btc_per_xmr(data, btc)
-                if b is None:
+                if not is_open:
+                    rec.update(usable=False, why=why)
+                elif b is None:
                     rec.update(usable=False, why="BTC pool unavailable, no XMR/BTC price")
                 else:
                     rec["btc_per_xmr"] = round(b, 8)

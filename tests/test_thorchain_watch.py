@@ -67,6 +67,7 @@ class _Multi:
 def test_fetch_price_ten_xmr_is_enough_and_falls_back():
     c = _Multi({"https://a/thorchain/pool/BTC.BTC": RuntimeError("dns"),
                 "https://b/thorchain/pool/XMR.XMR": _R(200, pool(xmr=10, rune=50000)),
+                "https://b/thorchain/inbound_addresses": _R(200, [{"chain": "BTC", "halted": False}, {"chain": "XMR", "halted": False}]),
                 "https://b/thorchain/pool/BTC.BTC": _R(200, btcpool())})
     r = asyncio.run(tw.fetch_price(c, ["https://a", "https://b/"], "XMR.XMR", 10))
     assert r["usable"] is True and abs(r["btc_per_xmr"] - round(5000 / 600000, 8)) < 1e-12
@@ -97,3 +98,23 @@ def test_all_nodes_down_lists_them():
     c = _Multi({"https://a/thorchain/pool/BTC.BTC": _R(400), "https://b/thorchain/pool/BTC.BTC": RuntimeError("x")})
     r = asyncio.run(tw.fetch_price(c, ["https://a", "https://b"], "XMR.XMR", 10))
     assert "no THORNode answered" in r["why"] and "a: HTTP 400" in r["why"]
+
+
+def _live(inbound):
+    c = _Multi({"https://b/thorchain/pool/XMR.XMR": _R(200, pool(xmr=50, rune=250000)),
+                "https://b/thorchain/pool/BTC.BTC": _R(200, btcpool()),
+                "https://b/thorchain/inbound_addresses": inbound})
+    return asyncio.run(tw.fetch_price(c, ["https://b"], "XMR.XMR", 10))
+
+def test_halted_or_unknown_trading_keeps_the_pool_out():
+    btc = {"chain": "BTC", "halted": False}
+    assert _live(_R(200, [btc, {"chain": "XMR", "halted": False}]))["usable"] is True
+    for bad in ([btc, {"chain": "XMR", "halted": True}],
+                [btc, {"chain": "XMR", "halted": False, "chain_trading_paused": True}],
+                [{"chain": "BTC", "halted": False, "global_trading_paused": True}, {"chain": "XMR", "halted": False}],
+                [{"chain": "BTC", "halted": True}, {"chain": "XMR", "halted": False}],
+                [btc], [], {"error": "x"}):
+        r = _live(_R(200, bad))
+        assert r["usable"] is False and "btc_per_xmr" not in r, bad
+    assert _live(_R(500))["usable"] is False
+    assert _live(RuntimeError("down"))["usable"] is False
