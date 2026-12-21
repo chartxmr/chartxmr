@@ -2,6 +2,8 @@
 
 Live site: https://www.chartxmr.com
 
+> **Official site and code:** chartxmr.com and this repository are the only official ones. Copies run by others are not reviewed or endorsed, and may have been changed. ChartXMR has no app to install and never asks for a wallet seed, private key or password.
+
 A free XMR/USD and XMR/BTC reference chart built only from decentralized venues: **Bisq, Haveno, Eigenwallet and BasicSwap**. It uses no centralized-exchange prices or feeds for the live price, the BTC/USD conversion or the chart history.
 
 ## Scope
