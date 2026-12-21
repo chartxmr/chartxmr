@@ -95,6 +95,8 @@ You can run a modified copy under the license below. Before you publish it:
 ## License
 The code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). If you run a modified version for others over a network, the license requires you to offer them its source code. There is no warranty.
 
+**Use the code at your own risk.** To the fullest extent the law allows, the creator and contributors of ChartXMR are not liable for anything that you or anyone else does with this code, or for any loss, damage or claim that comes from copying, changing, running, sharing or selling it. Sections 15 and 16 of the license set out the full terms.
+
 ChartXMR shows prices for reference only. Nothing in this repository is financial, legal or tax advice, and nothing here places trades or holds funds.
 
 The ChartXMR name and logo (`static/logo-mark.png`, the `static/icon-*`, `static/favicon*` and `static/apple-touch-icon.png` files) are not covered by that license; see [TRADEMARKS.md](TRADEMARKS.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
