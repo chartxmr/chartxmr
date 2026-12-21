@@ -302,7 +302,7 @@ MAX_BOOK_CROSS = 0.02
 # to 10%. The Dec 11 scan had Haveno USD 8.96% wide, USDT-TRC20 7.95%, DAI 5.75%,
 # USDC 5.54%, USDT-ERC20 4.31%, XMR/BTC 1.66%; a 5% limit would have dropped most
 # of Haveno's dollar markets. A 10%-wide book's middle can be off by at most 5%,
-# inside the site's 15% outlier check, and the site takes the median of sources.
+# the same as the site's 5% outlier check, and the site averages the sources.
 # Other-currency rates keep their stricter FIAT_MAX_SPREAD (they scale every
 # price shown in that currency with nothing to cross-check them).
 MAX_BOOK_WIDTH = 0.10

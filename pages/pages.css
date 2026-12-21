@@ -1,3 +1,4 @@
+@font-face{font-family:"Geist";src:url(/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/GeistMono-Regular.woff2) format("woff2")}
 @font-face{font-family:"Geist Mono";font-weight:500 700;font-style:normal;font-display:swap;src:url(/fonts/GeistMono-Medium.woff2) format("woff2")}
 *{box-sizing:border-box}
@@ -29,3 +30,17 @@ pre{background:#0d0d0d;border:1px solid #222;border-radius:6px;padding:12px;over
 h2{display:flex;align-items:center;gap:12px}h2::after{content:"";flex:1 1 auto;border-top:1px solid #262626}
 
 main a{overflow-wrap:anywhere}
+
+/* Same font, sizes and colours as the About panel on the chart. */
+body{font:13.5px/1.6 "Geist",system-ui,-apple-system,sans-serif;letter-spacing:-.01em}
+main{max-width:600px}
+nav{font-size:13px;border-bottom:0;padding-bottom:0;margin-bottom:24px}
+h1{font-size:20px;letter-spacing:-.01em;margin-bottom:4px}
+h2{display:block;font-size:14px;letter-spacing:0;margin:24px 0 6px}h2::after{content:none}
+p,li{color:#a8a8a8}
+.lede{font-size:14px;color:#c4c4c4}
+.muted{font-size:12.5px;color:#8f8f8f}
+strong{color:#e6e6e6}
+ul,ol{padding-left:18px}
+code{font-size:12px}
+main p a,main li a{color:#9e9eff;text-decoration-color:currentColor}

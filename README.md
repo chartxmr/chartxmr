@@ -4,7 +4,7 @@ Live site: https://www.chartxmr.com
 
 > **Official site and code:** chartxmr.com and this repository are the only official ones. Copies run by others are not reviewed or endorsed, and may have been changed. ChartXMR has no app to install and never asks for a wallet seed, private key or password.
 
-A free XMR/USD and XMR/BTC reference chart built only from decentralized venues: **Bisq, Haveno, Eigenwallet and BasicSwap**. It uses no centralized-exchange prices or feeds for the live price, the BTC/USD conversion or the chart history.
+A free XMR/USD and XMR/BTC reference chart built only from decentralized venues: **Bisq, Haveno, Eigenwallet and BasicSwap**. It reads no centralized-exchange prices or feeds for the live price, the BTC/USD conversion or the chart history. The people who post offers set their own prices, and many follow exchange prices when they do (see [Common questions](#common-questions)).
 
 ## Scope
 Indicative reference only. The price is not executable. ChartXMR is not an exchange, broker, swap, trading, custody or trade-routing service and does not execute transactions. Sources are public, permissionless venues that need no account, invite or partnership. See the site's Terms and Privacy pages in `pages/`.
@@ -47,7 +47,27 @@ The About panel on the site has the full, user-facing explanation. In short:
 - **Currencies:** USD and BTC only.
 - **BTC view:** the average of the venues' own XMR/BTC prices. No conversion is needed.
 - **Source lines and gap history:** each source's median price per UTC hour is archived (`xmr_hourly_sources`, from Dec 3 2026; Bisq only from the site's own node). The archive also gives the hourly gap between the highest and lowest included source (same 5% check as the live price). It is not shown on the chart. Endpoint `/sources/history`.
-- **Chart history:** daily bars from 2016 through November 30, 2026 come from Bisq's public trade history (converted with Bisq's own BTC/USD trades) and are bundled permanently in `static/bisq-history.json` (SHA-256 verified, zero runtime dependency on `markets.bisq.network`). From December 3, 2026 each daily bar opens at the previous close and tracks the high, low and close of the live four-venue price (ignoring single readings >20% from that day's median; closed days require ≥20 UTC hours of coverage). These bars are recorded live, one day at a time. Open offers are not archived anywhere, so this history cannot be recreated later.
+- **Chart history:** daily bars from 2016 through November 30, 2026 come from Bisq's public trade history (converted with Bisq's own BTC/USD trades) and are bundled permanently in `static/bisq-history.json` (SHA-256 verified, zero runtime dependency on `markets.bisq.network`). From December 3, 2026 each daily bar opens at the previous close and tracks the high, low and close of the live four-venue price (ignoring single readings >20% from that day's median; closed days require ≥20 UTC hours of coverage). These bars are recorded live, one day at a time. No public archive of these offers is known, so this history could not be rebuilt later.
+
+## Common questions
+
+**Is this really independent of exchanges?** ChartXMR never reads an exchange. The offers it reads are posted by people and by automated sellers, and many of them watch exchange prices. For example, Eigenwallet's maker software can take a market price from a feed such as Kraken's and add a markup, and Bisq and Haveno let users set a price as a percentage of a market rate. The chart shows what people are asking and bidding on decentralized markets. It doesn't claim that those prices form in isolation.
+
+**Is ChartXMR itself decentralized?** No. The markets it reads are. The site is one website run by one operator, so you are trusting its nodes and its code. The code is public so the method can be checked.
+
+**Why is the price different from an exchange?** Decentralized offers often carry a premium, one source is sell-only, books are thin, and dollar prices depend on a BTC/USD rate that also comes from decentralized offers.
+
+**How is Eigenwallet priced without buy offers?** The two lowest sell offers are averaged. Makers with nothing to sell, an incompatible version, a very small limit (when at least two larger makers exist) or a price more than 50% from the maker median are left out. Being sell-only, it tends to sit a little above a midpoint, which raises the average slightly.
+
+**Why does the Offer pool's midpoint differ from the price?** The price is the average of each source's own price. The Offer pool's midpoint is halfway between the single best buy and the single best sell offer across all sources. When a best buy on one source is above a best sell on another, the page says the sources differ.
+
+**Is the Offer pool total real liquidity?** It is what is listed, not a guarantee. Eigenwallet's part is each maker's largest single swap, the same XMR may be listed on more than one source, and nobody verifies that an offer can be filled.
+
+**What if someone posts a fake offer?** Offers under 0.5 XMR and offers far from the rest are ignored when enough others remain, a book that is too wide or crossed isn't used, and with three or more sources a source more than 5% from the median is left out. This limits manipulation of thin books. It doesn't make it impossible, and with only two sources reporting there is no such check.
+
+**What is the weakest point?** The BTC/USD rate. Most sources quote XMR in BTC, and the rate comes from RetoSwap's and Bisq's offers. When only one of them reports, an error in that rate moves every converted dollar price together, and comparing the sources can't reveal it. The BTC view is not affected.
+
+**Does every source count the same?** Yes, whatever its size. This keeps one large book from deciding the price, and it also gives a small book more influence than its volume.
 
 ## Files
 - `app.py`: FastAPI app with venue adapters, aggregator, daily candles, Supabase persistence, endpoints and security headers.
