@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 ChartXMR
+"""Read-only loopback gateway for ChartXMR's Tor v3 .onion Hidden Service.
+
+Binds strictly to 127.0.0.1:8088 behind Tor's HiddenServicePort 80.
+Security & DoS properties:
+  * GET and HEAD only (405 on everything else; /api/* is never reachable).
+  * Strict exact path allowlist + canonicalized query parameters so random query
+    strings over Tor can never bust the cache (entire cache keyspace < 35 keys).
+  * Single-flight lock per cache key + short in-memory TTLs so a Tor flood
+    produces at most 1 upstream HTTPS request per TTL window.
+  * Zero visitor access logs, zero cookies forwarded, zero secrets or local node
+    access (runs under systemd DynamicUser=yes, ProtectHome=true).
+"""
+from __future__ import annotations
+
+import os
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+
+UPSTREAM_URL = (os.environ.get("UPSTREAM_URL") or "https://www.chartxmr.com").strip().rstrip("/")
+LISTEN_HOST = (os.environ.get("ONION_LISTEN_HOST") or "127.0.0.1").strip()
+LISTEN_PORT = int(os.environ.get("ONION_LISTEN_PORT") or "8088")
+UPSTREAM_TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT") or "12.0")
+
+# Exact allowlist of public read-only paths and their in-memory cache TTL (seconds).
+STATIC_TTL = 3600.0
+PAGE_TTL = 60.0
+ALLOWED_PATHS: dict[str, float] = {
+    "/": PAGE_TTL,
+    "/lite": 12.0,
+    "/lite/30d": 12.0,
+    "/lite/90d": 12.0,
+    "/lite/1y": 12.0,
+    "/lite/all": 12.0,
+    "/lite/btc": 12.0,
+    "/lite/btc/30d": 12.0,
+    "/lite/btc/90d": 12.0,
+    "/lite/btc/1y": 12.0,
+    "/lite/btc/all": 12.0,
+    "/quotes": 8.0,
+    "/candles": 60.0,
+    "/history": 45.0,
+    "/sources/history": 300.0,
+    "/health": 15.0,
+    "/terms": PAGE_TTL,
+    "/privacy": PAGE_TTL,
+    "/pages.css": STATIC_TTL,
+    "/robots.txt": STATIC_TTL,
+    "/manifest.webmanifest": STATIC_TTL,
+    "/vendor/lightweight-charts-5.0.8.js": STATIC_TTL,
+    "/favicon.ico": STATIC_TTL,
+    "/favicon-16.png": STATIC_TTL,
+    "/favicon-32.png": STATIC_TTL,
+    "/favicon-48.png": STATIC_TTL,
+    "/apple-touch-icon.png": STATIC_TTL,
+    "/apple-touch-icon-precomposed.png": STATIC_TTL,
+    "/icon-192.png": STATIC_TTL,
+    "/icon-512.png": STATIC_TTL,
+    "/icon-maskable-512.png": STATIC_TTL,
+    "/logo-mark.png": STATIC_TTL,
+}
+
+BASE_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), browsing-topics=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
+}
+
+_CACHE: dict[str, tuple[float, int, dict[str, str], bytes]] = {}
+_CACHE_LOCK = threading.Lock()
+_KEY_LOCKS: dict[str, threading.Lock] = {}
+_CLIENT: httpx.Client | None = None
+
+
+def canonical_target(raw_target: str) -> tuple[str, float] | None:
+    """Validate and canonicalize an incoming path+query into a bounded cache key."""
+    parts = urlsplit(raw_target)
+    path = parts.path or "/"
+    if len(path) > 1 and path.endswith("/"):
+        path = path.rstrip("/")
+    ttl = ALLOWED_PATHS.get(path)
+    if ttl is None:
+        return None
+    qs = parse_qs(parts.query, keep_blank_values=False)
+    if path == "/candles":
+        unit = (qs.get("unit") or ["usd"])[0].lower()
+        unit = unit if unit in ("usd", "btc", "eur", "gbp", "cad", "aud", "chf", "jpy") else "usd"
+        return f"/candles?limit=10000&unit={unit}", ttl
+    if path == "/history":
+        pair = (qs.get("pair") or ["XMR/USD"])[0].upper()
+        if pair not in ("XMR/USD", "XMR/BTC"):
+            pair = "XMR/USD"
+        src = (qs.get("source") or [""])[0]
+        src = "aggregate" if src == "aggregate" else ""
+        q = f"pair={pair}&limit=2000" + (f"&source={src}" if src else "")
+        return f"/history?{q}", ttl
+    return path, ttl
+
+
+def _key_lock(key: str) -> threading.Lock:
+    with _CACHE_LOCK:
+        lock = _KEY_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _KEY_LOCKS[key] = lock
+        return lock
+
+
+def fetch_cached(key: str, ttl: float) -> tuple[int, dict[str, str], bytes]:
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit and hit[0] > now:
+            return hit[1], hit[2], hit[3]
+
+    lock = _key_lock(key)
+    with lock:
+        now = time.monotonic()
+        with _CACHE_LOCK:
+            hit = _CACHE.get(key)
+            if hit and hit[0] > now:
+                return hit[1], hit[2], hit[3]
+
+        assert _CLIENT is not None
+        try:
+            resp = _CLIENT.get(UPSTREAM_URL + key)
+        except Exception:
+            # Serve stale entry briefly if upstream had a transient hiccup.
+            with _CACHE_LOCK:
+                if hit:
+                    return hit[1], hit[2], hit[3]
+            body = b'{"detail":"Upstream temporarily unavailable"}'
+            return 502, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}, body
+
+        headers: dict[str, str] = {}
+        ct = resp.headers.get("content-type")
+        if ct:
+            headers["Content-Type"] = ct
+        csp = resp.headers.get("content-security-policy")
+        if csp:
+            headers["Content-Security-Policy"] = csp
+        else:
+            headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        cc = resp.headers.get("cache-control") or ""
+        headers["Cache-Control"] = "no-store" if ("no-store" in cc or resp.status_code >= 400) else "no-cache"
+
+        status = resp.status_code
+        body = resp.content
+        if 200 <= status < 300 and "no-store" not in cc:
+            with _CACHE_LOCK:
+                if len(_CACHE) > 64:
+                    _CACHE.clear()
+                _CACHE[key] = (time.monotonic() + ttl, status, headers, body)
+        return status, headers, body
+
+
+class OnionGatewayHandler(BaseHTTPRequestHandler):
+    server_version = "ChartXMROnion/1.0"
+    sys_version = ""
+    timeout = 15
+
+    def log_message(self, fmt: str, *args: object) -> None:
+        # Privacy by design: never log visitor requests or timestamps.
+        return
+
+    def _reject(self, code: int, msg: bytes) -> None:
+        self.send_response(code)
+        for k, v in BASE_HEADERS.items():
+            self.send_header(k, v)
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(msg)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(msg)
+
+    def _handle_read(self) -> None:
+        resolved = canonical_target(self.path)
+        if resolved is None:
+            self._reject(404, b"Not found\n")
+            return
+        key, ttl = resolved
+        status, headers, body = fetch_cached(key, ttl)
+        self.send_response(status)
+        for k, v in BASE_HEADERS.items():
+            self.send_header(k, v)
+        for k, v in headers.items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_GET(self) -> None:  # noqa: N802
+        self._handle_read()
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        self._handle_read()
+
+    def do_POST(self) -> None:  # noqa: N802
+        self._reject(405, b"Method not allowed (read-only mirror)\n")
+
+    do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_POST
+
+
+def main() -> int:
+    global _CLIENT
+    if LISTEN_HOST not in ("127.0.0.1", "::1", "localhost") and os.environ.get("ALLOW_NON_LOOPBACK") != "1":
+        print(f"Refusing to bind onion gateway to non-loopback address {LISTEN_HOST}", file=sys.stderr)
+        return 2
+    _CLIENT = httpx.Client(
+        timeout=httpx.Timeout(UPSTREAM_TIMEOUT),
+        follow_redirects=True,
+        headers={"User-Agent": "ChartXMROnionMirror/1.0 (+read-only-tor-hidden-service)"},
+        limits=httpx.Limits(max_connections=8, max_keepalive_connections=4),
+    )
+    server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), OnionGatewayHandler)
+    server.daemon_threads = True
+    print(f"ChartXMR read-only onion gateway listening on http://{LISTEN_HOST}:{LISTEN_PORT} -> {UPSTREAM_URL}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        _CLIENT.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

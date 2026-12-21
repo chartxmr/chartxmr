@@ -1,0 +1,2821 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 ChartXMR
+import asyncio, os, math, base64, statistics, json
+from datetime import datetime,timezone,timedelta
+from contextlib import asynccontextmanager
+from pathlib import Path
+import httpx, aiosqlite, secrets, hashlib, re
+# Every outbound request identifies the site, so a venue operator can tell what
+# the traffic is and how to reach us. Set SITE_URL when the domain changes.
+SITE_URL=(os.environ.get("SITE_URL") or "https://www.chartxmr.com").rstrip("/")
+USER_AGENT="XMRReferenceChart/1.0 (+"+SITE_URL+"/terms; read-only public price reference)"
+def _clean_onion_url(raw):
+ v=(raw or "").strip().rstrip("/")
+ if not v:return ""
+ if not v.startswith(("http://","https://")):v="http://"+v
+ return v if re.fullmatch(r"https?://[a-z2-7]{56}\.onion(?::\d{1,5})?",v,re.I) else ""
+ONION_URL=_clean_onion_url(os.environ.get("ONION_URL"))
+from fastapi import FastAPI,Query,Request,Header,HTTPException
+from fastapi.responses import HTMLResponse,Response,RedirectResponse,JSONResponse
+from pydantic_settings import BaseSettings,SettingsConfigDict
+class Settings(BaseSettings):
+ model_config=SettingsConfigDict(env_file=".env",extra="ignore")
+ supabase_url:str=""
+ supabase_service_role_key:str=""
+ poll_interval_seconds:int=60;http_timeout_seconds:float=10;database_path:str="/tmp/prices.db"
+ bisq_enabled:bool=True;basicswap_enabled:bool=False;basicswap_url:str="http://127.0.0.1:12700";basicswap_ingest_key:str="";eigenwallet_enabled:bool=True;haveno_enabled:bool=True
+ # Dec 19 2026: THORChain's XMR pool joins the price once it is Available and holds 10+ XMR.
+ # Dec 19 2026: Morphit reader, OFF until MORPHIT_ENABLED=1. Fixed-price XMR orders only.
+ morphit_enabled:bool=False;morphit_url:str="https://morphit.io";morphit_min_offers:int=3
+ thorchain_enabled:bool=True;thornode_url:str="https://gateway.liquify.com/chain/thorchain_api,https://thornode.thorchain.network,https://api.redacted.money";thorchain_xmr_asset:str="XMR.XMR";thorchain_min_xmr:float=10.0
+s=Settings();C=None;A=None;task=None
+def ts():return datetime.now(timezone.utc).isoformat()
+def quote(src,pair,bid=None,ask=None,last=None,currency="USD",status="ok",error=None,extra=None):return dict(provider=src,pair=pair,bid=bid,ask=ask,last=last,currency=currency,status=status,error=error,timestamp=ts(),extra=extra or {})
+def positive_number(*values):
+ for value in values:
+  try:
+   number=float(value)
+   if math.isfinite(number) and number>0:return number
+  except (TypeError,ValueError):pass
+ return None
+# Venue liquidity reported by the Pi: XMR on each side of the book and how much
+# sits within 5% of the venue midpoint. Only known numeric keys are kept.
+LIQUIDITY_KEYS=("ask_xmr","bid_xmr","ask_xmr_5pct","bid_xmr_5pct","ask_xmr_2pct","bid_xmr_2pct","ask_offers","bid_offers","largest_xmr","largest_ask_xmr")
+def clean_liquidity(value):
+ if not isinstance(value,dict):return None
+ out={}
+ for k in LIQUIDITY_KEYS:
+  v=positive_number(value.get(k))
+  if v is not None and v<1e7:out[k]=round(v,4)
+ if out:
+  for k in ("bid_buckets","ask_buckets"):
+   v=value.get(k)
+   if isinstance(v,list) and 0<len(v)<=DEPTH_SOURCE_BUCKETS and all(isinstance(x,(int,float)) and not isinstance(x,bool) and math.isfinite(x) and 0<=x<1e7 for x in v):out[k]=[round(float(x),4) for x in v]
+  step=value.get("bucket_step_pct")
+  if isinstance(step,(int,float)) and not isinstance(step,bool) and 0<step<=2 and ("bid_buckets" in out or "ask_buckets" in out):out["bucket_step_pct"]=float(step)
+  else:out.pop("bid_buckets",None);out.pop("ask_buckets",None)
+  for k in ("best_bid_off","best_ask_off"):
+   v=value.get(k)
+   if isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and abs(v)<0.5:out[k]=round(float(v),6)
+ basis=value.get("basis")
+ if out and isinstance(basis,str):out["basis"]=basis[:60]
+ return out or None
+# Dec 11 2026. Each source's Pi summary carries XMR per
+# 0.25% slice of distance from that source's own middle (bid/ask_buckets). The
+# site lines them up against one centre price: a slice centred d% from a source
+# priced p sits at p*(1-+d) and is counted in the DEPTH_ROW_PCT row of its
+# distance from the centre, out to DEPTH_MAX_PCT. Only sources in the price are
+# shown. Display only: nothing here feeds the price.
+# Dec 14 2026: the centre is the middle of the best buy and best sell
+# offer across those sources, not the headline price. The headline averages in
+# sell-only prices (Eigenwallet, BasicSwap's fallback), which can put it above the
+# cheapest real sell offer and draw every buy offer too far away (Dec 14: headline
+# $355.29, best buy $350.50, best sell $353.00). With one side missing, the
+# headline price is the centre as before. "reference" keeps the headline price.
+DEPTH_SOURCE_BUCKETS=60
+DEPTH_ROW_PCT=0.5
+DEPTH_MAX_PCT=5.0
+def depth_view(contributors,quotes,reference):
+ if not positive_number(reference):return None
+ rows=int(round(DEPTH_MAX_PCT/DEPTH_ROW_PCT));qby={str(q.get("provider")):q for q in quotes or [] if isinstance(q,dict)}
+ books=[];best_bid=None;best_ask=None
+ for c in contributors or []:
+  name=str(c.get("provider") or "");price=positive_number(c.get("price"))
+  liq=((qby.get(name) or {}).get("extra") or {}).get("liquidity")
+  if not price or not isinstance(liq,dict):continue
+  step=positive_number(liq.get("bucket_step_pct"))
+  if not step:continue
+  books.append((name,price,liq,step))
+  for key,side in (("best_bid_off","bid"),("best_ask_off","ask")):
+   off=liq.get(key)
+   if isinstance(off,(int,float)) and not isinstance(off,bool):
+    p=price*(1+off)
+    if side=="bid" and (best_bid is None or p>best_bid["price"]):best_bid={"price":round(p,2),"provider":name}
+    if side=="ask" and (best_ask is None or p<best_ask["price"]):best_ask={"price":round(p,2),"provider":name}
+ if not books:return None
+ centre=(best_bid["price"]+best_ask["price"])/2 if best_bid and best_ask else float(reference)
+ venues={}
+ for name,price,liq,step in books:
+  side_rows={"bid":[0.0]*rows,"ask":[0.0]*rows}
+  for side,key,sign in (("bid","bid_buckets",-1),("ask","ask_buckets",1)):
+   for i,x in enumerate(liq.get(key) or []):
+    if not x:continue
+    at=price*(1+sign*(i+0.5)*step/100)
+    dist=(at/centre-1)*100*sign
+    r=int(max(dist,0.0)/DEPTH_ROW_PCT)
+    if r<rows:side_rows[side][r]+=float(x)
+  upto="max swap" in str(liq.get("basis") or "")
+  venues[name]={"bid":[round(v,4) for v in side_rows["bid"]],"ask":[round(v,4) for v in side_rows["ask"]],"up_to":upto}
+  la=positive_number(liq.get("largest_ask_xmr"))
+  if la:venues[name]["largest_ask"]=round(la,4)
+ return {"row_pct":DEPTH_ROW_PCT,"max_pct":DEPTH_MAX_PCT,"reference":round(float(reference),4),"centre":round(centre,4),"centre_basis":("best_offers" if best_bid and best_ask else "price"),"venues":venues,"best_bid":best_bid,"best_ask":best_ask}
+def exception_text(exc):
+ detail=str(exc).strip()
+ return type(exc).__name__+((": "+detail) if detail else "")
+# No centralized exchange data is used: chart history comes from bundled Bisq
+# trade history and BTC/USD conversion comes from P2P offer books. Centralized
+# exchanges are excluded from live pricing, conversion, and forward-looking bars.
+CEX_EXCLUDED=("Kraken","Coinbase","Bitfinex")
+def is_cex_excluded(provider):
+ return str(provider) in CEX_EXCLUDED
+# A venue whose average sits further than this from the median of all venues is
+# dropped from the benchmark (needs >=3 venues, otherwise there is no majority to
+# compare against). Applied to both the displayed and the fresh/candle benchmark.
+OUTLIER_MAX_DEVIATION=0.05  # Dec 11 2026: 5% (briefly 3%), was 15%
+def split_outlier_venues(prices):
+ """prices: {venue: average USD price}. Returns (kept, dropped) where dropped is a
+ list of {provider, price, median, deviation_pct}."""
+ if len(prices)<3:return dict(prices),[]
+ med=statistics.median(prices.values());kept={};dropped=[]
+ for name,price in prices.items():
+  deviation=abs(price/med-1) if med>0 else 0
+  if deviation<=OUTLIER_MAX_DEVIATION:kept[name]=price
+  else:dropped.append({"provider":name,"price":price,"median":med,"deviation_pct":round(100*deviation,2)})
+ return kept,dropped
+# Per-venue offer/maker counts are recorded for metadata and open-offer depth
+# summaries only; every qualifying venue counts equally in the reference average.
+DEPTH_UNKNOWN_PROVIDERS={"Haveno"}
+# Where each venue's price is natively quoted, and where USD comes from.
+CONVERSION_DISCLOSURE={
+ "native_pairs":{"Bisq":"XMR/BTC","BasicSwap":"XMR/BTC","Eigenwallet":"XMR/BTC","Haveno":"XMR/USD + XMR/BTC"},
+ "btc_usd_sources":["Haveno (implied from its XMR/USD and XMR/BTC books, 10-min median)","Bisq BTC/USD offer book from the site's own Bisq node (10-min median; averaged with Haveno when within 3%)","Latest reading of either within 30 minutes"],
+ "note":"XMR prices are read from decentralized sources. Bisq, BasicSwap and Eigenwallet quote XMR in BTC, so their USD estimate uses a BTC/USD rate from offers on decentralized markets: RetoSwap's (Haveno) implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers, each the median of its last 10 minutes, averaged when within 3% of each other (otherwise RetoSwap's). With neither in 10 minutes, the latest reading within 30 minutes is used; older rates are never used. No centralized exchange APIs or price feeds are used. The XMR/BTC view uses each source's own XMR/BTC price without USD conversion.",
+}
+HAVENO_TRUSTED_BASIS={"daemon_orderbook_midpoint","median of Haveno dollar-market midpoints"}
+def reference_price(values):
+ vals=[float(v) for v in values if positive_number(v)]
+ return statistics.fmean(vals) if vals else None
+def quote_depth(x):
+ ex=x.get("extra") or {}
+ # Only trust Haveno counts when read from a local RetoSwap daemon's full book.
+ if x.get("provider") in DEPTH_UNKNOWN_PROVIDERS and ex.get("basis") not in HAVENO_TRUSTED_BASIS:return None
+ b=positive_number(ex.get("bid_offer_count"));a=positive_number(ex.get("ask_offer_count"))
+ if b or a:return int((b or 0)+(a or 0))
+ for key in ("maker_count","matched_offers","parsed_price_count"):
+  v=positive_number(ex.get(key))
+  if v:return int(v)
+ return None
+# All four venues count equally when reporting. Bisq, Haveno and BasicSwap
+# contribute a bid/ask midpoint. Eigenwallet's atomic-swap protocol only lists
+# makers selling XMR (no bids), so its price is the average of its two lowest
+# non-dust maker asks (after >50% far-maker filtering), labelled via price_basis.
+ASK_ONLY_PROVIDERS={"Eigenwallet"}
+# Dec 11 2026: when BasicSwap's book is too wide (or has no buy offers), the Pi
+# sends the average of its two lowest sell offers with price_basis "sell_only".
+SELL_ONLY_TEXT="average of the two lowest sell offers (no usable buy side)"
+# Dec 11 2026: BasicSwap's stablecoin books (USDT0 on Stable,
+# USDC on Arc), each counted at $1, count equally with its XMR/BTC book, by the
+# rule Haveno's dollar markets use: drop any book more than 15% from the median
+# of BasicSwap's books, then take the median of the rest (two books: their
+# average). If none are left, the XMR/BTC book alone. BasicSwap's BTC price stays
+# its own XMR/BTC reading; with no XMR/BTC reading it has no BTC price.
+BASICSWAP_DOLLAR_BOOKS=("USDT0 (Stable)","USDC (Arc)")
+DOLLAR_BOOK_MIN_WITH_BTC=3  # Dec 21 2026: offers per side a stablecoin book needs next to an XMR/BTC reading
+def clean_dollar_books(raw):
+ out={}
+ if not isinstance(raw,dict):return out
+ for name in BASICSWAP_DOLLAR_BOOKS:
+  b=raw.get(name)
+  mid=positive_number(b.get("mid")) if isinstance(b,dict) else None
+  if mid and math.isfinite(mid) and 10<mid<100000:
+   out[name]={k:b.get(k) for k in ("mid","bid","ask","bid_count","ask_count") if isinstance(b.get(k),(int,float)) and not isinstance(b.get(k),bool)}
+ return out
+def basicswap_dollar_price(values):
+ vals=[float(v) for v in values if positive_number(v)]
+ if not vals:return None
+ center=statistics.median(vals)
+ kept=[v for v in vals if abs(v/center-1)<=0.15]
+ return statistics.median(kept) if kept else vals[0]
+def sell_only_extra(src):
+ return {"price_basis":SELL_ONLY_TEXT} if isinstance(src,dict) and src.get("price_basis")=="sell_only" else {}
+def depth_weight(depth):return 1.0+math.log(depth) if depth and depth>=1 else 1.0
+def weighted_average(prices,weights):
+ total=sum(weights.get(n,1.0) for n in prices)
+ return sum(p*weights.get(n,1.0) for n,p in prices.items())/total if total>0 else None
+# Ingest key check. Fails closed when no key is configured. Compared as bytes so a
+# non-ASCII header can't raise (compare_digest refuses non-ASCII str) and turn a
+# wrong key into a 500. Repeated wrong keys from one address get 429 for a while
+# (per server instance; the Pi always sends the right key, so it never trips this).
+INGEST_FAIL={};INGEST_FAIL_MAX=20;INGEST_FAIL_WINDOW=600.0
+def _client_ip(request):
+ h=request.headers
+ return (h.get("x-real-ip") or (h.get("x-forwarded-for") or "").split(",")[0] or (request.client.host if request.client else "") or "?").strip()[:64]
+def _ingest_blocked(ip):
+ import time as _t
+ rec=INGEST_FAIL.get(ip)
+ if rec and _t.time()-rec[1]>INGEST_FAIL_WINDOW:INGEST_FAIL.pop(ip,None);return False
+ return bool(rec and rec[0]>=INGEST_FAIL_MAX)
+def _ingest_failed(ip):
+ import time as _t
+ now=_t.time()
+ if len(INGEST_FAIL)>5000:
+  for k in [k for k,v in INGEST_FAIL.items() if now-v[1]>INGEST_FAIL_WINDOW]:INGEST_FAIL.pop(k,None)
+  if len(INGEST_FAIL)>5000:INGEST_FAIL.clear()
+ rec=INGEST_FAIL.get(ip)
+ INGEST_FAIL[ip]=(1,now) if not rec or now-rec[1]>INGEST_FAIL_WINDOW else (rec[0]+1,rec[1])
+def ingest_authorized(request,x_api_key):
+ key=s.basicswap_ingest_key
+ if not key:return False
+ ip=_client_ip(request)
+ if _ingest_blocked(ip):raise HTTPException(status_code=429,detail="Too many failed attempts",headers={"Retry-After":str(int(INGEST_FAIL_WINDOW))})
+ candidates=[]
+ if x_api_key:candidates.append(x_api_key.strip())
+ authorization=request.headers.get("authorization","")
+ if authorization.lower().startswith("bearer "):candidates.append(authorization[7:].strip())
+ kb=key.encode("utf-8")
+ ok=any(candidate and secrets.compare_digest(candidate.encode("utf-8","surrogateescape"),kb) for candidate in candidates)
+ if ok:INGEST_FAIL.pop(ip,None)
+ else:_ingest_failed(ip)
+ return ok
+
+def _bridge_quote(provider,usd,btc,extra):
+ if positive_number(usd):return quote(provider,"XMR/USD",last=float(usd),currency="USD",extra=extra)
+ if positive_number(btc):return quote(provider,"XMR/BTC",last=float(btc),currency="BTC",extra=extra)
+ return None
+
+async def supabase_latest_basic_swap():
+ if not s.supabase_url or not s.supabase_service_role_key:return None
+ url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key}
+ params={"select":"price_usd_per_xmr,price_btc_per_xmr,observed_at,matched_offers,parsed_price_count,metadata","source":"eq.BasicSwap","metadata->>ingest_method":"eq.raspberry_pi_pusher","order":"observed_at.desc","limit":"1"}
+ r=await C.get(url,headers=headers,params=params);r.raise_for_status();rows=r.json()
+ if not rows:return None
+ row=rows[0];received=row.get("observed_at")
+ if not received:return None
+ try:
+  age=(datetime.now(timezone.utc)-datetime.fromisoformat(received.replace("Z","+00:00"))).total_seconds()
+  if age>BRIDGE_FRESHNESS_SECONDS or age< -30:return None
+ except Exception:return None
+ usd=positive_number(row.get("price_usd_per_xmr"));btc=positive_number(row.get("price_btc_per_xmr"))
+ if not usd and not btc:return None
+ meta=row.get("metadata") or {}
+ extra={"btc_per_xmr":btc,"native_pair":"XMR/BTC","matched_offers":row.get("matched_offers",0),"parsed_price_count":row.get("parsed_price_count",0),"source":"Pi bridge (Supabase)","persisted_by_ingest":True,"received_at":received,"offers_sample":meta.get("offers_sample",[]),"liquidity":clean_liquidity(meta.get("liquidity"))}
+ for k in ("bid_btc_per_xmr","ask_btc_per_xmr"):
+  if positive_number(meta.get(k)):extra[k]=float(meta[k])
+ extra.update(sell_only_extra(meta))
+ books=clean_dollar_books(meta.get("dollar_books"))
+ if books:extra["dollar_books"]=books
+ q=_bridge_quote("BasicSwap",usd,btc,extra)
+ return {"received_at":received,"quote":q} if q else None
+
+async def supabase_store_basic_swap(record):
+ if not s.supabase_url or not s.supabase_service_role_key:return False
+ url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
+ meta={"offers_sample":record.get("offers_sample",[]),"liquidity":record.get("liquidity"),"native_pair":"XMR/BTC","ingest_method":"raspberry_pi_pusher"}
+ for k in ("bid_btc_per_xmr","ask_btc_per_xmr"):
+  if positive_number(record.get(k)):meta[k]=record[k]
+ if record.get("price_basis")=="sell_only":meta["price_basis"]="sell_only"
+ if record.get("dollar_books"):meta["dollar_books"]=record["dollar_books"]
+ payload={"source":"BasicSwap","pair":"XMR/BTC","price_btc_per_xmr":record.get("btc_per_xmr"),"price_usd_per_xmr":record.get("price"),"btc_usd":record.get("btc_usd"),"matched_offers":record.get("matched_offers",0),"parsed_price_count":record.get("parsed_price_count",0),"metadata":meta,"observed_at":record.get("received_at")}
+ r=await C.post(url,json=payload,headers=headers)
+ if r.status_code>=400:raise RuntimeError("Supabase insert failed: HTTP "+str(r.status_code)+" "+r.text[:200])
+ return True
+
+# Mirror of the BasicSwap bridge for the Pi's Eigenwallet poll. The Eigenwallet
+# adapter also writes short-lived venue-cache rows under the same source, so the
+# read filters metadata->>ingest_method=raspberry_pi_pusher (allowing BTC-only
+# Pi pushes to survive even if BTC/USD conversion is temporarily unavailable).
+async def supabase_latest_eigenwallet():
+ if not s.supabase_url or not s.supabase_service_role_key:return None
+ url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key}
+ params={"select":"price_usd_per_xmr,price_btc_per_xmr,observed_at,matched_offers,parsed_price_count,metadata","source":"eq.Eigenwallet","metadata->>ingest_method":"eq.raspberry_pi_pusher","order":"observed_at.desc","limit":"1"}
+ r=await C.get(url,headers=headers,params=params);r.raise_for_status();rows=r.json()
+ if not rows:return None
+ row=rows[0];received=row.get("observed_at")
+ if not received:return None
+ try:
+  age=(datetime.now(timezone.utc)-datetime.fromisoformat(received.replace("Z","+00:00"))).total_seconds()
+  if age>BRIDGE_FRESHNESS_SECONDS or age< -30:return None
+ except Exception:return None
+ usd=positive_number(row.get("price_usd_per_xmr"));btc=positive_number(row.get("price_btc_per_xmr"))
+ if not usd and not btc:return None
+ meta=row.get("metadata") or {}
+ q=_bridge_quote("Eigenwallet",usd,btc,{"btc_per_xmr":btc,"native_pair":"XMR/BTC","maker_count":row.get("matched_offers",0),"parsed_price_count":row.get("parsed_price_count",0),"source":"Pi bridge (Supabase)","persisted_by_ingest":True,"received_at":received,"makers":meta.get("makers_sample",[]),"liquidity":clean_liquidity(meta.get("liquidity"))})
+ return {"received_at":received,"quote":q} if q else None
+
+async def supabase_store_eigenwallet(record):
+ if not s.supabase_url or not s.supabase_service_role_key:return False
+ url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
+ payload={"source":"Eigenwallet","pair":"XMR/BTC","price_btc_per_xmr":record.get("btc_per_xmr"),"price_usd_per_xmr":record.get("price"),"btc_usd":record.get("btc_usd"),"matched_offers":record.get("maker_count",0),"parsed_price_count":record.get("parsed_price_count",0),"metadata":{"cache_kind":"pi_bridge","native_pair":"XMR/BTC","makers_sample":record.get("makers_sample",[]),"liquidity":record.get("liquidity"),"ingest_method":"raspberry_pi_pusher"},"observed_at":record.get("received_at")}
+ r=await C.post(url,json=payload,headers=headers)
+ if r.status_code>=400:raise RuntimeError("Supabase insert failed: HTTP "+str(r.status_code)+" "+r.text[:200])
+ return True
+
+# Same durable bridge for the Pi's Haveno and Bisq polls. Filtered by
+# metadata->>ingest_method=raspberry_pi_pusher so venue-cache rows never shadow
+# Pi pushes while BTC-only Pi pushes still survive without a USD rate.
+# Dec 15 2026: a reading counts as fresh for 600 s (10 min; was 180 s, then 300 s).
+BRIDGE_FRESHNESS_SECONDS=600
+QUOTES_MAX_AGE=15.0
+BRIDGE_MEMORY_TRUST_SECONDS=20.0
+AGG_WRITE_EVERY=30.0
+PRIVATE_EXTRA_KEYS={"offers_sample","makers","makers_sample","endpoint","peerId","peer_id"}
+# Dec 19 2026: the Haveno source is the RetoSwap network; pages show "RetoSwap", data keeps "Haveno".
+def src_name(p):return "RetoSwap" if str(p)=="Haveno" else str(p)
+def public_quote(x):
+ # Individual offers, maker IDs, internal endpoints and raw upstream errors are not published.
+ out=dict(x)
+ if out.get("error"):out["error"]="unavailable"
+ ex=out.get("extra")
+ if isinstance(ex,dict):out["extra"]={k:v for k,v in ex.items() if k not in PRIVATE_EXTRA_KEYS}
+ return out
+def record_age(record):
+ try:return (datetime.now(timezone.utc)-datetime.fromisoformat(str(record["received_at"]).replace("Z","+00:00"))).total_seconds()
+ except Exception:return float("inf")
+def fresh_bridge_record(record):
+ if not isinstance(record,dict) or not record.get("quote") or not record.get("received_at"):return None
+ try:age=(datetime.now(timezone.utc)-datetime.fromisoformat(str(record["received_at"]).replace("Z","+00:00"))).total_seconds()
+ except Exception:return None
+ return record if -30<=age<=BRIDGE_FRESHNESS_SECONDS else None
+async def supabase_latest_bridge(provider):
+ if not s.supabase_url or not s.supabase_service_role_key:return None
+ try:
+  url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+  headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key}
+  params={"select":"pair,price_usd_per_xmr,price_btc_per_xmr,observed_at,matched_offers,parsed_price_count,metadata","source":"eq."+provider,"metadata->>ingest_method":"eq.raspberry_pi_pusher","order":"observed_at.desc","limit":"1"}
+  r=await C.get(url,headers=headers,params=params);r.raise_for_status();rows=r.json()
+  if not rows:return None
+  row=rows[0];received=row.get("observed_at")
+  if not received:return None
+  usd=positive_number(row.get("price_usd_per_xmr"));btc=positive_number(row.get("price_btc_per_xmr"))
+  if not usd and not btc:return None
+  meta=row.get("metadata") or {}
+  native=meta.get("native_pair") or ("XMR/USD" if (provider=="Haveno" and usd) else "XMR/BTC")
+  extra={"source":"Pi bridge (Supabase)","persisted_by_ingest":True,"received_at":received,"native_pair":native,"matched_offers":row.get("matched_offers",0),"parsed_price_count":row.get("parsed_price_count",0)}
+  if btc:extra["btc_per_xmr"]=float(btc)
+  for key in ("basis","endpoint","bid","ask","bid_btc_per_xmr","ask_btc_per_xmr","bid_offer_count","ask_offer_count","maker_count","market_details","p2p_btc_usd","p2p_fx","feed"): 
+   if meta.get(key) is not None:extra[key]=meta[key]
+  liq=clean_liquidity(meta.get("liquidity"))
+  if liq:extra["liquidity"]=liq
+  q=_bridge_quote(provider,usd,btc,extra)
+  return fresh_bridge_record({"received_at":received,"quote":q}) if q else None
+ except Exception as e:
+  print("Supabase bridge recovery failure:",provider,exception_text(e)[:160]);return None
+async def supabase_latest_haveno():return await supabase_latest_bridge("Haveno")
+async def supabase_latest_bisq():return await supabase_latest_bridge("Bisq")
+async def supabase_store_bridge(provider,record):
+ if not s.supabase_url or not s.supabase_service_role_key:return False
+ url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
+ native=record.get("pair") or "XMR/BTC"
+ meta={"cache_kind":"pi_bridge","ingest_method":"raspberry_pi_pusher","native_pair":native}
+ if record.get("liquidity"):meta["liquidity"]=record["liquidity"]
+ details=record.get("details")
+ if isinstance(details,dict):
+  meta.update({k:v for k,v in details.items() if k not in ("market_details",)})
+  if record.get("pair")=="XMR/BTC":
+   for key,bkey in (("bid","bid_btc_per_xmr"),("ask","ask_btc_per_xmr")):
+    val=positive_number(details.get(key))
+    if val:meta[bkey]=val
+   # A BTC-quoted observation carries bid/ask in BTC/XMR. Persist them in USD when
+   # a conversion rate exists so a cold-start recovery never shows BTC bid/ask next to USD.
+   if positive_number(record.get("btc_usd")):
+    rate=record["btc_usd"]
+    for key in ("bid","ask"):
+     value=positive_number(details.get(key))
+     if value:meta[key]=value*rate
+   else:
+    meta.pop("bid",None);meta.pop("ask",None)
+ payload={"source":provider,"pair":"XMR/USD" if positive_number(record.get("price")) else "XMR/BTC","price_btc_per_xmr":record.get("btc_per_xmr"),"price_usd_per_xmr":record.get("price"),"btc_usd":record.get("btc_usd"),"matched_offers":record.get("matched_offers",0),"parsed_price_count":record.get("parsed_price_count",0),"metadata":meta,"observed_at":record.get("received_at")}
+ r=await C.post(url,json=payload,headers=headers)
+ if r.status_code>=400:raise RuntimeError("Supabase insert failed: HTTP "+str(r.status_code)+" "+r.text[:200])
+ return True
+async def supabase_store_haveno(record):return await supabase_store_bridge("Haveno",record)
+async def supabase_store_bisq(record):return await supabase_store_bridge("Bisq",record)
+
+# Persistent venue cache for rate-limited public registries. On Vercel the
+# in-process caches are wiped by cold starts, so successful upstream quotes are
+# written to Supabase and re-used briefly before another upstream request.
+SUPABASE_CACHE_SERVE_SECONDS=60.0
+SUPABASE_CACHE_FALLBACK_SECONDS=90.0
+SUPABASE_CACHE_READ_TIMEOUT=httpx.Timeout(connect=2.5,read=3.5,write=3.5,pool=2.5)
+SUPABASE_CACHE_READ_DEADLINE=3.0
+SUPABASE_CACHE_WRITE_DEADLINE=3.0
+CACHE_PROVIDERS=("Bisq","Eigenwallet")
+VENUE_TIMEOUT=httpx.Timeout(connect=4.0,read=6.0,write=6.0,pool=4.0)
+# Hard per-adapter budget for the concurrent endpoint race. With a single
+# endpoint allowed connect=4s+read=6s (+1 retry) the old sequential loops could
+# exceed the aggregator's 20s guard; racing them keeps each adapter well under.
+VENUE_FETCH_DEADLINE=9.0
+CV=None
+def venue_client():return CV or C4 or C
+async def race_first(candidates,deadline,failures=None):
+ """Run competing endpoint attempts concurrently and return the first valid
+ result. Each candidate is (label, coroutine-factory). Attempts record their
+ own detailed failure in ``failures`` and return None when they find no usable
+ price. Pending attempts are cancelled as soon as a winner arrives or the
+ deadline expires, so an adapter can never burn its whole budget walking slow
+ endpoints one by one (the old behaviour that tripped the aggregator's 20s
+ ceiling)."""
+ tasks=[(label,asyncio.create_task(factory())) for label,factory in candidates]
+ failures=failures if failures is not None else []
+ winner=None
+ try:
+  loop=asyncio.get_event_loop();deadline_at=loop.time()+deadline
+  pending={task for _,task in tasks}
+  while pending and winner is None:
+   remaining=deadline_at-loop.time()
+   if remaining<=0:break
+   done,pending=await asyncio.wait(pending,timeout=remaining,return_when=asyncio.FIRST_COMPLETED)
+   if not done:break
+   for task in done:
+    try:value=task.result()
+    except Exception as e:failures.append(exception_text(e)[:180]);continue
+    if value is not None and winner is None:winner=value
+ finally:
+  for _,task in tasks:
+   if not task.done():task.cancel()
+  if any(task.cancelled() for _,task in tasks):
+   await asyncio.gather(*(task for _,task in tasks),return_exceptions=True)
+ if winner is None and not failures:failures.append("no endpoint responded within "+str(int(deadline))+"s")
+ return winner,failures
+def cache_age_seconds(received):
+ if not received:return None
+ try:
+  observed=datetime.fromisoformat(str(received).replace("Z","+00:00")).astimezone(timezone.utc)
+  return (datetime.now(timezone.utc)-observed).total_seconds()
+ except Exception:return None
+async def supabase_latest_venue_quote(provider):
+ if not (s.supabase_url and s.supabase_service_role_key):return None
+ try:
+  url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+  headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key}
+  params={"select":"source,pair,price_btc_per_xmr,price_usd_per_xmr,btc_usd,metadata,observed_at","source":"eq."+provider,"order":"observed_at.desc","limit":"1"}
+  r=await asyncio.wait_for(C.get(url,headers=headers,params=params,timeout=SUPABASE_CACHE_READ_TIMEOUT),timeout=SUPABASE_CACHE_READ_DEADLINE)
+  r.raise_for_status()
+  rows=r.json()
+  if not rows:return None
+  row=rows[0];age=cache_age_seconds(row.get("observed_at"))
+  if age is None or age<-30:return None
+  btc=positive_number(row.get("price_btc_per_xmr"));usd=positive_number(row.get("price_usd_per_xmr"))
+  if usd:pair,last,currency="XMR/USD",usd,"USD"
+  elif btc:pair,last,currency="XMR/BTC",btc,"BTC"
+  else:return None
+  extra=dict(row.get("metadata") or {})
+  if "liquidity" in extra:
+   liq=clean_liquidity(extra.get("liquidity"))
+   if liq:extra["liquidity"]=liq
+   else:extra.pop("liquidity",None)
+  extra["supabase_observed_at"]=row.get("observed_at")
+  return {"age":age,"quote":quote(provider,pair,last=last,currency=currency,extra=extra)}
+ except Exception as e:
+  print("Supabase venue cache read failure:",provider,type(e).__name__,str(e)[:160])
+  return None
+async def supabase_store_venue_quote(q):
+ if not (s.supabase_url and s.supabase_service_role_key):return False
+ provider=q.get("provider")
+ if provider not in CACHE_PROVIDERS:return False
+ ex=q.get("extra") or {}
+ if ex.get("cached_fallback") or ex.get("served_from_supabase_cache"):return False
+ try:
+  url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+  headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
+  payload={"source":provider,"pair":q.get("pair"),"price_btc_per_xmr":q.get("last") if q.get("currency")=="BTC" else None,"price_usd_per_xmr":q.get("last") if q.get("currency")=="USD" else None,"btc_usd":ex.get("btc_usd_conversion"),"metadata":{"endpoint":ex.get("endpoint"),"cache_kind":"venue",**({"liquidity":ex["liquidity"]} if isinstance(ex.get("liquidity"),dict) else {})},"observed_at":q.get("timestamp") or ts()}
+  r=await asyncio.wait_for(C.post(url,json=payload,headers=headers),timeout=SUPABASE_CACHE_WRITE_DEADLINE)
+  if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:180])
+  return True
+ except Exception as e:
+  print("Supabase venue cache write failure:",provider,type(e).__name__,str(e)[:160])
+  return False
+
+# BTC/USD comes only from peer-to-peer markets (no exchange data; Dec 2 2026).
+# Dec 11 2026: two parts, each the median of its own readings over
+# the last BTCUSD_SMOOTH_MINUTES:
+#  1. Haveno's implied rate: its XMR/USD price / its XMR/BTC midpoint, both read
+#     from the same P2P network in the same Pi push.
+#  2. Bisq's BTC/USD offer book as read by our own Bisq node (never the public feed).
+# When both report and are within BTCUSD_AGREE of each other, their average is used;
+# if they disagree by more, Haveno's alone (the Dec 3 crash showed Haveno tracks a
+# fast move better). Cached briefly per instance.
+P2P_BTCUSD={"rate":None,"at":0.0,"parts":{}}
+P2P_HAVENO_RATE={"rate":None,"at":0.0}
+P2P_BISQ_RATE={"rate":None,"at":0.0,"node":False}
+# Our own Bisq node (deploy/bisq-node) reads Bisq's peer-to-peer network directly and tags
+# its pushes feed="bisq-node". Since Dec 12 2026 these are the only Bisq records used
+# (the node reader has its own freshness rules: offer file <= 30 min old, a Bisq trade
+# seen in the last 12 h).
+BISQ_NODE_FEED="bisq-node"
+def bisq_from_own_node(record):
+ return isinstance(record,dict) and ((record.get("quote") or {}).get("extra") or {}).get("feed")==BISQ_NODE_FEED
+P2P_BTCUSD_TTL=60.0
+P2P_HAVENO_MAX_AGE=600.0  # same 10-minute freshness as source prices
+# Dec 12 2026: Bisq comes only from our own node; Bisq's public data service
+# (markets.bisq.network) is never read for live prices. BISQ_PAUSED is reported in
+# /quotes; set True to leave Bisq out entirely.
+BISQ_PAUSED=False
+async def haveno_implied_btc_usd():
+ import time
+ if P2P_HAVENO_RATE["rate"] and time.time()-P2P_HAVENO_RATE["at"]<=P2P_HAVENO_MAX_AGE:return P2P_HAVENO_RATE["rate"]
+ rec=fresh_bridge_record(A.pi_haveno if A is not None else None) or fresh_bridge_record(await supabase_latest_haveno())
+ if rec:
+  v=positive_number(((rec.get("quote") or {}).get("extra") or {}).get("p2p_btc_usd"))
+  if v:return v
+ return None
+async def bisq_node_btc_usd():
+ # Bisq BTC/USD book midpoint pushed by our own Bisq node (never markets.bisq.network).
+ import time
+ if P2P_BISQ_RATE["rate"] and P2P_BISQ_RATE.get("node") and time.time()-P2P_BISQ_RATE["at"]<=P2P_HAVENO_MAX_AGE:return P2P_BISQ_RATE["rate"]
+ rec=fresh_bridge_record(A.pi_bisq if A is not None else None) or fresh_bridge_record(await supabase_latest_bisq())
+ if rec and bisq_from_own_node(rec):return positive_number(((rec.get("quote") or {}).get("extra") or {}).get("p2p_btc_usd"))
+ return None
+# BTC/USD smoothing: each part (Haveno's implied rate, our Bisq node's BTC/USD book)
+# is the median of its own readings over the last BTCUSD_SMOOTH_MINUTES, so one offer
+# appearing or disappearing in a thin book can't move every BTC-priced source at once.
+# Dec 11 2026: window 10 minutes (was 30) so BTC-priced
+# sources keep up with BTC moves, and no rate older than RATE_MAX_AGE_MINUTES (was
+# 6 hours) is ever used; without one, BTC-priced sources have no USD price.
+BTCUSD_SMOOTH_MINUTES=10
+RATE_MAX_AGE_MINUTES=30
+BTCUSD_AGREE=0.03
+BTCUSD_HIST={"at":0.0,"data":{}}
+async def btc_usd_part_history():
+ # {"Haveno": [(epoch, rate)], "Bisq": [(epoch, rate)]} from the last
+ # RATE_MAX_AGE_MINUTES, newest first. Bisq rows only from our own node.
+ import time
+ if time.time()-BTCUSD_HIST["at"]<=60:return BTCUSD_HIST["data"]
+ data={"Haveno":[],"Bisq":[]}
+ if s.supabase_url and s.supabase_service_role_key:
+  since=(datetime.now(timezone.utc)-timedelta(minutes=RATE_MAX_AGE_MINUTES)).isoformat()
+  url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+  headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key}
+  for part in ("Haveno","Bisq"):
+   try:
+    params={"select":"observed_at,rate:metadata->>p2p_btc_usd","source":"eq."+part,"observed_at":"gte."+since,"order":"observed_at.desc","limit":"1000"}
+    if part=="Bisq":params["metadata->>feed"]="eq."+BISQ_NODE_FEED
+    r=await C.get(url,headers=headers,params=params);r.raise_for_status()
+    for row in r.json():
+     v=positive_number(row.get("rate"))
+     try:t=datetime.fromisoformat(str(row.get("observed_at")).replace("Z","+00:00")).timestamp()
+     except Exception:continue
+     if v and 1000<v<10000000:data[part].append((t,v))
+   except Exception as e:print("BTC/USD history read failure:",part,exception_text(e)[:160])
+ BTCUSD_HIST.update(at=time.time(),data=data)
+ return data
+def combine_btc_usd(haveno_recent,bisq_recent,haveno_hist,bisq_hist,now):
+ """(rate, basis, parts) from each part's readings in the smoothing window, else the
+ newest reading of either within RATE_MAX_AGE_MINUTES. Pure: tested directly."""
+ parts={}
+ if haveno_recent:parts["Haveno"]=statistics.median(haveno_recent)
+ if bisq_recent:parts["Bisq"]=statistics.median(bisq_recent)
+ if "Haveno" in parts and "Bisq" in parts:
+  h,b=parts["Haveno"],parts["Bisq"]
+  if abs(b/h-1)<=BTCUSD_AGREE:return (h+b)/2,"Haveno + Bisq (10-min medians)",parts
+  return h,"Haveno (Bisq more than 3% away)",parts
+ if parts:
+  name,rate=next(iter(parts.items()))
+  return rate,name+" (10-min median)",parts
+ cutoff=now-RATE_MAX_AGE_MINUTES*60
+ latest=[(t,v,n) for n,hist in (("Haveno",haveno_hist),("Bisq",bisq_hist)) for t,v in hist[:1] if t>=cutoff]
+ if latest:
+  t,v,n=max(latest)
+  return v,n+" (latest within 30 min)",{n:v}
+ return None,"",{}
+async def btc_usd_reference():
+ # BTC/USD = Haveno's implied rate and our Bisq node's BTC/USD book, each the median
+ # of its readings over the last 10 minutes plus its current one; averaged when they
+ # agree within 3%, else Haveno's. With neither, the newest reading within 30
+ # minutes; never Bisq's public data service (Dec 12 2026).
+ import time
+ now=time.time()
+ if P2P_BTCUSD["rate"] and now-P2P_BTCUSD["at"]<=P2P_BTCUSD_TTL:return P2P_BTCUSD["rate"]
+ hist={"Haveno":[],"Bisq":[]}
+ try:hist=await btc_usd_part_history()
+ except Exception as e:print("BTC/USD history failure:",exception_text(e)[:120])
+ hv=bq=None
+ try:hv=await haveno_implied_btc_usd()
+ except Exception as e:print("Haveno implied BTC/USD failure:",exception_text(e)[:120])
+ try:bq=await bisq_node_btc_usd()
+ except Exception as e:print("Bisq node BTC/USD failure:",exception_text(e)[:120])
+ win=BTCUSD_SMOOTH_MINUTES*60
+ h_recent=[v for t,v in hist.get("Haveno",[]) if now-t<=win]+([hv] if hv else [])
+ b_recent=[v for t,v in hist.get("Bisq",[]) if now-t<=win]+([bq] if bq else [])
+ rate,basis,parts=combine_btc_usd(h_recent,b_recent,hist.get("Haveno",[]),hist.get("Bisq",[]),now)
+ if not rate:raise RuntimeError("BTC/USD rate unavailable")
+ P2P_BTCUSD.update(rate=rate,at=now,parts=parts,basis=basis)
+ return rate
+# Other currencies (Dec 8 2026). Only Haveno lists fiat offers, so a currency's
+# rate per USD is implied by Haveno's own books: its XMR/<currency> midpoint
+# divided by its XMR/USD price from the same push, smoothed like BTC/USD (median
+# of the last 10 minutes, else the latest reading within 30 minutes). The Pi sends a
+# currency only when its book has >=2 offers per side and best buy/sell within 5%.
+# The price in that currency = the USD reference x that rate. No exchange data.
+# Dec 12 2026: USD and BTC only. No other currency is offered, whatever the Pi sends;
+# stored rates stay in Supabase but are not used.
+FX_CODES=()
+FX_SHOW_FROM="2026-12-09"  # first UTC day with stored currency rates
+FX_HIST={"at":0.0,"data":[]};FX_CACHE={"at":0.0,"rates":{}}
+def clean_fx(v):
+ if not isinstance(v,dict):return {}
+ out={}
+ for k,x in v.items():
+  k=str(k).upper();r=positive_number(x)
+  if k in FX_CODES and r and 0.001<r<1000000:out[k]=float(r)
+ return out
+async def fx_history():
+ # [(epoch, {code: rate})] from Haveno pushes over the last 30 minutes, newest first.
+ import time
+ if time.time()-FX_HIST["at"]<=60:return FX_HIST["data"]
+ data=[]
+ if _sb_ready():
+  try:
+   since=(datetime.now(timezone.utc)-timedelta(minutes=RATE_MAX_AGE_MINUTES)).isoformat()
+   url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+   params={"select":"observed_at,fx:metadata->p2p_fx","source":"eq.Haveno","observed_at":"gte."+since,"order":"observed_at.desc","limit":"1000"}
+   r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status()
+   for row in r.json():
+    fx=clean_fx(row.get("fx"))
+    if not fx:continue
+    try:t=datetime.fromisoformat(str(row.get("observed_at")).replace("Z","+00:00")).timestamp()
+    except Exception:continue
+    data.append((t,fx))
+  except Exception as e:print("Currency rate history read failure:",exception_text(e)[:160])
+ FX_HIST.update(at=time.time(),data=data)
+ return data
+async def fx_rates():
+ # {code: units of that currency per USD}; a currency with no reading in 30 min is left out.
+ import time
+ now=time.time()
+ if now-FX_CACHE["at"]<=60:return FX_CACHE["rates"]
+ hist=[]
+ try:hist=await fx_history()
+ except Exception as e:print("Currency rate history failure:",exception_text(e)[:120])
+ rec=fresh_bridge_record(A.pi_haveno if A is not None else None)
+ cur=clean_fx(((rec.get("quote") or {}).get("extra") or {}).get("p2p_fx")) if rec else {}
+ rates={}
+ for code in FX_CODES:
+  recent=[fx[code] for t,fx in hist if code in fx and now-t<=BTCUSD_SMOOTH_MINUTES*60]+([cur[code]] if code in cur else [])
+  if recent:rates[code]=statistics.median(recent)
+  else:
+   older=[fx[code] for t,fx in hist if code in fx and now-t<=RATE_MAX_AGE_MINUTES*60]
+   if older:rates[code]=older[0]
+ FX_CACHE.update(at=now,rates=rates)
+ return rates
+async def store(price,time,source="aggregate"):
+ async with aiosqlite.connect(s.database_path) as db:await db.execute("INSERT INTO snapshots(pair,price,timestamp,source) VALUES(?,?,?,?)",("XMR/USD",price,time,source));await db.commit()
+# Closed daily P2P bars built from our own periodic four-source snapshots.
+# Pre-Dec-3-2026 history comes from Bisq's bundled public trade history; every
+# UTC day from Dec 3 2026 onward is stored here once readings cover >=20 hours.
+P2P_DAY_TABLE="xmr_daily_candles";P2P_MIN_COVERAGE=timedelta(hours=20)
+P2P_DAYS_CACHE={"at":None,"rows":{}};P2P_LAST_UPSERT={"at":None};P2P_READ_OK={"ok":True}
+P2P_BTC_DAY_TABLE="xmr_daily_candles_btc";P2P_BTC_DAYS_CACHE={"at":None,"rows":{}};P2P_BTC_READ_OK={"ok":False}
+P2P_HOURLY_TABLE="xmr_hourly_candles";P2P_HOURLY_STATE={"finalized_hour":None,"retry_at":0.0}
+P2P_MIN_HOURS=20;P2P_MIN_SNAPSHOTS=100
+P2P_REBUILD_FROM="2026-12-02"
+# First UTC day built entirely without exchange data. Until Dec 2 2026 21:40 UTC
+# the live price converted BTC quotes to USD with exchange BTC/USD rates (and an
+# exchange-blend test ran Dec 2 02:38-02:47 UTC), so saved P2P bars for Dec 1-2
+# are not shown; those days come from Bisq's trade history like the rest.
+P2P_SHOW_FROM="2026-12-03"
+import contextvars;CANDLES_DEGRADED=contextvars.ContextVar("candles_degraded",default=False)
+def hours_covered(prices):return len({t.strftime("%Y-%m-%d %H") for t,_ in prices})
+def _sb_headers(extra=None):
+ h={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key}
+ if extra:h.update(extra)
+ return h
+def _sb_ready():return bool(s.supabase_url and s.supabase_service_role_key)
+async def p2p_days_load(day_key):
+ # Closed P2P days (cached 5 min per instance). Returns {"YYYY-MM-DD": row}.
+ now=datetime.now(timezone.utc);c=P2P_DAYS_CACHE
+ if c["at"] and c.get("day")==day_key and (now-c["at"]).total_seconds()<300:return c["rows"]
+ rows={}
+ try:
+  url=s.supabase_url.rstrip("/")+"/rest/v1/"+P2P_DAY_TABLE
+  for page in range(20):
+   params={"select":"day,open,high,low,close,first_at,last_at,updated_at,snapshot_count,source","day":"lt."+day_key,"order":"day.asc","limit":"1000","offset":str(page*1000)}
+   r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
+   for it in items:rows[it["day"]]=it
+   if len(items)<1000:break
+  c["at"]=now;c["rows"]=rows;c["day"]=day_key;P2P_READ_OK["ok"]=True
+ except Exception as e:print("Supabase daily P2P read failure:",exception_text(e));P2P_READ_OK["ok"]=False;return c["rows"]
+ return rows
+async def p2p_day_upsert(day_key,bar,first_at,last_at,count,hours=None):
+ url=s.supabase_url.rstrip("/")+"/rest/v1/"+P2P_DAY_TABLE+"?on_conflict=day"
+ payload={"day":day_key,"open":bar["open"],"high":bar["high"],"low":bar["low"],"close":bar["close"],"first_at":first_at.isoformat(),"last_at":last_at.isoformat(),"snapshot_count":count,"updated_at":ts()}
+ if hours is not None:payload["source"]="p2p h="+str(int(hours))
+ r=await C.post(url,json=payload,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}))
+ if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
+async def aggregate_snapshots_between(start_iso,end_iso,field="price_usd_per_xmr"):
+ out=[];url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ for page in range(30):
+  params=[("select",field+",observed_at"),("source","eq.aggregate"),("observed_at","gte."+start_iso),("observed_at","lt."+end_iso),("order","observed_at.asc"),("limit","1000"),("offset",str(page*1000))]
+  r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
+  for it in items:
+   p=positive_number(it.get(field))
+   try:stamp=datetime.fromisoformat(str(it.get("observed_at")).replace("Z","+00:00")).astimezone(timezone.utc)
+   except Exception:continue
+   if p:out.append((stamp,p))
+  if len(items)<1000:break
+ return out
+def bar_from_prices(prices,opening=None):
+ # Same rule as today's bar: 20% median envelope, open = previous close.
+ if not prices:return None
+ med=statistics.median(p for _,p in prices)
+ kept=sorted(((t,p) for t,p in prices if med*0.8<=p<=med*1.2),key=lambda x:x[0])
+ if not kept:return None
+ o=positive_number(opening) or kept[0][1]
+ return {"open":o,"high":max([o]+[p for _,p in kept]),"low":min([o]+[p for _,p in kept]),"close":kept[-1][1]},kept[0][0],kept[-1][0],len(kept),hours_covered(kept)
+async def hist_close(day_key):
+ try:
+  async with aiosqlite.connect(s.database_path) as db:
+   cur=await db.execute("SELECT close FROM candles WHERE timeframe='1D' AND source=? AND ts=?",(HIST_SOURCE,day_key));r=await cur.fetchone()
+   return positive_number(r[0]) if r else None
+ except Exception:return None
+async def p2p_finalize_days(day_start,rows_by_day,lookback=3,need_open=False):
+ # Rebuild each of the last few closed days from its stored snapshots unless it
+ # was already rebuilt after it ended. Oldest first, so each day opens at the
+ # close the chart shows for the day before (a complete P2P day, else Bisq history).
+ for k in range(lookback,0,-1):
+  d=day_start-timedelta(days=k);dk=d.strftime("%Y-%m-%d");end=d+timedelta(days=1);row=rows_by_day.get(dk)
+  if dk<P2P_REBUILD_FROM:continue  # never touch days from before the current source rules
+  try:
+   if row and datetime.fromisoformat(str(row.get("updated_at")).replace("Z","+00:00"))>=end:continue
+  except Exception:pass
+  prices=await aggregate_snapshots_between(d.isoformat().replace("+00:00","Z"),end.isoformat().replace("+00:00","Z"))
+  if not prices:continue
+  pk=(d-timedelta(days=1)).strftime("%Y-%m-%d");prev=rows_by_day.get(pk)
+  opening=positive_number(prev.get("close")) if prev and p2p_day_complete(prev) else await hist_close(pk)
+  # From a Pi push the Bisq history may not be loaded on this instance yet; leave
+  # the day for the next /candles call rather than open it at the wrong price.
+  if need_open and not opening:raise RuntimeError("previous close not loaded yet")
+  built=bar_from_prices(prices,opening)
+  if not built:continue
+  bar,first,last,n,h=built
+  await p2p_day_upsert(dk,bar,first,last,n,h)
+  rows_by_day[dk]={"day":dk,**bar,"first_at":first.isoformat(),"last_at":last.isoformat(),"updated_at":ts(),"snapshot_count":n,"source":"p2p h="+str(h)}
+async def p2p_btc_days_load(day_key):
+ # Permanent closed XMR/BTC P2P days (cached 5 min per instance). Falls back
+ # cleanly if the table has not been created in Supabase yet.
+ now=datetime.now(timezone.utc);c=P2P_BTC_DAYS_CACHE
+ if c["at"] and c.get("day")==day_key and (now-c["at"]).total_seconds()<300:return c["rows"]
+ rows={}
+ try:
+  url=s.supabase_url.rstrip("/")+"/rest/v1/"+P2P_BTC_DAY_TABLE
+  for page in range(20):
+   params={"select":"day,open,high,low,close,first_at,last_at,updated_at,snapshot_count,source","day":"lt."+day_key,"order":"day.asc","limit":"1000","offset":str(page*1000)}
+   r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
+   for it in items:rows[it["day"]]=it
+   if len(items)<1000:break
+  c["at"]=now;c["rows"]=rows;c["day"]=day_key;P2P_BTC_READ_OK["ok"]=True
+ except Exception as e:print("Supabase daily P2P BTC read failure:",exception_text(e)[:160]);P2P_BTC_READ_OK["ok"]=False;return c["rows"]
+ return rows
+async def p2p_btc_day_upsert(day_key,bar,first_at,last_at,count,hours=None):
+ url=s.supabase_url.rstrip("/")+"/rest/v1/"+P2P_BTC_DAY_TABLE+"?on_conflict=day"
+ payload={"day":day_key,"open":bar["open"],"high":bar["high"],"low":bar["low"],"close":bar["close"],"first_at":first_at.isoformat(),"last_at":last_at.isoformat(),"snapshot_count":count,"updated_at":ts()}
+ if hours is not None:payload["source"]="p2p h="+str(int(hours))
+ r=await C.post(url,json=payload,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}))
+ if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
+async def hist_close_btc(day_key):
+ try:
+  async with aiosqlite.connect(s.database_path) as db:
+   cur=await db.execute("SELECT close FROM candles WHERE timeframe='1D-BTC' AND ts=?",(day_key,));r=await cur.fetchone()
+   return positive_number(r[0]) if r else None
+ except Exception:return None
+async def p2p_btc_finalize_days(day_start,rows_by_day,lookback=35,need_open=False):
+ # Persist closed XMR/BTC P2P days permanently so they survive 30-day snapshot pruning.
+ for k in range(lookback,0,-1):
+  d=day_start-timedelta(days=k);dk=d.strftime("%Y-%m-%d");end=d+timedelta(days=1);row=rows_by_day.get(dk)
+  if dk<P2P_SHOW_FROM:continue
+  try:
+   if row and datetime.fromisoformat(str(row.get("updated_at")).replace("Z","+00:00"))>=end:continue
+  except Exception:pass
+  prices=[(t,p) for t,p in await aggregate_snapshots_between(d.isoformat().replace("+00:00","Z"),end.isoformat().replace("+00:00","Z"),"price_btc_per_xmr") if p<1]
+  if not prices:continue
+  pk=(d-timedelta(days=1)).strftime("%Y-%m-%d");prev=rows_by_day.get(pk)
+  opening=positive_number(prev.get("close")) if prev and p2p_day_complete(prev) else await hist_close_btc(pk)
+  if need_open and not opening:continue
+  built=bar_from_prices(prices,opening)
+  if not built:continue
+  bar,first,last,n,h=built
+  await p2p_btc_day_upsert(dk,bar,first,last,n,h)
+  rows_by_day[dk]={"day":dk,**bar,"first_at":first.isoformat(),"last_at":last.isoformat(),"updated_at":ts(),"snapshot_count":n,"source":"p2p h="+str(h)}
+async def aggregate_both_snapshots_between(start_iso,end_iso):
+ out=[];url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ for page in range(50):
+  params=[("select","price_usd_per_xmr,price_btc_per_xmr,observed_at"),("source","eq.aggregate"),("observed_at","gte."+start_iso),("observed_at","lt."+end_iso),("order","observed_at.asc"),("limit","1000"),("offset",str(page*1000))]
+  r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
+  for it in items:
+   u=positive_number(it.get("price_usd_per_xmr"))
+   b=positive_number(it.get("price_btc_per_xmr"))
+   if b and b>=1:b=None
+   if not u and not b:continue
+   try:stamp=datetime.fromisoformat(str(it.get("observed_at")).replace("Z","+00:00")).astimezone(timezone.utc)
+   except Exception:continue
+   out.append((stamp,u,b))
+  if len(items)<1000:break
+ return out
+def build_hourly_bars_from_snapshots(rows,start_dt,end_dt,prev_u=None,prev_b=None,skip_hours=None):
+ if not rows:return []
+ skip=skip_hours or set()
+ by_day_u={};by_day_b={}
+ for t,u,b in rows:
+  dk=t.strftime("%Y-%m-%d")
+  if u:by_day_u.setdefault(dk,[]).append(u)
+  if b:by_day_b.setdefault(dk,[]).append(b)
+ med_u={dk:statistics.median(vs) for dk,vs in by_day_u.items() if vs}
+ med_b={dk:statistics.median(vs) for dk,vs in by_day_b.items() if vs}
+ by_hr={}
+ for t,u,b in rows:
+  hr=t.replace(minute=0,second=0,microsecond=0)
+  if hr<start_dt or hr>=end_dt:continue
+  dk=t.strftime("%Y-%m-%d")
+  mu=med_u.get(dk);mb=med_b.get(dk)
+  cu=u if (u and mu and mu*0.8<=u<=mu*1.2) else None
+  cb=b if (b and mb and mb*0.8<=b<=mb*1.2) else None
+  if cu or cb:by_hr.setdefault(hr,[]).append((t,cu,cb))
+ out=[];now_iso=ts()
+ for hr in sorted(by_hr):
+  pts=sorted(by_hr[hr],key=lambda x:x[0])
+  us=[u for _,u,_ in pts if u];bs=[b for _,_,b in pts if b]
+  if not us and not bs:continue
+  if us:
+   ou=positive_number(prev_u) or us[0];cu=us[-1];hiu=max([ou]+us);lou=min([ou]+us);prev_u=cu
+  else:ou=hiu=lou=cu=None
+  if bs:
+   ob=positive_number(prev_b) or bs[0];cb=bs[-1];hib=max([ob]+bs);lob=min([ob]+bs);prev_b=cb
+  else:ob=hib=lob=cb=None
+  h_iso=hr.isoformat().replace("+00:00","Z")
+  if h_iso in skip:continue
+  out.append({"hour":h_iso,"open":round(ou,6) if ou else None,"high":round(hiu,6) if hiu else None,"low":round(lou,6) if lou else None,"close":round(cu,6) if cu else None,"open_btc":round(ob,10) if ob else None,"high_btc":round(hib,10) if hib else None,"low_btc":round(lob,10) if lob else None,"close_btc":round(cb,10) if cb else None,"first_at":pts[0][0].isoformat(),"last_at":pts[-1][0].isoformat(),"snapshot_count":len(pts),"source":"p2p","updated_at":now_iso})
+ return out
+async def p2p_hourly_maintenance(now_utc=None,force_sweep=False):
+ # Roll closed UTC hours into permanent xmr_hourly_candles (USD + BTC) so 1H/4H/12H
+ # P2P history is preserved forever before 14-day raw snapshot pruning. Skips
+ # cleanly if the table has not been created in Supabase yet.
+ import time as _t
+ if not _sb_ready():return 0
+ now_utc=now_utc or datetime.now(timezone.utc)
+ hour_start=now_utc.replace(minute=0,second=0,microsecond=0)
+ hour_key=hour_start.isoformat().replace("+00:00","Z")
+ if not force_sweep:
+  if P2P_HOURLY_STATE.get("finalized_hour")==hour_key:return 0
+  if _t.time()<P2P_HOURLY_STATE.get("retry_at",0):return 0
+  P2P_HOURLY_STATE["retry_at"]=_t.time()+600
+ floor_dt=datetime.fromisoformat(P2P_SHOW_FROM+"T00:00:00+00:00")
+ if hour_start<=floor_dt:return 0
+ base_url=s.supabase_url.rstrip("/")+"/rest/v1/"+P2P_HOURLY_TABLE
+ window_floor=max(floor_dt,hour_start-timedelta(days=SUPABASE_RETENTION_DAYS))
+ prev_u=None;prev_b=None
+ if force_sweep:
+  r=await C.get(base_url,headers=_sb_headers(),params={"select":"hour,close,close_btc","hour":"gte."+(window_floor-timedelta(hours=1)).isoformat().replace("+00:00","Z"),"order":"hour.asc","limit":"500"})
+  r.raise_for_status();saved=r.json()
+  by_saved={}
+  for row in saved:
+   try:dt=datetime.fromisoformat(str(row["hour"]).replace("Z","+00:00")).astimezone(timezone.utc).replace(minute=0,second=0,microsecond=0)
+   except Exception:continue
+   by_saved[dt]=row
+  missing=[];cur=window_floor
+  while cur<hour_start:
+   if cur not in by_saved:missing.append(cur)
+   cur+=timedelta(hours=1)
+  if not missing:
+   P2P_HOURLY_STATE["finalized_hour"]=hour_key;return 0
+  spans=[]
+  for mh in missing:
+   if spans and mh==spans[-1][1]:spans[-1]=(spans[-1][0],mh+timedelta(hours=1))
+   else:spans.append((mh,mh+timedelta(hours=1)))
+  bars=[];saved_hours=sorted(by_saved)
+  for sp_start,sp_end in spans:
+   prev_dt=next((h for h in reversed(saved_hours) if h<sp_start),None)
+   pu=positive_number(by_saved[prev_dt].get("close")) if prev_dt else None
+   pb=positive_number(by_saved[prev_dt].get("close_btc")) if prev_dt else None
+   raw=await aggregate_both_snapshots_between(sp_start.isoformat().replace("+00:00","Z"),sp_end.isoformat().replace("+00:00","Z"))
+   built=build_hourly_bars_from_snapshots(raw,sp_start,sp_end,prev_u=pu,prev_b=pb)
+   for b_row in built:
+    bars.append(b_row)
+    b_dt=datetime.fromisoformat(b_row["hour"].replace("Z","+00:00")).astimezone(timezone.utc)
+    by_saved[b_dt]=b_row;saved_hours=sorted(by_saved)
+ else:
+  r=await C.get(base_url,headers=_sb_headers(),params={"select":"hour,close,close_btc","hour":"lt."+hour_key,"order":"hour.desc","limit":"1"})
+  r.raise_for_status();rows=r.json()
+  if rows:
+   last_dt=datetime.fromisoformat(str(rows[0]["hour"]).replace("Z","+00:00")).astimezone(timezone.utc).replace(minute=0,second=0,microsecond=0)
+   if last_dt>=hour_start-timedelta(hours=1):
+    P2P_HOURLY_STATE["finalized_hour"]=hour_key;return 0
+   start_dt=max(window_floor,last_dt+timedelta(hours=1))
+   prev_u=positive_number(rows[0].get("close"));prev_b=positive_number(rows[0].get("close_btc"))
+  else:
+   start_dt=window_floor
+  raw=await aggregate_both_snapshots_between(start_dt.isoformat().replace("+00:00","Z"),hour_key)
+  bars=build_hourly_bars_from_snapshots(raw,start_dt,hour_start,prev_u=prev_u,prev_b=prev_b)
+ for idx in range(0,len(bars),200):
+  chunk=bars[idx:idx+200]
+  up=await C.post(base_url+"?on_conflict=hour",json=chunk,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}))
+  if up.status_code>=400:raise RuntimeError("HTTP "+str(up.status_code)+" "+up.text[:200])
+ P2P_HOURLY_STATE["finalized_hour"]=hour_key
+ return len(bars)
+async def p2p_daily_maintenance(day_start,day_key,from_ingest=False):
+ # Once per UTC day per instance: rebuild recently closed days, sweep permanent
+ # hourly candles, and prune old raw rows. Runs from /candles AND from the Pi's
+ # pushes, so it happens even on a day nobody opens the chart.
+ import time as _t
+ if not _sb_ready() or P2P_LAST_UPSERT.get("finalized")==day_key:return
+ if _t.time()<P2P_LAST_UPSERT.get("retry_at",0):return
+ P2P_LAST_UPSERT["retry_at"]=_t.time()+300
+ rows=await p2p_days_load(day_key)
+ if not P2P_READ_OK["ok"]:return
+ await p2p_finalize_days(day_start,rows,need_open=from_ingest)
+ try:
+  btc_rows=await p2p_btc_days_load(day_key)
+  if P2P_BTC_READ_OK["ok"]:await p2p_btc_finalize_days(day_start,btc_rows,need_open=from_ingest)
+ except Exception as e:print("P2P BTC daily maintenance skipped:",exception_text(e)[:160])
+ try:await p2p_hourly_maintenance(datetime.now(timezone.utc),force_sweep=True)
+ except Exception as e:print("P2P hourly pre-prune sweep skipped:",exception_text(e)[:160])
+ await supabase_prune_snapshots()
+ P2P_LAST_UPSERT["finalized"]=day_key
+def p2p_day_complete(row):
+ try:
+  a=datetime.fromisoformat(str(row["first_at"]).replace("Z","+00:00"));b=datetime.fromisoformat(str(row["last_at"]).replace("Z","+00:00"))
+  if not all(positive_number(row.get(k)) for k in ("open","high","low","close")):return False
+  src=str(row.get("source") or "")
+  if src.startswith("p2p h="):return int(src.split("=",1)[1])>=P2P_MIN_HOURS
+  return b-a>=P2P_MIN_COVERAGE and int(row.get("snapshot_count") or 0)>=P2P_MIN_SNAPSHOTS
+ except Exception:return False
+HIST_TASK=None;HIST_RETRY_AT=0.0
+async def hist_rows_present():
+ try:
+  async with aiosqlite.connect(s.database_path) as db:
+   cur=await db.execute("SELECT (SELECT 1 FROM candles WHERE timeframe='1D' AND source=? LIMIT 1) IS NOT NULL AND (SELECT 1 FROM candles WHERE timeframe='1D-BTC' LIMIT 1) IS NOT NULL",(HIST_SOURCE,));r=await cur.fetchone();return bool(r and r[0])
+ except Exception:return False
+BTC_P2P_CACHE={}
+async def btc_p2p_closed_days(day_start,opening):
+ # Closed XMR/BTC days from P2P_SHOW_FROM on: read from permanent xmr_daily_candles_btc
+ # when available (survives 30-day snapshot pruning), falling back to raw snapshots
+ # if a day has not been persisted yet or the table is not yet created.
+ out=[]
+ if not _sb_ready():return out
+ saved=await p2p_btc_days_load(day_start.strftime("%Y-%m-%d"))
+ d=datetime.fromisoformat(P2P_SHOW_FROM+"T00:00:00+00:00")
+ while d<day_start:
+  dk=d.strftime("%Y-%m-%d")
+  row=saved.get(dk) if saved else None
+  if row and p2p_day_complete(row):
+   bar={"open":float(row["open"]),"high":float(row["high"]),"low":float(row["low"]),"close":float(row["close"])}
+   out.append({"ts":dk,**bar,"volume":0.0,"source":"live P2P aggregate (BTC)"});opening=bar["close"]
+   d+=timedelta(days=1);continue
+  if dk not in BTC_P2P_CACHE:
+   try:raw=await aggregate_snapshots_between(d.isoformat().replace("+00:00","Z"),(d+timedelta(days=1)).isoformat().replace("+00:00","Z"),"price_btc_per_xmr")
+   except Exception as e:print("Supabase BTC day read failure:",exception_text(e)[:120]);CANDLES_DEGRADED.set(True);return out
+   raw=[(t,p) for t,p in raw if p<1]
+   BTC_P2P_CACHE[dk]=raw if len(raw)>=P2P_MIN_SNAPSHOTS and hours_covered(raw)>=P2P_MIN_HOURS else []
+  built=bar_from_prices(BTC_P2P_CACHE[dk],opening) if BTC_P2P_CACHE[dk] else None
+  if built:
+   bar,first,last,n,h=built
+   out.append({"ts":dk,**bar,"volume":0.0,"source":"live P2P aggregate (BTC)"});opening=bar["close"]
+   if P2P_BTC_READ_OK["ok"]:
+    try:
+     await p2p_btc_day_upsert(dk,bar,first,last,n,h)
+     saved[dk]={"day":dk,**bar,"first_at":first.isoformat(),"last_at":last.isoformat(),"updated_at":ts(),"snapshot_count":n,"source":"p2p h="+str(h)}
+    except Exception as e:print("Supabase daily P2P BTC write failure:",exception_text(e)[:160])
+  d+=timedelta(days=1)
+ return out
+async def daily_candles_btc(limit=10000):
+ # XMR/BTC daily bars. Closed days: Bisq's own XMR/BTC trade history (no USD
+ # conversion at all). Today: the live four-source price in BTC, from the
+ # combined-price snapshots (which store their BTC value) plus the current price.
+ global HIST_TASK,HIST_RETRY_AT
+ import time
+ if (HIST_TASK is None or HIST_TASK.done()) and time.monotonic()>=HIST_RETRY_AT and not await hist_rows_present():
+  HIST_RETRY_AT=time.monotonic()+60;HIST_TASK=asyncio.create_task(seed_daily_history())
+ if HIST_TASK is not None and not HIST_TASK.done():
+  try:await asyncio.wait_for(asyncio.shield(HIST_TASK),8)
+  except Exception:pass
+ now=datetime.now(timezone.utc)
+ day_start=now.replace(hour=0,minute=0,second=0,microsecond=0)
+ day_key=day_start.strftime("%Y-%m-%d");day_start_iso=day_start.isoformat().replace("+00:00","Z")
+ async with aiosqlite.connect(s.database_path) as db:
+  db.row_factory=aiosqlite.Row
+  cur=await db.execute("SELECT ts,open,high,low,close,volume,source FROM candles WHERE timeframe='1D-BTC' AND ts<? ORDER BY ts ASC",(day_key,))
+  rows=[dict(x) for x in await cur.fetchall()]
+ if not rows:CANDLES_DEGRADED.set(True)  # history not loaded on this instance yet
+ rows=[r for r in rows if r["ts"]<P2P_SHOW_FROM]
+ rows+=await btc_p2p_closed_days(day_start,positive_number(rows[-1]["close"]) if rows else None)
+ raw=[]
+ if s.supabase_url and s.supabase_service_role_key:
+  try:
+   url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+   for page in range(30):
+    params={"select":"price_btc_per_xmr,observed_at","source":"eq.aggregate","price_btc_per_xmr":"not.is.null","observed_at":"gte."+day_start_iso,"order":"observed_at.asc","limit":"1000","offset":str(page*1000)}
+    r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
+    for it in items:
+     v=positive_number(it.get("price_btc_per_xmr"))
+     try:t=datetime.fromisoformat(str(it.get("observed_at")).replace("Z","+00:00")).astimezone(timezone.utc)
+     except Exception:continue
+     if v and v<1 and t>=day_start:raw.append((t,v))
+    if len(items)<1000:break
+  except Exception as e:print("Supabase BTC candle snapshot read failure:",exception_text(e)[:160]);CANDLES_DEGRADED.set(True)
+ prices=[]
+ if raw:
+  med=statistics.median(p for _,p in raw)
+  prices=[(t,p) for t,p in raw if med*0.8<=p<=med*1.2]
+ live=None
+ if A is not None:live=positive_number(A.fresh_benchmark_btc) or ((A.fresh_benchmark/A.btcusd) if positive_number(A.fresh_benchmark) and positive_number(A.btcusd) else None)
+ if live:prices.append((now,live))
+ if prices:
+  prices.sort(key=lambda x:x[0])
+  opening=positive_number(rows[-1]["close"]) if rows else None
+  opening=opening or prices[0][1]
+  rows.append({"ts":day_key,"open":opening,"high":max([opening]+[p for _,p in prices]),"low":min([opening]+[p for _,p in prices]),"close":live or prices[-1][1],"volume":0.0,"source":"live P2P aggregate (BTC)"})
+ return rows[-limit:]
+# Daily bars in another currency (Dec 8 2026): each stored combined price (USD)
+# x the currency rate saved with it, so the bars match the live price exactly.
+# They start on FX_SHOW_FROM; earlier days have no P2P rate for that currency.
+FX_DAY_TABLE="xmr_daily_candles_fx";FX_DAYS_CACHE={};FX_BUILT={};FX_TABLE_OK={"ok":False}
+async def fx_aggregate_between(start_iso,end_iso,code):
+ out=[];url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ for page in range(30):
+  params=[("select","price_usd_per_xmr,fx:metadata->fx,observed_at"),("source","eq.aggregate"),("observed_at","gte."+start_iso),("observed_at","lt."+end_iso),("order","observed_at.asc"),("limit","1000"),("offset",str(page*1000))]
+  r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
+  for it in items:
+   u=positive_number(it.get("price_usd_per_xmr"));rate=clean_fx(it.get("fx")).get(code)
+   try:stamp=datetime.fromisoformat(str(it.get("observed_at")).replace("Z","+00:00")).astimezone(timezone.utc)
+   except Exception:continue
+   if u and rate:out.append((stamp,u*rate))
+  if len(items)<1000:break
+ return out
+async def fx_days_load(code,day_key):
+ # Saved closed days for one currency (cached 5 min). An absent table is fine:
+ # closed days are then rebuilt from the raw readings (kept 14 days).
+ now=datetime.now(timezone.utc);c=FX_DAYS_CACHE.get(code)
+ if c and c["day"]==day_key and (now-c["at"]).total_seconds()<300:return c["rows"]
+ rows={}
+ try:
+  url=s.supabase_url.rstrip("/")+"/rest/v1/"+FX_DAY_TABLE
+  params={"select":"day,open,high,low,close,updated_at,source","currency":"eq."+code,"day":"lt."+day_key,"order":"day.asc","limit":"5000"}
+  r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status()
+  for it in r.json():rows[it["day"]]=it
+  FX_TABLE_OK["ok"]=True
+ except Exception as e:
+  FX_TABLE_OK["ok"]=False
+  if c:return c["rows"]
+  print("Supabase daily currency read failure:",exception_text(e)[:160])
+ FX_DAYS_CACHE[code]={"at":now,"day":day_key,"rows":rows}
+ return rows
+async def fx_day_upsert(code,day_key,bar,first_at,last_at,count,hours):
+ url=s.supabase_url.rstrip("/")+"/rest/v1/"+FX_DAY_TABLE+"?on_conflict=currency,day"
+ payload={"currency":code,"day":day_key,"open":bar["open"],"high":bar["high"],"low":bar["low"],"close":bar["close"],"first_at":first_at.isoformat(),"last_at":last_at.isoformat(),"snapshot_count":count,"source":"p2p h="+str(int(hours)),"updated_at":ts()}
+ r=await C.post(url,json=payload,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}))
+ if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
+async def daily_candles_fx(code,limit=10000):
+ now=datetime.now(timezone.utc);day_start=now.replace(hour=0,minute=0,second=0,microsecond=0);day_key=day_start.strftime("%Y-%m-%d")
+ rows=[];opening=None
+ if _sb_ready():
+  saved=await fx_days_load(code,day_key)
+  d=datetime.fromisoformat(FX_SHOW_FROM+"T00:00:00+00:00")
+  while d<day_start:
+   dk=d.strftime("%Y-%m-%d");end=d+timedelta(days=1);row=saved.get(dk);bar=None
+   try:final=bool(row) and datetime.fromisoformat(str(row.get("updated_at")).replace("Z","+00:00"))>=end
+   except Exception:final=False
+   if final:bar={"open":float(row["open"]),"high":float(row["high"]),"low":float(row["low"]),"close":float(row["close"])}
+   elif (code,dk) in FX_BUILT:bar=FX_BUILT[(code,dk)]
+   else:
+    try:raw=await fx_aggregate_between(d.isoformat().replace("+00:00","Z"),end.isoformat().replace("+00:00","Z"),code)
+    except Exception as e:print("Supabase currency day read failure:",exception_text(e)[:120]);CANDLES_DEGRADED.set(True);break
+    built=bar_from_prices(raw,opening) if raw else None
+    if built:
+     bar,first,last,n,h=built;FX_BUILT[(code,dk)]=bar
+     if FX_TABLE_OK["ok"]:
+      try:await fx_day_upsert(code,dk,bar,first,last,n,h)
+      except Exception as e:print("Supabase daily currency write failure:",exception_text(e)[:160])
+   if bar:rows.append({"ts":dk,**bar,"volume":0.0,"source":"live P2P aggregate ("+code+")"});opening=bar["close"]
+   d=end
+  try:raw=await fx_aggregate_between(day_start.isoformat().replace("+00:00","Z"),(day_start+timedelta(days=1)).isoformat().replace("+00:00","Z"),code)
+  except Exception as e:print("Supabase currency candle read failure:",exception_text(e)[:160]);CANDLES_DEGRADED.set(True);raw=[]
+ else:raw=[]
+ prices=[]
+ if raw:
+  med=statistics.median(p for _,p in raw);prices=[(t,p) for t,p in raw if med*0.8<=p<=med*1.2]
+ live=None
+ if A is not None and positive_number(A.fresh_benchmark) and positive_number((A.fx or {}).get(code)):live=A.fresh_benchmark*A.fx[code]
+ if live:prices.append((now,live))
+ if prices:
+  prices.sort(key=lambda x:x[0]);o=opening or prices[0][1]
+  rows.append({"ts":day_key,"open":o,"high":max([o]+[p for _,p in prices]),"low":min([o]+[p for _,p in prices]),"close":live or prices[-1][1],"volume":0.0,"source":"live P2P aggregate ("+code+")"})
+ return rows[-limit:]
+async def daily_candles(limit=10000):
+ # History loads from the bundled Bisq archive at startup; only /candles waits
+ # for it if still running, and retries at most once a minute on failure.
+ global HIST_TASK,HIST_RETRY_AT
+ import time
+ if (HIST_TASK is None or HIST_TASK.done()) and time.monotonic()>=HIST_RETRY_AT and not await hist_rows_present():
+  HIST_RETRY_AT=time.monotonic()+60;HIST_TASK=asyncio.create_task(seed_daily_history())
+ if HIST_TASK is not None and not HIST_TASK.done():
+  try:await asyncio.wait_for(asyncio.shield(HIST_TASK),8)
+  except Exception:pass
+ # Closed bars before Dec 3 2026 come from Bisq's public trade history; closed
+ # days from Dec 3 2026 onward and today's bar come from P2P aggregate snapshots.
+ now=datetime.now(timezone.utc)
+ day_start=now.replace(hour=0,minute=0,second=0,microsecond=0)
+ day_key=day_start.strftime("%Y-%m-%d")
+ day_start_iso=day_start.isoformat().replace("+00:00","Z")
+ async with aiosqlite.connect(s.database_path) as db:
+  db.row_factory=aiosqlite.Row
+  cur=await db.execute("SELECT ts,open,high,low,close,volume,source FROM candles WHERE timeframe='1D' AND source='Bisq historical' AND ts<? ORDER BY ts ASC",(day_key,))
+  merged={}
+  for x in await cur.fetchall():
+   row=dict(x)
+   merged[row["ts"]]=row
+  if not merged:CANDLES_DEGRADED.set(True)  # Bisq history not loaded on this instance yet
+  cur=await db.execute("SELECT price,timestamp FROM snapshots WHERE source='aggregate' AND timestamp>=? ORDER BY timestamp ASC",(day_start_iso,))
+  snapshots=[dict(x) for x in await cur.fetchall()]
+ snap_read_failed=False
+ # Supabase is the durable snapshot source on the cloud deployment. Local SQLite
+ # remains a fallback and is merged in so this also works in persistent deployments.
+ if s.supabase_url and s.supabase_service_role_key:
+  try:
+   url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+   headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key}
+   # Page through the day: PostgREST/Supabase caps one response (default 1000 rows),
+   # so a single limit=10000 request silently drops the later part of the day.
+   page_size=1000
+   for page in range(30):
+    params={"select":"price_usd_per_xmr,observed_at","source":"eq.aggregate","observed_at":"gte."+day_start_iso,"order":"observed_at.asc","limit":str(page_size),"offset":str(page*page_size)}
+    r=await C.get(url,headers=headers,params=params);r.raise_for_status();items=r.json()
+    for item in items:
+     if item.get("observed_at") and positive_number(item.get("price_usd_per_xmr")):
+      snapshots.append({"price":float(item["price_usd_per_xmr"]),"timestamp":item["observed_at"]})
+    if len(items)<page_size:break
+  except Exception as e:print("Supabase daily candle snapshot read failure:",repr(e));snap_read_failed=True;CANDLES_DEGRADED.set(True)
+ if s.supabase_url and s.supabase_service_role_key:
+  try:
+   try:await p2p_daily_maintenance(day_start,day_key)
+   except Exception as e:print("P2P daily rebuild failure:",exception_text(e))
+   p2p=await p2p_days_load(day_key)
+   if not P2P_READ_OK["ok"]:CANDLES_DEGRADED.set(True)
+   for k,row in p2p.items():
+    if k>=P2P_SHOW_FROM and p2p_day_complete(row):merged[k]={"ts":k,"open":float(row["open"]),"high":float(row["high"]),"low":float(row["low"]),"close":float(row["close"]),"volume":0.0,"source":"P2P aggregate"}
+  except Exception as e:print("P2P daily merge failure:",exception_text(e));CANDLES_DEGRADED.set(True)
+ rows=[merged[k] for k in sorted(merged)]
+ # Where a P2P day follows a history day, open it at the bar before it so the
+ # chart stays continuous (history bars already open at the previous close).
+ for i in range(1,len(rows)):
+  r,pv=rows[i],rows[i-1]
+  if r.get("source")=="P2P aggregate" and pv.get("source")!="P2P aggregate" and positive_number(pv.get("close")):
+   o=float(pv["close"]);rows[i]={**r,"open":o,"high":max(float(r["high"]),o),"low":min(float(r["low"]),o)}
+ prices=[]
+ # A bad aggregate snapshot can poison the day's OHLC (e.g. an API unit error).
+ # For candle construction only, reject snapshot values outside a 20% median envelope
+ # for that UTC day. This does not filter live source observations or benchmark votes.
+ if snapshots:
+  raw=[];seen_sec=set()
+  for item in snapshots:
+   try:
+    stamp=datetime.fromisoformat(item["timestamp"].replace("Z","+00:00")).astimezone(timezone.utc)
+    price=float(item["price"])
+    sec=int(stamp.timestamp())
+    if stamp>=day_start and math.isfinite(price) and price>0 and sec not in seen_sec:
+     seen_sec.add(sec);raw.append((stamp,price))
+   except Exception:continue
+  if raw:
+   med=statistics.median(p for _,p in raw)
+   prices.extend((stamp,p) for stamp,p in raw if med*0.8<=p<=med*1.2)
+ # Include the current fresh four-source aggregate even if its latest poll has not
+ # yet been committed to either snapshot store. Cached/fallback observations are
+ # excluded so they can never extend the day's high/low wick.
+ live_price=positive_number(A.fresh_benchmark) if A is not None else None
+ if live_price:prices.append((now,live_price))
+ if prices:
+  prices.sort(key=lambda item:item[0])
+  previous_close=rows[-1]["close"] if rows else None
+  first_snapshot=prices[0][1]
+  opening=positive_number(previous_close) or first_snapshot
+  high=max([opening]+[p for _,p in prices])
+  low=min([opening]+[p for _,p in prices])
+  closing=live_price or prices[-1][1]
+  rows.append({"ts":day_key,"open":opening,"high":high,"low":low,"close":closing,"volume":0.0,"source":"live P2P aggregate"})
+  last_up=P2P_LAST_UPSERT["at"]
+  if s.supabase_url and s.supabase_service_role_key and not snap_read_failed and (last_up is None or (now-last_up).total_seconds()>=300):
+   P2P_LAST_UPSERT["at"]=now
+   try:await p2p_day_upsert(day_key,{"open":opening,"high":high,"low":low,"close":closing},prices[0][0],prices[-1][0],len(prices),hours_covered(prices))
+   except Exception as e:print("Supabase daily P2P write failure:",exception_text(e))
+ return rows[-limit:]
+# Chart history comes from Bisq's public trade history (executed P2P trades,
+# markets.bisq.network/api/hloc), the same public server as the live Bisq data.
+# XMR/BTC daily bars are converted to USD with Bisq's own BTC/USD trade history,
+# so no exchange data is used anywhere (Dec 2 2026; replaces Bitfinex).
+HIST_SOURCE="Bisq historical"
+HIST_SOURCE_BTC="Bisq historical BTC"
+HIST_OUTLIER=0.25   # skip a day whose average is >25% from its neighbours' median average
+HIST_WICK_MULT=2.0   # wick may reach this many "typical daily moves" beyond the body
+def _hloc_rows(payload):
+ # day -> (volume-weighted average, high, low); avg falls back to close.
+ out={}
+ for x in payload if isinstance(payload,list) else []:
+  try:
+   day=datetime.fromtimestamp(int(x["period_start"]),timezone.utc).strftime("%Y-%m-%d")
+   v=float(x.get("avg") or x["close"]);h=float(x.get("high") or v);l=float(x.get("low") or v)
+   if v>0:out[day]=(v,max(h,v),min(l,v) if l>0 else v)
+  except Exception:continue
+ return out
+def build_bisq_history(xmr_payload,usd_payload,unit="usd"):
+ # Bodies: each day runs from the previous day's volume-weighted average (VWAP)
+ # to this day's VWAP, the price most XMR actually traded at.
+ # Wicks: the day's real trade range, TRIMMED. Bisq's raw high/low are single
+ # trades, often at 20%+ premiums, so a wick may extend at most HIST_WICK_MULT x
+ # the typical daily move (median of the last 30 day-to-day VWAP changes,
+ # minimum 1%) beyond the body. Volatile periods get longer wicks, quiet
+ # periods shorter, and one odd trade can no longer fake a spike.
+ xmr=_hloc_rows(xmr_payload);usd=_hloc_rows(usd_payload) if unit!="btc" else {"_":(1.0,1.0,1.0)}
+ if not xmr or not usd:return []
+ usd_days=sorted(usd);usd_avg=[usd[d][0] for d in usd_days]
+ def rate_for(day):
+  import bisect
+  if unit=="btc":return 1.0
+  i=bisect.bisect_right(usd_days,day)
+  if i==0:return None
+  w=sorted(usd_avg[max(0,i-7):i]);return w[len(w)//2]
+ days=sorted(xmr);vals=[xmr[d][0] for d in days];pts=[]
+ for i,day in enumerate(days):
+  v=vals[i];nb=sorted(vals[max(0,i-7):i]+vals[i+1:i+8])
+  if nb and abs(v/nb[len(nb)//2]-1)>HIST_OUTLIER:continue
+  r=rate_for(day)
+  if r:_,hi,lo=xmr[day];pts.append((day,v*r,hi*r,lo*r))
+ rows=[];prev=None;moves=[]
+ for day,c,hi,lo in pts:
+  o=prev if prev is not None else c
+  if prev is not None:moves.append(abs(c/prev-1))
+  recent=sorted(moves[-30:]);typical=max(0.01,recent[len(recent)//2]) if recent else 0.02
+  cap=HIST_WICK_MULT*typical;top,bot=max(o,c),min(o,c)
+  h=min(max(hi,top),top*(1+cap));l=max(min(lo,bot),bot/(1+cap))
+  rows.append((day,o,h,l,c));prev=c
+ return rows
+BISQ_HIST_LOCAL=Path(__file__).with_name("static")/"bisq-history.json"
+BISQ_HIST_SHA256=(os.environ.get("BISQ_HISTORY_SHA256","").strip().lower() or "4044eaaf5fc0da21da159e0d8c26ff337170c149da56932cc249b0172bb76022")
+def _load_bundled_bisq_history():
+ if not BISQ_HIST_LOCAL.is_file():return None
+ raw=BISQ_HIST_LOCAL.read_bytes()
+ digest=hashlib.sha256(raw).hexdigest()
+ if BISQ_HIST_SHA256 and digest!=BISQ_HIST_SHA256:
+  print("Bundled Bisq history hash mismatch:",digest);return None
+ data=json.loads(raw)
+ usd=[(str(r[0]),float(r[1]),float(r[2]),float(r[3]),float(r[4])) for r in (data.get("usd") or []) if isinstance(r,list) and len(r)>=5]
+ btc=[(str(r[0]),float(r[1]),float(r[2]),float(r[3]),float(r[4])) for r in (data.get("btc") or []) if isinstance(r,list) and len(r)>=5]
+ return (usd,btc) if usd and btc else None
+async def seed_daily_history():
+ try:
+  bundled=_load_bundled_bisq_history()
+  if bundled:rows,rows_btc=bundled;origin="bundled archive"
+  else:
+   async def get(market):
+    r=await C.get("https://markets.bisq.network/api/hloc",params={"market":market,"interval":"day"},timeout=30.0);r.raise_for_status();return r.json()
+   xmr_payload,usd_payload=await asyncio.gather(get("xmr_btc"),get("btc_usd"))
+   rows=build_bisq_history(xmr_payload,usd_payload)
+   rows_btc=build_bisq_history(xmr_payload,None,unit="btc")
+   origin="upstream API"
+  async with aiosqlite.connect(s.database_path) as db:
+   await db.execute("DELETE FROM candles WHERE timeframe='1D' AND source<>?",(HIST_SOURCE,))
+   # Candles are keyed (timeframe, ts), so BTC rows use their own timeframe key.
+   for tfk,src,rs in (("1D",HIST_SOURCE,rows),("1D-BTC",HIST_SOURCE_BTC,rows_btc)):
+    await db.executemany("INSERT OR REPLACE INTO candles(timeframe,ts,open,high,low,close,volume,source) VALUES(?,?,?,?,?,?,0.0,?)",[(tfk,day,o,h,l,c,src) for day,o,h,l,c in rs])
+   await db.commit()
+  print("Bisq trade-history backfill ("+origin+"):",len(rows),"daily candles")
+ except Exception as e:print("Historical seed error:",exception_text(e)[:200])
+async def history(pair,limit,source=None):
+ async with aiosqlite.connect(s.database_path) as db:
+  db.row_factory=aiosqlite.Row
+  if source:
+   cur=await db.execute("SELECT pair,price,timestamp,source FROM snapshots WHERE pair=? AND source=? ORDER BY timestamp DESC LIMIT ?",(pair,source,limit))
+  else:
+   cur=await db.execute("SELECT pair,price,timestamp,source FROM snapshots WHERE pair=? ORDER BY timestamp DESC LIMIT ?",(pair,limit))
+  return [dict(x) for x in reversed(await cur.fetchall())]
+class Adapter:
+ name="Adapter"
+ async def fetch(self):return []
+import basicswap_pusher as _bp
+class Bisq(Adapter):
+ name="Bisq"
+ async def fetch(self):
+  # Dec 12 2026: Bisq comes only from our own node's pushes. When the node
+  # is not reporting, Bisq is simply left out; Bisq's public data service is never read.
+  return [quote(self.name,"XMR/BTC",currency="BTC",status="error",error="Bisq: own node not reporting",extra={"excluded_from_average":True})]
+class BasicSwap(Adapter):
+ name="BasicSwap"
+ async def fetch(self):
+  try:
+   r=await C.get(s.basicswap_url.rstrip("/")+"/json/offers");r.raise_for_status();d=r.json()
+   snap,matched,parsed=_bp.normalize(d)
+   if not snap:
+    return [quote(self.name,"XMR/BTC",currency="BTC",status="empty" if not matched else "unparsed",extra={"matched_offers":matched,"parsed_price_count":parsed,"excluded_from_average":True})]
+   return [quote(self.name,"XMR/BTC",currency="BTC",status="ok",last=snap["btc_per_xmr"],extra={"btc_per_xmr":snap["btc_per_xmr"],"bid_btc_per_xmr":snap.get("bid_btc_per_xmr"),"ask_btc_per_xmr":snap.get("ask_btc_per_xmr"),**sell_only_extra(snap),"matched_offers":matched,"parsed_price_count":parsed,"liquidity":clean_liquidity(snap.get("liquidity"))})]
+  except Exception as e:return [quote(self.name,"XMR/BTC",currency="BTC",status="error",error=exception_text(e)[:200],extra={"excluded_from_average":True})]
+C4=None
+TARGET_TIMEOUT=httpx.Timeout(connect=5.0,read=8.0,write=8.0,pool=5.0)
+class ThorChain(Adapter):
+ # Dec 19 2026: THORChain's XMR pool, read on the site's server (never the Pi). Adds nothing until the pool
+ # is Available and holds at least THORCHAIN_MIN_XMR (10); then one XMR/BTC quote = pool RUNE-per-XMR / BTC pool
+ # RUNE-per-BTC. USD uses the shared BTC/USD rate; the usual 5% outlier check applies. Checked at most every 30 s.
+ name="THORChain"
+ def __init__(self):self.cache=None;self.at=0.0
+ async def fetch(self):
+  import time as _t,thorchain_watch as _tw
+  if self.cache is None or _t.time()-self.at>=30:
+   urls=[u.strip() for u in str(s.thornode_url or "").split(",") if u.strip()]
+   async with httpx.AsyncClient(timeout=httpx.Timeout(8.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
+    self.cache=await _tw.fetch_price(client,urls,s.thorchain_xmr_asset,s.thorchain_min_xmr)
+   self.at=_t.time()
+  r=self.cache or {}
+  b=positive_number(r.get("btc_per_xmr"))
+  if not r.get("usable") or not b:return []
+  return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","pool_xmr":r.get("xmr_depth"),"price_basis":"pool ratio (RUNE per XMR ÷ RUNE per BTC)"})]
+class Morphit(Adapter):
+ # Dec 19 2026: Morphit's public order book (morphit_watch.py). Only live fixed-price XMR orders count ("market +N%"
+ # orders follow Kraken/CoinGecko and are skipped); used only with MORPHIT_MIN_OFFERS (3) of them. Off by default.
+ name="Morphit"
+ def __init__(self):self.cache=None;self.at=0.0
+ async def fetch(self):
+  import time as _t,morphit_watch as _mw
+  if self.cache is None or _t.time()-self.at>=60:
+   urls=[u.strip() for u in str(s.morphit_url or "").split(",") if u.strip()]
+   async with httpx.AsyncClient(timeout=httpx.Timeout(8.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
+    self.cache=await _mw.fetch(client,urls,s.morphit_min_offers)
+   self.at=_t.time()
+  r=self.cache or {}
+  if not r.get("usable"):return []
+  if positive_number(r.get("usd")):return [quote(self.name,"XMR/USD",last=r["usd"],extra={"native_pair":"XMR/USD","fixed_offers":r.get("fixed_usd"),"price_basis":"median of fixed-price offers"})]
+  b=r["btc_per_xmr"]
+  return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","fixed_offers":r.get("fixed_btc"),"price_basis":"median of fixed-price offers"})]
+class Eigenwallet(Adapter):
+ name="Eigenwallet"
+ async def fetch(self):
+  cached=await supabase_latest_venue_quote(self.name)
+  if cached and cached["age"]<=SUPABASE_CACHE_SERVE_SECONDS:
+   q=cached["quote"];q["extra"]={**q["extra"],"served_from_supabase_cache":True,"cache_age_seconds":int(cached["age"]),"status_note":"Using recent Supabase observation ("+str(int(cached["age"]))+"s old)"}
+   return [q]
+  failures=[];live=None
+  try:live=await self.fetch_live(failures)
+  except Exception as e:failures.append(exception_text(e)[:200])
+  if live is not None:
+   await supabase_store_venue_quote(live)
+   return [live]
+  if cached and cached["age"]<=SUPABASE_CACHE_FALLBACK_SECONDS:
+   q=cached["quote"];q["extra"]={**q["extra"],"cached_fallback":True,"cache_age_seconds":int(cached["age"]),"status_note":"Using last-known-good Supabase quote ("+str(int(cached["age"]))+"s old); latest request failed: "+(" | ".join(failures)[:200])}
+   return [q]
+  return [quote(self.name,"XMR/BTC",currency="BTC",status="error",error="Eigenwallet maker registry unavailable: "+(" | ".join(failures)[:500] or "no valid price"),extra={"excluded_from_average":True})]
+ async def fetch_live(self,failures):
+  # Public Eigenwallet/UnstoppableSwap maker registry. Maker prices are
+  # denominated in satoshis per XMR and converted to BTC per XMR here.
+  endpoints=("https://api.eigenwallet.org/api/list","https://api.unstoppableswap.net/api/list","https://api.unstoppableswap.net/api/list?refresh=1")
+  def find_makers(payload):
+   if isinstance(payload,list):return payload
+   if not isinstance(payload,dict):return []
+   for key in ("makers","items","providers","peers","data","result"):
+    value=payload.get(key)
+    if isinstance(value,list):return value
+    if isinstance(value,dict):
+     found=find_makers(value)
+     if found:return found
+   return []
+  async def attempt(endpoint):
+   try:
+    r=await venue_client().get(endpoint,timeout=VENUE_TIMEOUT,headers={"Accept":"application/json","User-Agent":USER_AGENT})
+    r.raise_for_status()
+    d=r.json()
+    makers=find_makers(d)
+    if not makers:
+     failures.append(endpoint+": response contained no maker list; keys="+str(list(d.keys()) if isinstance(d,dict) else type(d).__name__));return None
+    usd=[]
+    for m in makers:
+     if not isinstance(m,dict):continue
+     try:
+      if m.get("testnet") is True or str(m.get("network","")).lower() in ("testnet","stagenet"):continue
+      if not _bp.eigenwallet_maker_usable(m):continue  # Dec 13: no size (max 0) or a version Eigenwallet's app can't trade with
+      # Prefer explicitly BTC-denominated fields; the legacy registry's
+      # "price" field is satoshis per XMR.
+      explicit_btc=positive_number(m.get("price_btc_per_xmr"))
+      raw_price=m.get("price",m.get("rate",m.get("exchangeRate")))
+      if isinstance(raw_price,dict):
+       raw_price=raw_price.get("price",raw_price.get("rate",raw_price.get("value")))
+      p=positive_number(raw_price)
+      if explicit_btc is not None:
+       p_btc=explicit_btc
+      elif p is not None and m.get("price_unit") in ("BTC/XMR","BTC per XMR","btc_per_xmr"):
+       p_btc=p
+      elif p is not None:
+       p_btc=p/100000000
+      else:continue
+      if p_btc is None or not (0<p_btc<100):continue
+      usd.append({"peerId":m.get("peerId",m.get("peer_id",m.get("id"))),"btc_per_xmr":p_btc,"minSwapAmount":m.get("minSwapAmount",m.get("min_amount")),"maxSwapAmount":m.get("maxSwapAmount",m.get("max_amount")),"relevancy":m.get("relevancy")})
+     except (TypeError,ValueError):continue
+    if not usd:
+     failures.append(endpoint+": maker list contained no valid mainnet prices; count="+str(len(makers)));return None
+    # Same rule as the Pi pusher: drop >50% far makers when >=3 remain, then average
+    # the two lowest non-dust maker asks (>=0.005 BTC max swap when >=2 exist).
+    kept_m=list(usd)
+    if len(kept_m)>=3:
+     med_m=statistics.median(x["btc_per_xmr"] for x in kept_m)
+     near_m=[x for x in kept_m if abs(x["btc_per_xmr"]/med_m-1)<=_bp.FAR_OFFER_LIMIT]
+     if len(near_m)>=3:kept_m=near_m
+    real_m=[x["btc_per_xmr"] for x in kept_m if (positive_number(x.get("maxSwapAmount")) or 0)>=500000]
+    pool_m=real_m if len(real_m)>=2 else [x["btc_per_xmr"] for x in kept_m]
+    lows_m=sorted(pool_m)[:2]
+    ask_m=sum(lows_m)/len(lows_m)
+    # Dec 13 2026: Depth shows the same sources as the price. When the price uses
+    # this read (not the Pi's), summarize the same makers the same way the Pi does, from
+    # this same response. Display only; no extra fetch, no price change.
+    try:liq_m=clean_liquidity(_bp.book_liquidity([("sell",x["btc_per_xmr"],(positive_number(x.get("maxSwapAmount")) or 0)/1e8/x["btc_per_xmr"]) for x in kept_m],ask_m,"maker max swap size (stated)"))
+    except Exception:liq_m=None
+    ex_m={"maker_count":len(usd),"makers":usd[:100],"price_unit":"BTC per XMR","endpoint":endpoint}
+    if liq_m:ex_m["liquidity"]=liq_m
+    return quote(self.name,"XMR/BTC",currency="BTC",status="ok",last=ask_m,extra=ex_m)
+   except Exception as e:
+    failures.append(endpoint+": "+exception_text(e)[:200]);return None
+  live,_=await race_first([(endpoint,(lambda ep=endpoint:attempt(ep))) for endpoint in endpoints],VENUE_FETCH_DEADLINE,failures)
+  return live
+class Aggregator:
+ def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
+ async def refresh(self):
+  now=ts()
+  # Pi bridges first. A fresh bridge snapshot (in memory after an ingest, or
+  # recovered from Supabase inside the freshness window) is the single
+  # authoritative quote for its venue: the matching serverless adapter is not
+  # run at all, so /quotes can never show a failed adapter row next to a live
+  # Pi bridge row for the same provider.
+  bridges={}
+  for provider,attr,loader in (
+   ("BasicSwap","pi_basicswap",supabase_latest_basic_swap),
+   ("Eigenwallet","pi_eigenwallet",supabase_latest_eigenwallet),
+   ("Haveno","pi_haveno",supabase_latest_haveno),
+   ("Bisq","pi_bisq",supabase_latest_bisq),
+  ):
+   record=fresh_bridge_record(getattr(self,attr))
+   if record is None or record_age(record)>BRIDGE_MEMORY_TRUST_SECONDS:
+    try:stored=await loader()
+    except Exception as e:print(provider+" Supabase recovery failure:",repr(e));stored=None
+    if stored and (record is None or record_age(stored)<record_age(record)):record=stored
+    if record:setattr(self,attr,record)
+   record=fresh_bridge_record(record)
+   # A Bisq record pushed from its frozen public feed is not current data.
+   if record and provider=="Bisq" and (BISQ_PAUSED or not bisq_from_own_node(record)):record=None  # own node only (Dec 12 2026)
+   if record:bridges[provider]=record
+  async def guarded(adapter):
+   if adapter.name in bridges:return []
+   try:return await asyncio.wait_for(adapter.fetch(),timeout=20.0)
+   except asyncio.TimeoutError as e:return [quote(adapter.name,"unknown",status="error",error=exception_text(e),extra={"excluded_from_average":True})]
+  results=await asyncio.gather(*(guarded(a) for a in self.adapters),return_exceptions=True);qs=[]
+  for a,r in zip(self.adapters,results):qs.extend([quote(a.name,"unknown",status="error",error=exception_text(r),extra={"excluded_from_average":True})] if isinstance(r,Exception) else r)
+  # Drop any stale/error entry for a venue that has a fresh bridge quote.
+  qs=[x for x in qs if x.get("provider") not in bridges]
+  for provider,record in bridges.items():qs.append(record["quote"])
+  if "BasicSwap" not in bridges and not any(str(x.get("provider","")).lower()=="basicswap" for x in qs):
+   qs.append(quote("BasicSwap","XMR/USD",status="waiting",extra={"note":"waiting for Pi push","excluded_from_average":True}))
+  def midpoint(x):
+   b=x.get("bid");a=x.get("ask");last=x.get("last")
+   if b is not None and a is not None and b>0 and a>0:
+    if a>=b:return (b+a)/2
+    # Never turn a crossed book into a valid quote by silently choosing its bid.
+    # Haveno may supply a last price only after its adapter validates a small cross.
+    if (x.get("extra") or {}).get("validated_midpoint"):return positive_number(last)
+    return None
+   side=positive_number(b,a)
+   return side if side is not None else positive_number(last)
+  # BTC/USD is a conversion-only reference, not an XMR venue.
+  conversion_quotes=[x for x in qs if x["pair"]=="BTC/USD" and x["status"]=="ok" and midpoint(x)]
+  self.btcusd=(sum(midpoint(x) for x in conversion_quotes)/len(conversion_quotes) if conversion_quotes else None)
+  if not self.btcusd:
+   try:self.btcusd=await btc_usd_reference()
+   except Exception as e:print("BTC/USD conversion reference failure:",repr(e))
+  try:self.fx=await fx_rates()
+  except Exception as e:print("Currency rate failure:",repr(e));self.fx={}
+  for x in qs:
+   if x["pair"]=="XMR/BTC" and midpoint(x) and self.btcusd:
+    x["mid_btc"]=midpoint(x);x["mid_usd"]=x["mid_btc"]*self.btcusd;x["pair_usd"]="XMR/USD"
+    x["extra"]={**(x.get("extra") or {}),"btc_usd_conversion":self.btcusd}
+  live_allowed={"Bisq","BasicSwap","Eigenwallet","Haveno","THORChain","Morphit"}
+  qs=[x for x in qs if x.get("provider") in live_allowed]
+  # Belt-and-suspenders guard: centralized exchanges never enter live quotes.
+  qs=[x for x in qs if not is_cex_excluded(x.get("provider"))]
+  venue_values={};snapshot_values={};fresh_venue_values={};venue_depth={};venue_native={}
+  btc_by={};fresh_btc_by={}
+  for x in qs:
+   if x.get("provider") in ASK_ONLY_PROVIDERS:x["extra"]={**(x.get("extra") or {}),"price_basis":"average of the two lowest maker asks (sellers only)"}
+   ex=x.get("extra") or {}
+   prov=x.get("provider")
+   # Dec 17 2026: the price and the daily bar use the same readings. A reading the site itself
+   # took from a source in the last 60 s (served_from_supabase_cache) counts in both; an older last-known-good
+   # reading kept after a failed request (cached_fallback) counts in neither.
+   if ex.get("cached_fallback"):continue
+   if prov and x.get("status")=="ok":
+    d=quote_depth(x)
+    if d and d>(venue_depth.get(prov) or 0):venue_depth[prov]=d
+    nat=ex.get("native_pair") or ("XMR/USD" if (prov=="Haveno" and x.get("pair")=="XMR/USD" and not ex.get("btc_usd_conversion")) else "XMR/BTC")
+    if prov not in venue_native or nat=="XMR/USD":venue_native[prov]=nat
+    b=positive_number(ex.get("btc_per_xmr"))
+    if b is None and x.get("pair")=="XMR/BTC":b=positive_number(midpoint(x))
+    if b and b<1:
+     btc_by.setdefault(prov,b)
+     fresh_btc_by.setdefault(prov,b)
+   p=midpoint(x) if x["pair"]=="XMR/USD" and x["status"]=="ok" else x.get("mid_usd") if x.get("pair_usd")=="XMR/USD" and x["status"]=="ok" else None
+   if p is not None and p>0:
+    venue_values.setdefault(prov,[]).append(p)
+    # Same readings for the price and the daily bar (see above); a reading the site re-served from its own
+    # cache is not stored again as a per-source snapshot.
+    fresh_venue_values.setdefault(prov,[]).append(p)
+    if not ex.get("served_from_supabase_cache") and not ex.get("persisted_by_ingest"):snapshot_values.setdefault(prov,[]).append(p)
+  # Per-venue averages first; then drop any venue far from the median of the others
+  # (outlier rejection). Raw per-venue observations are still stored unchanged.
+  venue_avg={name:sum(vals)/len(vals) for name,vals in venue_values.items()}
+  kept,self.outliers=split_outlier_venues(venue_avg)
+  for item in self.outliers:print("Benchmark outlier excluded:",item)
+  for name,values in snapshot_values.items():await store(sum(values)/len(values),now,source=name)
+  # Plain average of the source prices that pass the 5% check.
+  self.benchmark=reference_price(kept.values())
+  fresh_avg={name:sum(values)/len(values) for name,values in fresh_venue_values.items()}
+  fresh_kept,_=split_outlier_venues(fresh_avg)
+  self.fresh_benchmark=reference_price(fresh_kept.values())
+  # XMR/BTC straight from each source's own BTC price (Haveno: its XMR/BTC book),
+  # with independent 5% BTC outlier rejection so an outlier in Haveno's XMR/BTC
+  # book cannot slip into benchmark_btc (and pure XMR/BTC mode survives without USD).
+  if kept:
+   cand_btc={n:btc_by[n] for n in kept if n in btc_by}
+   cand_fresh_btc={n:fresh_btc_by[n] for n in fresh_kept if n in fresh_btc_by}
+   kept_btc,self.outliers_btc=split_outlier_venues(cand_btc)
+   fresh_kept_btc,_=split_outlier_venues(cand_fresh_btc)
+   for item in self.outliers_btc:print("Benchmark BTC outlier excluded:",item)
+   self.contributors=[{"provider":name,"price":venue_avg[name],"price_btc":kept_btc.get(name),"native_pair":venue_native.get(name,"XMR/BTC"),"observations":len(venue_values[name]),"depth":venue_depth.get(name),"depth_known":venue_depth.get(name) is not None} for name in venue_values if name in kept]
+  else:
+   kept_btc,btc_outliers=split_outlier_venues(btc_by)
+   self.outliers_btc=btc_outliers
+   if not self.outliers and btc_outliers:self.outliers=btc_outliers
+   fresh_kept_btc,_=split_outlier_venues(fresh_btc_by)
+   self.contributors=[{"provider":name,"price":None,"price_btc":kept_btc[name],"native_pair":venue_native.get(name,"XMR/BTC"),"observations":1,"depth":venue_depth.get(name),"depth_known":venue_depth.get(name) is not None} for name in btc_by if name in kept_btc]
+  kb=list(kept_btc.values());fb=list(fresh_kept_btc.values())
+  self.benchmark_btc=reference_price(kb)
+  self.fresh_benchmark_btc=reference_price(fb)
+  if self.benchmark:
+   for x in qs:
+    m=midpoint(x);p=m if x["pair"]=="XMR/USD" else x.get("mid_usd")
+    if p:x["spread_vs_benchmark_pct"]=100*(p/self.benchmark-1)
+  elif self.benchmark_btc:
+   for x in qs:
+    ex=x.get("extra") or {};b=positive_number(ex.get("btc_per_xmr")) or (midpoint(x) if x["pair"]=="XMR/BTC" else None)
+    if b:x["spread_vs_benchmark_pct"]=100*(b/self.benchmark_btc-1)
+  import time as _t
+  if (self.fresh_benchmark or self.fresh_benchmark_btc) and _t.time()-self.last_agg_write>=AGG_WRITE_EVERY:
+   self.last_agg_write=_t.time()
+   if self.fresh_benchmark:await store(self.fresh_benchmark,now)
+   # Persist only the fresh-live aggregate separately for durable UTC-day OHLC
+   # assembly; cached fallbacks are excluded so they cannot create wicks.
+   if s.supabase_url and s.supabase_service_role_key:
+    try:
+     url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+     headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
+     payload={"source":"aggregate","pair":"XMR/USD" if self.fresh_benchmark else "XMR/BTC","price_usd_per_xmr":self.fresh_benchmark,"observed_at":now}
+     fb_val=self.fresh_benchmark_btc or ((self.fresh_benchmark/self.btcusd) if (self.fresh_benchmark and self.btcusd) else None)
+     if fb_val:payload.update(price_btc_per_xmr=fb_val)
+     if self.btcusd:payload.update(btc_usd=self.btcusd)
+     if self.fresh_benchmark and self.fx:payload.update(metadata={"fx":self.fx})
+     response=await C.post(url,json=payload,headers=headers)
+     if response.status_code>=400:raise RuntimeError("HTTP "+str(response.status_code)+" "+response.text[:200])
+    except Exception as e:print("Supabase aggregate snapshot write failure:",repr(e))
+  # Exactly one row per venue in /quotes and the UI modal. A venue can publish
+  # two pairs (Haveno also quotes XMR/BTC) and a bridge quote can coexist with
+  # an adapter quote for one refresh; keep the best row: ok beats waiting/error,
+  # Pi bridge beats adapter, USD beats BTC. Benchmark math above already used
+  # every valid observation, so this only shapes what is displayed.
+  best={}
+  for x in qs:
+   ex=x.get("extra") or {}
+   score=(2 if x.get("status")=="ok" else 1 if x.get("status") in ("waiting","empty") else 0,
+          1 if ex.get("persisted_by_ingest") else 0,
+          1 if x.get("pair")=="XMR/USD" else 0,
+          1 if midpoint(x) else 0)
+   provider=str(x.get("provider") or "")
+   if provider not in best or score>best[provider][0]:best[provider]=(score,x)
+  self.quotes=[item[1] for item in best.values()];self.last=now
+ def _p2p_market_summary(self,price_btc):
+  order=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"]
+  contrib=sorted(self.contributors,key=lambda c:order.index(c.get("provider")) if c.get("provider") in order else 99)
+  q_by={str(x.get("provider")):x for x in self.quotes if isinstance(x,dict)}
+  usd_vals=[float(c["price"]) for c in contrib if positive_number(c.get("price"))]
+  btc_vals=[float(c["price_btc"]) for c in contrib if positive_number(c.get("price_btc"))]
+  spread={}
+  if len(usd_vals)>=2:
+   lo_u,hi_u=min(usd_vals),max(usd_vals)
+   spread["usd"]={"low":round(lo_u,2),"high":round(hi_u,2),"range":round(hi_u-lo_u,2),"pct":round(100*(hi_u-lo_u)/lo_u,2) if lo_u>0 else 0.0}
+  if len(btc_vals)>=2:
+   lo_b,hi_b=min(btc_vals),max(btc_vals)
+   spread["btc"]={"low":round(lo_b,8),"high":round(hi_b,8),"range":round(hi_b-lo_b,8),"pct":round(100*(hi_b-lo_b)/lo_b,2) if lo_b>0 else 0.0}
+  venues=[];ob_b5=0.0;ob_a5=0.0;ob_bt=0.0;ob_at=0.0;ob_offers=0;ao_a5=0.0;ao_at=0.0;ao_makers=0
+  for c in contrib:
+   prov=str(c.get("provider") or "");q=q_by.get(prov) or {};ex=q.get("extra") or {};L=ex.get("liquidity")
+   if not isinstance(L,dict):continue
+   b5=float(positive_number(L.get("bid_xmr_5pct"),L.get("bid_xmr_2pct")) or 0.0)
+   a5=float(positive_number(L.get("ask_xmr_5pct"),L.get("ask_xmr_2pct")) or 0.0)
+   bt=float(positive_number(L.get("bid_xmr")) or 0.0);at=float(positive_number(L.get("ask_xmr")) or 0.0)
+   bo=int(positive_number(L.get("bid_offers"),ex.get("bid_offer_count")) or 0)
+   ao=int(positive_number(L.get("ask_offers"),ex.get("ask_offer_count")) or 0)
+   is_ao=prov in ASK_ONLY_PROVIDERS
+   top_sp=None
+   if not is_ao:
+    if positive_number(ex.get("bid_btc_per_xmr")) and positive_number(ex.get("ask_btc_per_xmr")):
+     tb,ta=float(ex["bid_btc_per_xmr"]),float(ex["ask_btc_per_xmr"])
+    elif positive_number(ex.get("bid")) and positive_number(ex.get("ask")):
+     tb,ta=float(ex["bid"]),float(ex["ask"])
+    elif positive_number(q.get("bid")) and positive_number(q.get("ask")):
+     tb,ta=float(q["bid"]),float(q["ask"])
+    else:tb=ta=None
+    if tb and ta and (tb+ta)>0:top_sp=round(100*(ta-tb)/((tb+ta)/2),2)
+    ob_b5+=b5;ob_a5+=a5;ob_bt+=bt;ob_at+=at;ob_offers+=(bo+ao)
+   else:
+    mk=int(positive_number(ex.get("maker_count"),ao) or 0)
+    ao_a5+=a5;ao_at+=at;ao_makers+=mk
+   venues.append({"provider":prov,"kind":"ask_only" if is_ao else "orderbook","bid_xmr_5pct":round(b5,2),"ask_xmr_5pct":round(a5,2),"bid_xmr":round(bt,2),"ask_xmr":round(at,2),"bid_offers":bo,"ask_offers":ao,"makers":int(positive_number(ex.get("maker_count")) or 0) if is_ao else None,"top_spread_pct":top_sp})
+  return {"spread":spread,"depth":{"orderbook_bid_xmr_5pct":round(ob_b5,2),"orderbook_ask_xmr_5pct":round(ob_a5,2),"orderbook_bid_xmr":round(ob_bt,2),"orderbook_ask_xmr":round(ob_at,2),"orderbook_offers":ob_offers,"ask_only_xmr_5pct":round(ao_a5,2),"ask_only_xmr":round(ao_at,2),"ask_only_makers":ao_makers,"venues":venues}}
+ def payload(self):
+  # The freshest authenticated Pi bridge push, exposed so the dashboard can
+  # tick a real "updated Xs ago" counter instead of guessing from the poll time.
+  bridges={}
+  for provider,attr in (("BasicSwap","pi_basicswap"),("Eigenwallet","pi_eigenwallet"),("Haveno","pi_haveno"),("Bisq","pi_bisq")):
+   record=getattr(self,attr) or {}
+   received=record.get("received_at")
+   if received:bridges[provider]=received
+  latest=None
+  for received in bridges.values():
+   try:stamp=datetime.fromisoformat(str(received).replace("Z","+00:00"))
+   except Exception:continue
+   if latest is None or stamp>latest:latest=stamp
+  price_btc=self.benchmark_btc or ((self.benchmark/self.btcusd) if self.benchmark and self.btcusd else None)
+  return {"timestamp":self.last,"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and offers <0.5 XMR on order books when >=2 larger remain); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node, each the median of its last 10 minutes, averaged when within 3% of each other (otherwise Haveno's); with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
+async def backfill():
+ # Fallback /history series from the Bisq trade-history candles (no exchange data).
+ try:
+  async with aiosqlite.connect(s.database_path) as db:
+   cur=await db.execute("SELECT ts,close FROM candles WHERE timeframe='1D' AND source=? ORDER BY ts",(HIST_SOURCE,))
+   vals=[(r[0]+"T00:00:00+00:00",float(r[1])) for r in await cur.fetchall()]
+  if not vals:return
+  async with aiosqlite.connect(s.database_path) as db:
+   for t,p in vals:await db.execute("INSERT INTO snapshots(pair,price,timestamp,source) VALUES(?,?,?,?)",("XMR/USD",p,t,"ohlc-backfill"))
+   await db.commit()
+  print("Historical backfill from Bisq candles:",len(vals))
+ except Exception as e:print("Historical-only backfill error:",e)
+REFRESH_LOCK=asyncio.Lock()
+SNAPSHOT_RETENTION_DAYS=14
+PRUNE_EVERY_SECONDS=3600.0
+_last_prune=0.0
+SUPABASE_RETENTION_DAYS=14
+async def supabase_prune_snapshots():
+ # Dec 2 2026: once a day, delete raw readings older than 14
+ # days. Daily candles live in xmr_daily_candles and are never touched here.
+ if not _sb_ready():return
+ cutoff=(datetime.now(timezone.utc)-timedelta(days=SUPABASE_RETENTION_DAYS)).isoformat().replace("+00:00","Z")
+ try:
+  r=await C.delete(s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots",headers=_sb_headers({"Prefer":"return=minimal"}),params={"observed_at":"lt."+cutoff})
+  if r.status_code>=400:print("Supabase prune failure: HTTP",r.status_code,r.text[:160])
+ except Exception as e:print("Supabase prune failure:",exception_text(e)[:160])
+async def prune_old_snapshots():
+ # Local SQLite only. Keeps recent observations for /history and today's candle;
+ # the closed history lives in the candles table and 'ohlc-backfill' rows are kept.
+ global _last_prune
+ import time
+ if time.monotonic()-_last_prune<PRUNE_EVERY_SECONDS and _last_prune:return
+ _last_prune=time.monotonic()
+ cutoff=(datetime.now(timezone.utc)-timedelta(days=SNAPSHOT_RETENTION_DAYS)).isoformat()
+ try:
+  async with aiosqlite.connect(s.database_path) as db:
+   await db.execute("DELETE FROM snapshots WHERE source!='ohlc-backfill' AND timestamp<?",(cutoff,));await db.commit()
+ except Exception as e:print("Snapshot prune failure:",repr(e))
+async def refresh_locked():
+ # One refresh at a time, shared by the polling loop and on-demand requests.
+ async with REFRESH_LOCK:await A.refresh()
+# Per-source hourly archive (Dec 8 2026): each source's own price per UTC hour
+# (median of that hour's Pi readings, USD and BTC), kept permanently in
+# xmr_hourly_sources so the chart can overlay the sources and the About panel can
+# show how far apart they have been. Starts Dec 3 2026 (first day without any
+# exchange data). Bisq counts only from our own node (the public feed was frozen).
+SRC_HOURLY_TABLE="xmr_hourly_sources";SRC_NAMES=("Bisq","Haveno","BasicSwap","Eigenwallet")
+SRC_STATE={"done_hour":None,"retry_at":0.0,"empty":set()};SRC_HIST_CACHE={"at":0.0,"body":None}
+SRC_HOURS_PER_RUN=4  # closed hours saved per maintenance run (each saved as soon as it is built)
+SRC_MINUTES_FROM="2026-12-13T02:30:00+00:00"  # hourly rows written before this are rebuilt with usable-minute counts
+def _hour_iso(dt):return dt.isoformat().replace("+00:00","Z")
+def _parse_minute(v):
+ try:return datetime.fromisoformat(str(v).replace("Z","+00:00")).astimezone(timezone.utc).replace(second=0,microsecond=0)
+ except Exception:return None
+def _parse_hour(v):
+ try:return datetime.fromisoformat(str(v).replace("Z","+00:00")).astimezone(timezone.utc).replace(minute=0,second=0,microsecond=0)
+ except Exception:return None
+async def source_rows_between(start_dt,end_dt):
+ out=[];url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ for page in range(40):
+  params=[("select","source,price_usd_per_xmr,price_btc_per_xmr,observed_at,feed:metadata->>feed"),("source","in.("+",".join(list(SRC_NAMES)+['"'+BASICSWAP_NOTE_SOURCE+'"'])+")"),("metadata->>ingest_method","eq.raspberry_pi_pusher"),("observed_at","gte."+_hour_iso(start_dt)),("observed_at","lt."+_hour_iso(end_dt)),("order","observed_at.asc"),("limit","1000"),("offset",str(page*1000))]
+  r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
+  for it in items:
+   src=it.get("source")
+   if src=="Bisq" and it.get("feed")!=BISQ_NODE_FEED:continue
+   h=_parse_hour(it.get("observed_at"));m=_parse_minute(it.get("observed_at"))
+   # Dec 16 2026: Status counts BasicSwap's connection, not its offers. A no-offers note means the
+   # Pi reached BasicSwap but its book gave no usable price, so that minute counts as connected (no price).
+   if src==BASICSWAP_NOTE_SOURCE:
+    if h and m:out.append((h,"BasicSwap",None,None,m))
+    continue
+   u=positive_number(it.get("price_usd_per_xmr"));b=positive_number(it.get("price_btc_per_xmr"))
+   if b and b>=1:b=None
+   if h and m and src in SRC_NAMES and (u or b):out.append((h,src,u,b,m))
+  if len(items)<1000:break
+ return out
+STATUS_FRESH_MINUTES=10  # same as BRIDGE_FRESHNESS_SECONDS (600 s): how long the price keeps using a reading
+def covered_minutes(minutes,start,end):
+ # Minutes m in [start,end) in which the source had a reading the price could use,
+ # i.e. one that arrived in m or in the STATUS_FRESH_MINUTES-1 minutes before it.
+ out=0;m=start
+ while m<end:
+  if any((m-timedelta(minutes=k)) in minutes for k in range(STATUS_FRESH_MINUTES)):out+=1
+  m+=timedelta(minutes=1)
+ return out
+def build_source_hours(rows):
+ # Since Dec 12 2026, "readings" is the number of minutes in the hour (0-60) in which
+ # the source had a usable reading (arrived within the last 10 minutes, the price's own
+ # freshness rule). The status panel adds these up, so its percentages are minutes
+ # available to the price / minutes elapsed. Rows from the STATUS_FRESH_MINUTES before an hour
+ # count toward its first minutes, so callers pass them in too.
+ groups={};mins={}
+ for h,src,u,b,m in rows:
+  mins.setdefault(src,set()).add(m)
+  g=groups.setdefault((h,src),([],[]))
+  if u:g[0].append(u)
+  if b:g[1].append(b)
+ out=[]
+ for (h,src),(us,bs) in sorted(groups.items()):
+  if not us and not bs:continue
+  out.append({"hour":_hour_iso(h),"source":src,"price_usd":round(statistics.median(us),6) if us else None,"price_btc":round(statistics.median(bs),10) if bs else None,"readings":covered_minutes(mins.get(src,set()),h,h+timedelta(hours=1)),"updated_at":ts()})
+ return out
+async def source_hourly_maintenance(now_utc=None):
+ # Fills closed hours that are not saved yet, at most 12 per run (so the first
+ # backfill spreads over several pushes). Runs at most every 20 s-2 min per
+ # instance while hours are missing, then once per hour.
+ import time as _t
+ if not _sb_ready():return 0
+ now_utc=now_utc or datetime.now(timezone.utc)
+ hour_start=now_utc.replace(minute=0,second=0,microsecond=0);hour_key=_hour_iso(hour_start)
+ if SRC_STATE["done_hour"]==hour_key or _t.time()<SRC_STATE["retry_at"]:return 0
+ SRC_STATE["retry_at"]=_t.time()+120
+ floor=max(datetime.fromisoformat(P2P_SHOW_FROM+"T00:00:00+00:00"),hour_start-timedelta(days=SUPABASE_RETENTION_DAYS-1))
+ base=s.supabase_url.rstrip("/")+"/rest/v1/"+SRC_HOURLY_TABLE
+ # Dec 15 2026: read every saved row, 1000 at a time. Supabase returns at most 1000 rows
+ # per request whatever the limit says; once the table passed 1000 rows the newest
+ # hours never showed as saved here, so this kept rebuilding old hours and never
+ # saved new ones, and those hours counted as 0 on Status once they left the 2-hour
+ # live window.
+ have=[]
+ for page in range(40):
+  r=await C.get(base,headers=_sb_headers(),params={"select":"hour,readings,updated_at","hour":"gte."+_hour_iso(floor),"order":"hour.asc,source.asc","limit":"1000","offset":str(page*1000)})
+  if r.status_code==404:SRC_STATE["retry_at"]=_t.time()+3600;return 0  # table not created yet
+  r.raise_for_status();items=r.json();have+=items
+  if len(items)<1000:break
+ saved=set();stale=set();cut=datetime.fromisoformat(SRC_MINUTES_FROM)
+ for x in have:
+  h=_parse_hour(x.get("hour"))
+  if not h:continue
+  try:up=datetime.fromisoformat(str(x.get("updated_at")).replace("Z","+00:00"))
+  except Exception:up=None
+  # Rows written before the minute count (or by an older instance) are rebuilt
+  # from the raw readings while those still exist (14 days).
+  if up is None or up<cut or int(x.get("readings") or 0)>60:stale.add(h)
+  else:saved.add(h)
+ saved-={h for h in stale}
+ missing=[];cur=floor
+ while cur<hour_start:
+  if cur not in saved and cur not in SRC_STATE["empty"]:missing.append(cur)
+  cur+=timedelta(hours=1)
+ if not missing:SRC_STATE["done_hour"]=hour_key;return 0
+ # Dec 15 2026: this runs under a 6 s limit after each ingest. Each hour is fetched and
+ # saved on its own, oldest first, so a run that hits the limit keeps the hours it
+ # finished; before, a 12-hour batch was saved only at the very end, and a batch that
+ # kept running past the limit would never be saved, leaving those hours at 0 on Status.
+ batch=missing[:SRC_HOURS_PER_RUN];n_rows=0
+ for a in batch:
+  b=a+timedelta(hours=1);pre=a-timedelta(minutes=STATUS_FRESH_MINUTES)
+  got=[x for x in build_source_hours(await source_rows_between(pre,b)) if a<=_parse_hour(x["hour"])<b]
+  if not got:SRC_STATE["empty"].add(a);continue
+  up=await C.post(base+"?on_conflict=hour,source",json=got,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}))
+  if up.status_code>=400:raise RuntimeError("HTTP "+str(up.status_code)+" "+up.text[:200])
+  n_rows+=len(got);SRC_HIST_CACHE["at"]=0.0
+ if len(missing)<=len(batch):SRC_STATE["done_hour"]=hour_key
+ else:SRC_STATE["retry_at"]=_t.time()+20
+ return n_rows
+def source_history_body(rows,now=None):
+ # rows: [{hour, source, price_usd, price_btc}] ascending. Daily = each source's
+ # last saved hour of the UTC day. Spread = (highest - lowest) / lowest across the
+ # sources that hour, after the same 5%-from-median check as the live price.
+ by_hour={}
+ for x in rows:
+  h=_parse_hour(x.get("hour"));src=x.get("source")
+  if h and src in SRC_NAMES:by_hour.setdefault(h,{})[src]=x
+ daily={};spread=[]
+ for h in sorted(by_hour):
+  srcs=by_hour[h];dk=h.strftime("%Y-%m-%d");d=daily.setdefault(dk,{"day":dk,"usd":{},"btc":{}})
+  pt={"t":int(h.timestamp())}
+  for unit,key in (("usd","price_usd"),("btc","price_btc")):
+   vals={n:float(v[key]) for n,v in srcs.items() if positive_number(v.get(key))}
+   for n,v in vals.items():d[unit][n]=v
+   kept,_=split_outlier_venues(vals)
+   if len(kept)>=2:
+    lo,hi=min(kept.values()),max(kept.values());pt[unit]=round(100*(hi-lo)/lo,3)
+  if len(pt)>1:spread.append(pt)
+ # Reporting rate: share of the last 7 days' closed UTC hours (never before Dec 3
+ # 2026) in which this site saved a reading from each source. Counts this site's
+ # own downtime too, so it is a record of readings received, not a source rating.
+ now_h=(now or datetime.now(timezone.utc)).replace(minute=0,second=0,microsecond=0)
+ start=max(now_h-timedelta(days=7),datetime.fromisoformat(P2P_SHOW_FROM+"T00:00:00+00:00"))
+ total=int((now_h-start).total_seconds()//3600);coverage={}
+ if total>0:
+  for n in SRC_NAMES:
+   hit=sum(1 for h,srcs in by_hour.items() if start<=h<now_h and n in srcs)
+   coverage[n]=round(100*hit/total,1)
+ # Each source's own hourly price over the last 24 saved hours (About-panel trend).
+ recent={n:[] for n in SRC_NAMES};cut=now_h-timedelta(hours=24)
+ for h in sorted(by_hour):
+  if h<cut:continue
+  for n,v in by_hour[h].items():
+   pt={"t":int(h.timestamp())}
+   if positive_number(v.get("price_usd")):pt["usd"]=float(v["price_usd"])
+   if positive_number(v.get("price_btc")):pt["btc"]=float(v["price_btc"])
+   recent[n].append(pt)
+ return {"notice":DATA_NOTICE,"sources":list(SRC_NAMES),"daily":[daily[k] for k in sorted(daily)],"spread_hourly":spread,"coverage":{"hours":total,"pct":coverage},"recent_24h":recent}
+async def source_history():
+ import time as _t
+ if SRC_HIST_CACHE["body"] is not None and _t.time()-SRC_HIST_CACHE["at"]<=600:return SRC_HIST_CACHE["body"]
+ rows=[]
+ if _sb_ready():
+  url=s.supabase_url.rstrip("/")+"/rest/v1/"+SRC_HOURLY_TABLE
+  for page in range(60):
+   r=await C.get(url,headers=_sb_headers(),params={"select":"hour,source,price_usd,price_btc,readings","order":"hour.asc","limit":"1000","offset":str(page*1000)})
+   r.raise_for_status();items=r.json();rows+=items
+   if len(items)<1000:break
+ body=source_history_body(rows)
+ SRC_HIST_CACHE.update(at=_t.time(),body=body,rows=rows)
+ return body
+async def refresh_after_ingest():
+ # Serverless hosts only poll when someone visits. The Pi pushes every 30 s, so
+ # use those pushes to keep the aggregate snapshots (and the daily bar) going
+ # with zero visitors. At most one refresh per staleness window.
+ if A is None:return
+ try:
+  if quotes_stale():
+   async with REFRESH_LOCK:
+    if quotes_stale():await asyncio.wait_for(A.refresh(),12)
+ except Exception as e:print("Post-ingest refresh failed:",exception_text(e))
+ now=datetime.now(timezone.utc);day_start=now.replace(hour=0,minute=0,second=0,microsecond=0)
+ try:await asyncio.wait_for(p2p_hourly_maintenance(now),6)
+ except Exception as e:print("Post-ingest hourly rollup skipped:",exception_text(e)[:160])
+ try:await asyncio.wait_for(p2p_daily_maintenance(day_start,day_start.strftime("%Y-%m-%d"),from_ingest=True),8)
+ except Exception as e:print("Post-ingest daily rebuild skipped:",exception_text(e)[:160])
+ try:await asyncio.wait_for(source_hourly_maintenance(now),6)
+ except Exception as e:print("Post-ingest source hourly rollup skipped:",exception_text(e)[:160])
+def quotes_stale():
+ if A is None or A.last is None:return True
+ try:age=(datetime.now(timezone.utc)-datetime.fromisoformat(A.last)).total_seconds()
+ except Exception:return True
+ # Recompute at most every QUOTES_MAX_AGE seconds. /quotes is CDN-cached for 10 s,
+ # so this caps function work while keeping the headline within ~10-20 s of the Pi.
+ return age>QUOTES_MAX_AGE
+async def polling():
+ while True:
+  try:
+   await refresh_locked();await prune_old_snapshots()
+  except Exception as e:print("Polling error:",e)
+  await asyncio.sleep(max(5,s.poll_interval_seconds))
+@asynccontextmanager
+async def lifespan(app):
+ global C,C4,CV,A,task,HIST_TASK
+ os.makedirs(os.path.dirname(os.path.abspath(s.database_path)),exist_ok=True)
+ async with aiosqlite.connect(s.database_path) as db:await db.execute("CREATE TABLE IF NOT EXISTS snapshots(id INTEGER PRIMARY KEY,pair TEXT,price REAL,timestamp TEXT,source TEXT)");await db.execute("CREATE INDEX IF NOT EXISTS idx_pair_time ON snapshots(pair,timestamp)");await db.execute("CREATE TABLE IF NOT EXISTS candles(timeframe TEXT,ts TEXT,open REAL,high REAL,low REAL,close REAL,volume REAL,source TEXT,PRIMARY KEY(timeframe,ts))");await db.commit()
+ C=httpx.AsyncClient(timeout=httpx.Timeout(s.http_timeout_seconds),follow_redirects=True,headers={"User-Agent":USER_AGENT});C4=httpx.AsyncClient(transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0",retries=2),timeout=TARGET_TIMEOUT,limits=httpx.Limits(max_connections=10,max_keepalive_connections=5),follow_redirects=True,headers={"User-Agent":USER_AGENT});CV=httpx.AsyncClient(transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0",retries=1),timeout=VENUE_TIMEOUT,limits=httpx.Limits(max_connections=10,max_keepalive_connections=5),follow_redirects=True,headers={"User-Agent":USER_AGENT});A=Aggregator()
+ if BISQ_HIST_LOCAL.is_file():await seed_daily_history();HIST_TASK=None
+ else:HIST_TASK=asyncio.create_task(seed_daily_history())
+ # Live reference-price contributors are exclusively the decentralized venues.
+ # Centralized Kraken/Bitfinex adapters are deliberately not instantiated.
+ if s.bisq_enabled:A.adapters.append(Bisq())
+ if s.basicswap_enabled:A.adapters.append(BasicSwap())
+ if s.eigenwallet_enabled:A.adapters.append(Eigenwallet())
+ if s.thorchain_enabled:A.adapters.append(ThorChain())
+ if s.morphit_enabled:A.adapters.append(Morphit())
+ # Haveno comes only from the Pi's own RetoSwap client (bridge ingest). The
+ # HavenoMarkets adapter (third-party haveno.markets) is intentionally not registered.
+
+ task=asyncio.create_task(polling());yield;task.cancel()
+ try:await task
+ except asyncio.CancelledError:pass
+ await C.aclose();await C4.aclose();await CV.aclose()
+app=FastAPI(title="XMR Price Aggregator",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+
+# ---- Visitor safety -------------------------------------------------------
+# Every response gets browser hardening headers. HTML pages get a strict
+# Content-Security-Policy: scripts only from this site (inline blocks are
+# allowed by exact SHA-256 hash), no frames, no forms, no plugins, network
+# requests only back to this site. Nothing third-party loads in a visitor's
+# browser, so no CDN ever sees who visits.
+SECURITY_HEADERS={
+ "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
+ "X-Content-Type-Options":"nosniff",
+ "X-Frame-Options":"DENY",
+ "Referrer-Policy":"strict-origin-when-cross-origin",
+ "Permissions-Policy":"camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), browsing-topics=()",
+ "Cross-Origin-Opener-Policy":"same-origin",
+ "Cross-Origin-Resource-Policy":"same-origin",
+ "X-Permitted-Cross-Domain-Policies":"none",
+ "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+}
+INLINE_SCRIPT_RE=re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>",re.S|re.I)
+def page_csp(html):
+ hashes=" ".join("'sha256-"+base64.b64encode(hashlib.sha256(m.encode()).digest()).decode()+"'" for m in INLINE_SCRIPT_RE.findall(html))
+ return ("default-src 'none'; script-src 'self' "+hashes+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+  "connect-src 'self'; manifest-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; "
+  "object-src 'none'").replace("script-src 'self' ;","script-src 'self';")
+def safe_html(html,cache="no-cache"):
+ return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html),"Cache-Control":cache})
+OLD_HOSTS={"example.vercel.app"}
+@app.middleware("http")
+async def old_host_redirect(request,call_next):
+ # The project's original vercel.app address stays attached only so the Pi can post
+ # to /api/ingest. Anyone opening it in a browser is sent to the public domain.
+ host=(request.headers.get("host") or "").split(":")[0].lower()
+ if host in OLD_HOSTS and request.method in ("GET","HEAD") and not request.url.path.startswith("/api/"):
+  q=("?"+request.url.query) if request.url.query else ""
+  return RedirectResponse("https://www.chartxmr.com"+request.url.path+q,status_code=308)
+ return await call_next(request)
+@app.middleware("http")
+async def security_headers(request,call_next):
+ resp=await call_next(request)
+ host=(request.headers.get("host") or "").split(":")[0].lower()
+ is_onion=host.endswith(".onion")
+ for k,v in SECURITY_HEADERS.items():
+  if is_onion and k=="Strict-Transport-Security":continue
+  if k not in resp.headers:resp.headers[k]=v
+ path=request.url.path
+ if ONION_URL and not is_onion and request.method in ("GET","HEAD") and 200<=resp.status_code<300 and "text/html" in (resp.headers.get("content-type") or "").lower():
+  q=("?"+request.url.query) if request.url.query else ""
+  resp.headers["Onion-Location"]=ONION_URL+path+q
+ # Public market data is the same for every visitor, so Vercel's CDN serves it from
+ # cache: a flood of requests (bots, AI agents, many visitors) mostly hits the
+ # edge cache instead of running the app. Ingest/health stay uncached.
+ if path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
+ elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
+ elif path=="/quotes":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=20"
+ elif path=="/candles" and resp.headers.get("Cache-Control")!="no-store":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=120, stale-while-revalidate=600"
+ return resp
+
+# Chart library, served from this site instead of a public CDN. Fetched once per
+# server instance from two independent npm mirrors and served only if both
+# copies are byte-identical (a single tampered CDN cannot slip code in). The
+# SHA-256 is pinned once known; a mismatch then refuses to serve.
+LWC_VERSION="5.0.8";LWC_PATH="/vendor/lightweight-charts-"+LWC_VERSION+".js"
+LWC_LOCAL=Path(__file__).with_name("static")/("lightweight-charts-"+LWC_VERSION+".js")
+LWC_SOURCES=("https://unpkg.com/lightweight-charts@"+LWC_VERSION+"/dist/lightweight-charts.standalone.production.js",
+ "https://cdn.jsdelivr.net/npm/lightweight-charts@"+LWC_VERSION+"/dist/lightweight-charts.standalone.production.js")
+# SHA-256 of lightweight-charts 5.0.8 standalone build, verified identical on both
+# mirrors and bundled in static/ (Dec 6 2026). Env var LWC_SHA256 can override.
+LWC_PINNED_SHA256=(os.environ.get("LWC_SHA256","").strip().lower() or "bcdca2a528db7c9b386918c99c544bde3eda3f0204ec2d23a64411d4cb4686c9")
+LWC_CACHE={"body":None,"sha256":None};LWC_LOCK=asyncio.Lock()
+async def chart_library():
+ if LWC_CACHE["body"] is not None:return LWC_CACHE["body"]
+ async with LWC_LOCK:
+  if LWC_CACHE["body"] is not None:return LWC_CACHE["body"]
+  if LWC_LOCAL.is_file():
+   body=LWC_LOCAL.read_bytes();digest=hashlib.sha256(body).hexdigest()
+   if LWC_PINNED_SHA256 and digest!=LWC_PINNED_SHA256:
+    print("Bundled chart library hash mismatch",digest);raise HTTPException(status_code=502,detail="Chart library integrity check failed")
+   LWC_CACHE["body"]=body;LWC_CACHE["sha256"]=digest
+   return body
+  async with httpx.AsyncClient(timeout=httpx.Timeout(10.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
+   results=await asyncio.gather(*(client.get(u) for u in LWC_SOURCES),return_exceptions=True)
+  bodies=[r.content for r in results if isinstance(r,httpx.Response) and r.status_code==200 and len(r.content)>50000]
+  if not bodies:raise HTTPException(status_code=502,detail="Chart library unavailable")
+  if len(bodies)>1 and bodies[0]!=bodies[1]:
+   print("Chart library mirrors disagree; refusing to serve");raise HTTPException(status_code=502,detail="Chart library integrity check failed")
+  digest=hashlib.sha256(bodies[0]).hexdigest()
+  if LWC_PINNED_SHA256 and digest!=LWC_PINNED_SHA256:
+   print("Chart library hash mismatch",digest);raise HTTPException(status_code=502,detail="Chart library integrity check failed")
+  LWC_CACHE["body"]=bodies[0];LWC_CACHE["sha256"]=digest
+  return bodies[0]
+@app.get(LWC_PATH,include_in_schema=False)
+async def vendor_chart_library():
+ body=await chart_library()
+ return Response(content=body,media_type="application/javascript; charset=utf-8",headers={"Cache-Control":"public, max-age=31536000, s-maxage=31536000, immutable"})
+@app.get("/quotes")
+async def quotes():
+ # Serverless hosts (Vercel) can freeze the background poll between requests, so
+ # refresh on demand when the last poll is stale. The lock makes concurrent
+ # requests share one refresh instead of each hitting every venue.
+ if quotes_stale():
+  async with REFRESH_LOCK:
+   if quotes_stale():await A.refresh()
+ out=A.payload()
+ out["notice"]=DATA_NOTICE
+ # Dec 16 2026: lets the price dropdown say "No reading" (BasicSwap answered with no usable book) instead of "Disconnected".
+ try:out["basicswap_note"]=await basicswap_note_latest()
+ except Exception:out["basicswap_note"]=None
+ return out
+
+# Dec 15 2026: the Pi says when BasicSwap answered but its book had
+# no usable price (empty, one-sided, crossed or too wide), so Status can tell that apart
+# from "can't reach it". A note carries no price, is stored under its own source name
+# ("BasicSwap note", never read as a reading by the price, chart, Depth or Status bars)
+# and only changes the words of BasicSwap's Status row.
+HAVENO_NETWORK={"at":0.0,"halted":False}
+HAVENO_NETWORK_FRESH_SECONDS=600
+def paused_sources():
+ # Sources whose own network announced a trading halt (fresh note only; a real reading always wins on the page).
+ import time
+ return ["Haveno"] if HAVENO_NETWORK["halted"] and time.time()-float(HAVENO_NETWORK["at"] or 0)<=HAVENO_NETWORK_FRESH_SECONDS else []
+BASICSWAP_NOTE_SOURCE="BasicSwap note";BASICSWAP_NOTE_KINDS=("empty","one_sided","crossed","wide")
+BASICSWAP_NOTE={"at":None,"kind":None};BASICSWAP_NOTE_CACHE={"at":0.0,"data":None}
+async def basicswap_no_offers_note(payload):
+ kind=str(payload.get("kind") or "empty")
+ if kind not in BASICSWAP_NOTE_KINDS:kind="empty"
+ at=ts();BASICSWAP_NOTE.update(at=at,kind=kind);BASICSWAP_NOTE_CACHE.update(at=0.0,data=None)
+ if _sb_ready():
+  row={"source":BASICSWAP_NOTE_SOURCE,"pair":"XMR/BTC","matched_offers":int(positive_number(payload.get("matched_offers")) or 0),"parsed_price_count":int(positive_number(payload.get("parsed_price_count")) or 0),"metadata":{"ingest_method":"raspberry_pi_pusher","note":"no_offers","kind":kind},"observed_at":at}
+  try:r=await C.post(s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots",json=row,headers=_sb_headers({"Content-Type":"application/json","Prefer":"return=minimal"}));r.raise_for_status()
+  except Exception as e:print("BasicSwap note save failure:",exception_text(e)[:160])
+ return {"status":"noted","provider":"BasicSwap","note":"no_offers","kind":kind}
+BASICSWAP_NOTE_MIN={"at":0.0,"data":None}
+async def basicswap_note_minutes():
+ # Minutes in the last 30 days with a BasicSwap no-offers note (Pi reached BasicSwap, no usable price). Cached 60 s.
+ import time as _t
+ if BASICSWAP_NOTE_MIN["data"] is not None and _t.time()-BASICSWAP_NOTE_MIN["at"]<=60:return BASICSWAP_NOTE_MIN["data"]
+ out=set()
+ if _sb_ready():
+  since=(datetime.now(timezone.utc)-timedelta(days=30)).isoformat();url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+  for page in range(10):
+   r=await C.get(url,headers=_sb_headers(),params=[("select","observed_at"),("source","eq."+BASICSWAP_NOTE_SOURCE),("observed_at","gte."+since),("order","observed_at.asc"),("limit","1000"),("offset",str(page*1000))])
+   r.raise_for_status();items=r.json()
+   for it in items:
+    m=_parse_minute(it.get("observed_at"))
+    if m:out.add(m)
+   if len(items)<1000:break
+ BASICSWAP_NOTE_MIN.update(at=_t.time(),data=out)
+ return out
+async def basicswap_note_latest():
+ # Newest no-offers note from the last STATUS_FRESH_MINUTES, or None. Cached 15 s.
+ import time as _t
+ def fresh(n):
+  a=cache_age_seconds((n or {}).get("at"))
+  return n if a is not None and -30<=a<=BRIDGE_FRESHNESS_SECONDS else None
+ if fresh(BASICSWAP_NOTE):return dict(BASICSWAP_NOTE)
+ if _t.time()-BASICSWAP_NOTE_CACHE["at"]<=15:return fresh(BASICSWAP_NOTE_CACHE["data"])
+ data=None
+ if _sb_ready():
+  since=(datetime.now(timezone.utc)-timedelta(seconds=BRIDGE_FRESHNESS_SECONDS)).isoformat()
+  r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots",headers=_sb_headers(),params={"select":"observed_at,kind:metadata->>kind","source":"eq."+BASICSWAP_NOTE_SOURCE,"metadata->>ingest_method":"eq.raspberry_pi_pusher","observed_at":"gte."+since,"order":"observed_at.desc","limit":"1"})
+  r.raise_for_status();rows=r.json()
+  if rows:data={"at":rows[0].get("observed_at"),"kind":rows[0].get("kind") if rows[0].get("kind") in BASICSWAP_NOTE_KINDS else "empty"}
+ BASICSWAP_NOTE_CACHE.update(at=_t.time(),data=data)
+ return fresh(data)
+@app.post("/api/ingest/basicswap")
+@app.post("/api/basicswap/ingest")
+async def basicswap_ingest(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
+ if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
+ try:payload=await request.json()
+ except Exception:raise HTTPException(status_code=400,detail="Invalid JSON")
+ items=payload if isinstance(payload,list) else payload.get("snapshots") if isinstance(payload,dict) and isinstance(payload.get("snapshots"),list) else [payload] if isinstance(payload,dict) else []
+ items=items[:10]  # defensive cap (a real push has 1-2 items)
+ if isinstance(payload,dict) and payload.get("note")=="no_offers":return await basicswap_no_offers_note(payload)
+ if not items:raise HTTPException(status_code=400,detail="Expected one snapshot or a snapshots array")
+ btcusd=None;accepted=[]
+ for item in items:
+  if not isinstance(item,dict):raise HTTPException(status_code=400,detail="Each snapshot must be an object")
+  pair=str(item.get("pair") or "XMR/BTC").upper().replace("-","/")
+  books=clean_dollar_books(item.get("dollar_books"))
+  if pair in ("XMR/USD","XMRUSD"):
+   usd=positive_number(item.get("usd_price"),item.get("price"),item.get("last"))
+   if usd is None:raise HTTPException(status_code=400,detail="XMR/USD snapshot requires a positive price")
+   if btcusd is None:
+    try:btcusd=await btc_usd_reference()
+    except Exception:btcusd=None
+   # From stablecoin books alone: no BTC price (BTC prices are never converted).
+   btc_per_xmr=None if books else (usd/btcusd if btcusd else None)
+  else:
+   btc_per_xmr=positive_number(item.get("btc_per_xmr"),item.get("btc_per_xmr_price"),item.get("rate"),item.get("price"))
+   if btc_per_xmr is None or btc_per_xmr>=100:raise HTTPException(status_code=400,detail="btc_per_xmr must be a positive BTC/XMR price below 100")
+   if btcusd is None:
+    try:btcusd=await btc_usd_reference()
+    except Exception:btcusd=None
+   usd=(btc_per_xmr*btcusd) if btcusd else None
+   # Dec 21 2026: next to an XMR/BTC reading, a stablecoin book counts only with >=3 offers per side,
+   # so a 2-offer book can't swing the price; with no XMR/BTC reading (branch above) the Pi's 2-per-side books still count.
+   books={n:b for n,b in books.items() if (b.get("bid_count") or 0)>=DOLLAR_BOOK_MIN_WITH_BTC and (b.get("ask_count") or 0)>=DOLLAR_BOOK_MIN_WITH_BTC}
+   if books:usd=basicswap_dollar_price(([usd] if usd else [])+[b["mid"] for b in books.values()])
+  if usd is not None and (not math.isfinite(usd) or usd<=0 or usd>=1000000000):raise HTTPException(status_code=400,detail="Snapshot price is outside the accepted range")
+  offers=int(positive_number(item.get("matched_offers")) or 0);parsed=int(positive_number(item.get("parsed_price_count")) or 0)
+  sample=item.get("offers_sample") if isinstance(item.get("offers_sample"),list) else []
+  received=ts()
+  if usd:await store(usd,received,"BasicSwap")
+  record={"price":usd,"btc_per_xmr":btc_per_xmr,"bid_btc_per_xmr":positive_number(item.get("bid_btc_per_xmr")),"ask_btc_per_xmr":positive_number(item.get("ask_btc_per_xmr")),"price_basis":("sell_only" if item.get("price_basis")=="sell_only" else None),"matched_offers":offers,"parsed_price_count":parsed,"offers_sample":sample[:5],"received_at":received,"btc_usd":btcusd,"liquidity":clean_liquidity(item.get("liquidity")),"dollar_books":books}
+  # Dec 15 2026: a failed Supabase save no longer throws the reading
+  # away; this instance still uses it, and the Pi's next push (about a minute) is saved as usual.
+  try:await supabase_store_basic_swap(record);record["persisted"]=True
+  except Exception as e:print("BasicSwap Supabase save failure (reading kept in memory):",exception_text(e)[:200]);record["persisted"]=False
+  accepted.append(record)
+ last=accepted[-1]
+ b_extra={"matched_offers":last["matched_offers"],"parsed_price_count":last["parsed_price_count"],"btc_per_xmr":last["btc_per_xmr"],"native_pair":"XMR/BTC","btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":last["received_at"],"offers_sample":last["offers_sample"],"liquidity":last["liquidity"]}
+ for k in ("bid_btc_per_xmr","ask_btc_per_xmr"):
+  if last.get(k):b_extra[k]=last[k]
+ b_extra.update(sell_only_extra(last))
+ if last.get("dollar_books"):b_extra["dollar_books"]=last["dollar_books"]
+ q=_bridge_quote("BasicSwap",last["price"],last["btc_per_xmr"],b_extra)
+ if A is not None and q:A.pi_basicswap={"received_at":last["received_at"],"quote":q}
+ await refresh_after_ingest()
+ return {"status":"accepted","provider":"BasicSwap","pair":"XMR/USD" if last["price"] else "XMR/BTC","stored":len(accepted),"persisted":all(r.get("persisted") for r in accepted),"price":last["price"],"btc_per_xmr":last["btc_per_xmr"],"btc_usd":btcusd,"matched_offers":last["matched_offers"]}
+@app.post("/api/ingest/eigenwallet")
+@app.post("/api/eigenwallet/ingest")
+async def eigenwallet_ingest(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
+ # Mirror of the BasicSwap bridge: the Pi's Eigenwallet poll posts the average
+ # of the two lowest non-dust mainnet maker asks here (BTC/XMR).
+ if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
+ try:payload=await request.json()
+ except Exception:raise HTTPException(status_code=400,detail="Invalid JSON")
+ items=payload if isinstance(payload,list) else payload.get("snapshots") if isinstance(payload,dict) and isinstance(payload.get("snapshots"),list) else [payload] if isinstance(payload,dict) else []
+ items=items[:10]  # defensive cap (a real push has 1-2 items)
+ if not items:raise HTTPException(status_code=400,detail="Expected one snapshot or a snapshots array")
+ btcusd=None;accepted=[]
+ for item in items:
+  if not isinstance(item,dict):raise HTTPException(status_code=400,detail="Each snapshot must be an object")
+  pair=str(item.get("pair") or "XMR/BTC").upper().replace("-","/")
+  if pair in ("XMR/USD","XMRUSD"):
+   usd=positive_number(item.get("usd_price"),item.get("price"),item.get("last"))
+   if usd is None:raise HTTPException(status_code=400,detail="XMR/USD snapshot requires a positive price")
+   if btcusd is None:
+    try:btcusd=await btc_usd_reference()
+    except Exception:btcusd=None
+   btc_per_xmr=usd/btcusd if btcusd else None
+  else:
+   btc_per_xmr=positive_number(item.get("btc_per_xmr"),item.get("btc_per_xmr_price"),item.get("rate"),item.get("price"))
+   if btc_per_xmr is None or btc_per_xmr>=100:raise HTTPException(status_code=400,detail="btc_per_xmr must be a positive BTC/XMR price below 100")
+   if btcusd is None:
+    try:btcusd=await btc_usd_reference()
+    except Exception:btcusd=None
+   usd=(btc_per_xmr*btcusd) if btcusd else None
+  if usd is not None and (not math.isfinite(usd) or usd<=0 or usd>=1000000000):raise HTTPException(status_code=400,detail="Snapshot price is outside the accepted range")
+  makers=int(positive_number(item.get("maker_count"),item.get("matched_offers")) or 0);parsed=int(positive_number(item.get("parsed_price_count")) or 0)
+  sample=item.get("makers_sample") if isinstance(item.get("makers_sample"),list) else []
+  received=ts()
+  if usd:await store(usd,received,"Eigenwallet")
+  record={"price":usd,"btc_per_xmr":btc_per_xmr,"maker_count":makers,"parsed_price_count":parsed,"makers_sample":sample[:10],"received_at":received,"btc_usd":btcusd,"liquidity":clean_liquidity(item.get("liquidity"))}
+  try:await supabase_store_eigenwallet(record)
+  except Exception as e:raise HTTPException(status_code=503,detail="Supabase persistence failed: "+exception_text(e)[:200])
+  accepted.append(record)
+ last=accepted[-1]
+ q=_bridge_quote("Eigenwallet",last["price"],last["btc_per_xmr"],{"maker_count":last["maker_count"],"parsed_price_count":last["parsed_price_count"],"btc_per_xmr":last["btc_per_xmr"],"native_pair":"XMR/BTC","btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":last["received_at"],"makers":last["makers_sample"],"liquidity":last["liquidity"]})
+ if A is not None and q:A.pi_eigenwallet={"received_at":last["received_at"],"quote":q}
+ await refresh_after_ingest()
+ return {"status":"accepted","provider":"Eigenwallet","pair":"XMR/USD" if last["price"] else "XMR/BTC","stored":len(accepted),"price":last["price"],"btc_per_xmr":last["btc_per_xmr"],"btc_usd":btcusd,"maker_count":last["maker_count"]}
+async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
+ # Shared authenticated bridge ingest for the Pi's Haveno and Bisq polls. Same
+ # validation, BTC/USD conversion and 503-on-Supabase-failure contract as the
+ # BasicSwap/Eigenwallet routes; each accepted item is stored once locally and
+ # once durably in Supabase, and pi_<venue> only ever holds ONE displayed quote
+ # so a venue can never appear twice in /quotes.
+ if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
+ try:payload=await request.json()
+ except Exception:raise HTTPException(status_code=400,detail="Invalid JSON")
+ if provider=="Haveno" and isinstance(payload,dict) and payload.get("note")=="network_status":
+  # Dec 18 2026: the Pi reads the RetoSwap network alert and says only whether trading is halted. No price; never counted as a reading.
+  import time
+  HAVENO_NETWORK.update(at=time.time(),halted=bool(payload.get("halted")))
+  return {"status":"noted","provider":"Haveno","note":"network_status","halted":HAVENO_NETWORK["halted"]}
+ items=payload if isinstance(payload,list) else payload.get("snapshots") if isinstance(payload,dict) and isinstance(payload.get("snapshots"),list) else [payload] if isinstance(payload,dict) else []
+ items=items[:10]  # defensive cap (a real push has 1-2 items)
+ if not items:raise HTTPException(status_code=400,detail="Expected one snapshot or a snapshots array")
+ btcusd=None;accepted=[];implied=None
+ if provider=="Bisq":
+  v=next((positive_number(i.get("btc_usd_mid")) for i in items if isinstance(i,dict) and i.get("btc_usd_mid") is not None),None)
+  node=any(isinstance(i,dict) and isinstance(i.get("details"),dict) and i["details"].get("feed")==BISQ_NODE_FEED for i in items)
+  # Dec 12 2026: Bisq is accepted only from our own node, never from a
+  # push built from Bisq's public data service.
+  if not node:
+   return {"status":"ignored","provider":"Bisq","reason":"only the site's own Bisq node is accepted"}
+  if v and 1000<v<10000000:
+   import time
+   P2P_BISQ_RATE.update(rate=v,at=time.time(),node=node);P2P_BTCUSD["at"]=0.0;implied=v
+ if provider=="Haveno":
+  usd_mid=next((positive_number(i.get("usd_price"),i.get("price")) for i in items if isinstance(i,dict) and str(i.get("pair") or "").upper().replace("-","/") in ("XMR/USD","XMRUSD")),None)
+  btc_mid=next((positive_number(i.get("btc_per_xmr"),i.get("price")) for i in items if isinstance(i,dict) and str(i.get("pair") or "").upper().replace("-","/")=="XMR/BTC"),None)
+  if usd_mid and btc_mid and 0<btc_mid<1:
+   implied=usd_mid/btc_mid
+   if 1000<implied<10000000:
+    import time
+    P2P_HAVENO_RATE.update(rate=implied,at=time.time());P2P_BTCUSD["at"]=0.0
+   else:implied=None
+  # Currency rates per USD from the same push (the Pi sends fiat_<CODE> only
+  # for currencies whose Haveno book passes the 2-per-side / 5% rule).
+  fx_now={}
+  if usd_mid:
+   for i in items:
+    if not (isinstance(i,dict) and isinstance(i.get("details"),dict)):continue
+    for k,v in i["details"].items():
+     if isinstance(k,str) and re.fullmatch(r"fiat_[A-Z]{3}",k) and k[5:] in FX_CODES and positive_number(v):
+      r=positive_number(v)/usd_mid
+      if 0.001<r<1000000:fx_now[k[5:]]=r
+  if fx_now:FX_CACHE["at"]=0.0
+ for item in items:
+  if not isinstance(item,dict):raise HTTPException(status_code=400,detail="Each snapshot must be an object")
+  pair=str(item.get("pair") or "XMR/BTC").upper().replace("-","/")
+  if pair in ("XMR/USD","XMRUSD"):
+   pair="XMR/USD"
+   usd=positive_number(item.get("usd_price"),item.get("price"),item.get("last"))
+   if usd is None:raise HTTPException(status_code=400,detail="XMR/USD snapshot requires a positive price")
+   if btcusd is None:
+    try:btcusd=await btc_usd_reference()
+    except Exception:btcusd=None
+   btc_per_xmr=usd/btcusd if btcusd else None
+  else:
+   pair="XMR/BTC"
+   btc_per_xmr=positive_number(item.get("btc_per_xmr"),item.get("btc_per_xmr_price"),item.get("rate"),item.get("price"))
+   if btc_per_xmr is None or btc_per_xmr>=100:raise HTTPException(status_code=400,detail="btc_per_xmr must be a positive BTC/XMR price below 100")
+   if btcusd is None:
+    try:btcusd=await btc_usd_reference()
+    except Exception:btcusd=None
+   usd=(btc_per_xmr*btcusd) if btcusd else None
+  if usd is not None and (not math.isfinite(usd) or usd<=0 or usd>=1000000000):raise HTTPException(status_code=400,detail="Snapshot price is outside the accepted range")
+  counts=int(positive_number(item.get("matched_offers")) or 0);parsed=int(positive_number(item.get("parsed_price_count")) or 0)
+  details=dict(item.get("details") if isinstance(item.get("details"),dict) else {})
+  if pair=="XMR/BTC":
+   if positive_number(item.get("bid_btc_per_xmr")):details.setdefault("bid_btc_per_xmr",float(item["bid_btc_per_xmr"]))
+   elif positive_number(details.get("bid")):details.setdefault("bid_btc_per_xmr",float(details["bid"]))
+   if positive_number(item.get("ask_btc_per_xmr")):details.setdefault("ask_btc_per_xmr",float(item["ask_btc_per_xmr"]))
+   elif positive_number(details.get("ask")):details.setdefault("ask_btc_per_xmr",float(details["ask"]))
+  received=ts()
+  if usd:await store(usd,received,provider)
+  record={"pair":pair,"price":usd,"btc_per_xmr":btc_per_xmr,"matched_offers":counts,"parsed_price_count":parsed,"details":details,"received_at":received,"btc_usd":btcusd,"liquidity":clean_liquidity(item.get("liquidity"))}
+  accepted.append(record)
+ # Prefer the USD observation for the live vote; a BTC-only push is still usable.
+ primary=next((r for r in accepted if r["pair"]=="XMR/USD"),accepted[-1])
+ if implied:primary["details"]={**(primary.get("details") or {}),"p2p_btc_usd":implied}
+ if provider=="Haveno" and fx_now:primary["details"]={**(primary.get("details") or {}),"p2p_fx":fx_now}
+ # Haveno's BTC value is only ever its own XMR/BTC book; without one it has no
+ # BTC value (never USD / BTC-USD), so the BTC price stays conversion-free.
+ if provider=="Haveno":primary["btc_per_xmr"]=btc_mid if btc_mid and 0<btc_mid<1 else (primary["btc_per_xmr"] if primary["pair"]=="XMR/BTC" else None)
+ # One durable bridge row per push (the displayed observation). Persisting both
+ # the USD and BTC item of a Haveno push would let the newer BTC row win the
+ # Supabase "latest" read and surface BTC-denominated bid/ask next to a USD price.
+ try:await supabase_store_bridge(provider,primary)
+ except Exception as e:raise HTTPException(status_code=503,detail="Supabase persistence failed: "+exception_text(e)[:200])
+ extra={"btc_per_xmr":primary["btc_per_xmr"],"native_pair":primary["pair"],"btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":primary["received_at"],"matched_offers":primary["matched_offers"],"parsed_price_count":primary["parsed_price_count"]}
+ for key,value in (primary.get("details") or {}).items():
+  if key=="p2p_fx":extra[key]=clean_fx(value);continue
+  if key not in ("market_details",) and not key.startswith("fiat_") and isinstance(value,(str,int,float,bool)):
+   if primary["pair"]=="XMR/BTC" and key in ("bid","ask"):
+    if btcusd and positive_number(value):extra[key]=float(value)*btcusd
+    continue
+   extra[key]=value
+ if primary.get("liquidity"):extra["liquidity"]=primary["liquidity"]
+ q=_bridge_quote(provider,primary["price"],primary["btc_per_xmr"],extra)
+ if A is not None and q:setattr(A,pi_attr,{"received_at":primary["received_at"],"quote":q})
+ await refresh_after_ingest()
+ return {"status":"accepted","provider":provider,"pair":"XMR/USD" if primary["price"] else "XMR/BTC","stored":len(accepted),"price":primary["price"],"btc_per_xmr":primary["btc_per_xmr"],"btc_usd":btcusd,"matched_offers":primary["matched_offers"]}
+@app.post("/api/ingest/haveno")
+@app.post("/api/haveno/ingest")
+async def haveno_ingest(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
+ return await ingest_bridge_snapshots(request,x_api_key,"Haveno","pi_haveno")
+@app.post("/api/ingest/bisq")
+@app.post("/api/bisq/ingest")
+async def bisq_ingest(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
+ return await ingest_bridge_snapshots(request,x_api_key,"Bisq","pi_bisq")
+@app.get("/health")
+async def health():
+ # Newest source reading (any of the four). An uptime monitor can alert when
+ # this returns 503, i.e. no source has reported for 5 minutes (an early alert; kept at 5 min when the price cutoff went to 10).
+ newest=None
+ for attr in ("pi_basicswap","pi_eigenwallet","pi_haveno","pi_bisq"):
+  rec=getattr(A,attr,None) if A else None
+  try:
+   t=datetime.fromisoformat(str((rec or {}).get("received_at")).replace("Z","+00:00"))
+   if newest is None or t>newest:newest=t
+  except Exception:continue
+ stale_here=newest is None or (datetime.now(timezone.utc)-newest).total_seconds()>BRIDGE_FRESHNESS_SECONDS
+ if stale_here and A is not None:
+  recs=await asyncio.gather(*(l() for l in (supabase_latest_basic_swap,supabase_latest_eigenwallet,supabase_latest_bisq,supabase_latest_haveno)),return_exceptions=True)
+  for rec in recs:
+   try:
+    if isinstance(rec,dict):
+     t=datetime.fromisoformat(str(rec["received_at"]).replace("Z","+00:00"))
+     if newest is None or t>newest:newest=t
+   except Exception:pass
+ age=(datetime.now(timezone.utc)-newest).total_seconds() if newest else None
+ stale=age is None or age>300
+ body={"status":"stale" if stale else "ok","data_age_seconds":round(age) if age is not None else None,"last_poll":A.last if A else None,"chart_library_sha256":LWC_CACHE["sha256"]}
+ return JSONResponse(body,status_code=503 if stale else 200)
+DATA_NOTICE="Runs this site's chart only. Not a data feed: use by other sites, apps or bots requires written permission. No rights are granted in the data, which comes from third-party sources. Indicative reference only, not an executable price. See https://www.chartxmr.com/terms"
+# Short in-memory copy of each unit's full candle list. The CDN caches /candles by
+# exact URL, so changing ?limit= or adding junk to the query skips it; without this
+# every such request re-read today's snapshots from Supabase. Degraded builds are
+# never kept, and each request still slices its own limit.
+CANDLES_MEMO={};CANDLES_MEMO_TTL=20.0;CANDLES_MEMO_LOCK=asyncio.Lock()
+async def _candles_for(unit,code):
+ import time as _t
+ hit=CANDLES_MEMO.get(unit)
+ if hit and _t.monotonic()-hit[0]<=CANDLES_MEMO_TTL:return hit[1],False
+ async with CANDLES_MEMO_LOCK:
+  hit=CANDLES_MEMO.get(unit)
+  if hit and _t.monotonic()-hit[0]<=CANDLES_MEMO_TTL:return hit[1],False
+  CANDLES_DEGRADED.set(False)
+  data=await (daily_candles_fx(code,10000) if code else daily_candles_btc(10000) if unit=="btc" else daily_candles(10000))
+  degraded=CANDLES_DEGRADED.get() or (not data if code else len(data)<100)
+  if degraded:CANDLES_MEMO.pop(unit,None)
+  else:CANDLES_MEMO[unit]=(_t.monotonic(),data)
+  return data,degraded
+@app.get("/candles")
+async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("usd",max_length=8)):
+ u=unit.upper()
+ unit=u.lower() if u in FX_CODES else ("btc" if unit=="btc" else "usd")
+ if u in FX_CODES:
+  data,degraded=await _candles_for(unit,u);data=data[-limit:]
+  body={"notice":DATA_NOTICE,"timeframe":"1D","unit":unit,"count":len(data),"candles":data}
+  if degraded or not data:return JSONResponse(body,headers={"Cache-Control":"no-store"})
+  return body
+ data,degraded=await _candles_for(unit,None);data=data[-limit:]
+ CANDLES_DEGRADED.set(degraded)
+ body={"notice":DATA_NOTICE,"timeframe":"1D","unit":unit,"count":len(data),"candles":data}
+ # A response without the 2016+ history (failed download) must not be cached.
+ # Nor one built while Supabase was unreachable (recent days would be missing).
+ if len(data)<100 or CANDLES_DEGRADED.get():return JSONResponse(body,headers={"Cache-Control":"no-store"})
+ return body
+@app.get("/sources/history")
+async def sources_history_endpoint():
+ try:body=await source_history()
+ except Exception as e:
+  print("Source history read failure:",exception_text(e)[:160])
+  return JSONResponse({"notice":DATA_NOTICE,"sources":list(SRC_NAMES),"daily":[],"spread_hourly":[]},headers={"Cache-Control":"no-store"})
+ return JSONResponse(body,headers={"Cache-Control":"public, max-age=0, s-maxage=600, stale-while-revalidate=1200"})
+# Dec 12 2026: /history removed. It read a per-instance temporary SQLite file on
+# Vercel, so two calls could disagree. Daily bars: /candles. Per-source hourly: /sources/history.
+# App icons (ChartXMR logo): browser tab, Safari home screen, Chrome/desktop install.
+STATIC_DIR=Path(__file__).with_name("static")
+ICON_FILES={"/favicon.ico":("favicon.ico","image/x-icon"),"/favicon-16.png":("favicon-16.png","image/png"),"/favicon-32.png":("favicon-32.png","image/png"),"/favicon-48.png":("favicon-48.png","image/png"),
+ "/apple-touch-icon.png":("apple-touch-icon.png","image/png"),"/apple-touch-icon-precomposed.png":("apple-touch-icon.png","image/png"),
+ "/icon-192.png":("icon-192.png","image/png"),"/icon-512.png":("icon-512.png","image/png"),"/icon-maskable-512.png":("icon-maskable-512.png","image/png"),"/logo-mark.png":("logo-mark.png","image/png")}
+def _icon_route(path,filename,media):
+ async def serve():
+  data=(STATIC_DIR/filename).read_bytes()
+  return Response(content=data,media_type=media,headers={"Cache-Control":"public, max-age=86400"})
+ app.add_api_route(path,serve,methods=["GET"],include_in_schema=False)
+for _path,(_file,_media) in ICON_FILES.items():_icon_route(_path,_file,_media)
+# Self-hosted Geist and Geist Mono (SIL Open Font License, static/fonts/*-OFL-LICENSE.txt). Nothing loads from outside the site.
+def _font_route(name):
+ async def serve():
+  return Response(content=(STATIC_DIR/"fonts"/name).read_bytes(),media_type="font/woff2",headers={"Cache-Control":"public, max-age=31536000, immutable"})
+ app.add_api_route("/fonts/"+name,serve,methods=["GET"],include_in_schema=False)
+for _font in ("GeistMono-Regular.woff2","GeistMono-Medium.woff2","Geist-Variable.woff2"):_font_route(_font)
+@app.get("/icon.svg",include_in_schema=False)
+@app.get("/apple-touch-icon.svg",include_in_schema=False)
+async def legacy_icon():
+ # Old links pointed at a placeholder SVG; send them to the real icon.
+ return Response(status_code=301,headers={"Location":"/icon-192.png?v=12"})
+@app.get("/manifest.webmanifest")
+async def manifest():
+ return Response(content="""{
+  "name": "ChartXMR",
+  "short_name": "ChartXMR",
+  "description": "Decentralized Monero price chart",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050505",
+  "theme_color": "#050505",
+  "icons": [
+    { "src": "/icon-192.png?v=12", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png?v=12", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png?v=12", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}""",media_type="application/manifest+json")
+@app.get("/",response_class=HTMLResponse)
+async def dashboard():return safe_html(Path(__file__).with_name("dashboard.html").read_text().replace("__POLICY_VERSION__",policy_version()))
+# Version of the Terms + Privacy text. Any edit to either page changes it, so every
+# visitor sees the agree notice again (no manual version bump to forget).
+_POLICY_VER=None
+def policy_version():
+ global _POLICY_VER
+ if _POLICY_VER is None:
+  d=Path(__file__).with_name("pages");h=hashlib.sha256()
+  for n in ("terms.html","privacy.html"):h.update((d/n).read_bytes())
+  _POLICY_VER=h.hexdigest()[:12]
+ return _POLICY_VER
+
+# Server-rendered no-JS view (/lite) for Tor Browser "Safest" mode and browsers
+# with JavaScript disabled. Uses fixed path segments (no query parameters) so
+# Vercel's edge cache cannot be busted by arbitrary query strings.
+LITE_RANGES=("30d","90d","1y","all")
+def _lite_path(unit,rng):
+ base="/lite/btc" if unit=="btc" else "/lite"
+ return base if rng=="90d" else base+"/"+rng
+def _lite_bars(candles,rng):
+ valid=[]
+ for c in candles or []:
+  o,h,l,cl=positive_number(c.get("open")),positive_number(c.get("high")),positive_number(c.get("low")),positive_number(c.get("close"))
+  t=str(c.get("ts") or "")[:10]
+  if o and h and l and cl and h>=l and len(t)>=7:valid.append({"ts":t,"open":o,"high":max(h,o,cl),"low":min(l,o,cl),"close":cl})
+ if rng=="30d":return valid[-30:],"Last 30 days · daily OHLC bars (log scale)"
+ if rng=="1y":return valid[-365:],"Last 1 year · daily bars (log scale)"
+ if rng=="all":
+  by_m={}
+  for b in valid:
+   mk=b["ts"][:7];cur=by_m.get(mk)
+   if not cur:by_m[mk]={"ts":mk,"open":b["open"],"high":b["high"],"low":b["low"],"close":b["close"]}
+   else:cur["high"]=max(cur["high"],b["high"]);cur["low"]=min(cur["low"],b["low"]);cur["close"]=b["close"]
+  return [by_m[k] for k in sorted(by_m)],"Full history since 2016 · monthly OHLC bars (log scale)"
+ return valid[-90:],"Last 90 days · daily OHLC bars (log scale)"
+def _lite_svg(bars,unit,esc):
+ if not bars:return '<div class="chart-empty">Chart history is loading — refresh in a few seconds.</div>'
+ def fmt_ax(v):
+  if unit=="btc":return f"{v:.5f}"
+  return f"${v:,.0f}" if v>=100 else f"${v:,.2f}" if v>=1 else f"${v:.3f}"
+ lo=min(b["low"] for b in bars);hi=max(b["high"] for b in bars)
+ llo,lhi=math.log(lo),math.log(hi)
+ if lhi-llo<1e-6:llo-=0.05;lhi+=0.05
+ else:pad=(lhi-llo)*0.06;llo-=pad;lhi+=pad
+ px0,px1,py0,py1=12.0,632.0,16.0,252.0;pw=px1-px0;ph=py1-py0
+ to_y=lambda p:py1-((math.log(p)-llo)/(lhi-llo))*ph
+ grid=[]
+ for i in range(5):
+  gv=math.exp(llo+(lhi-llo)*(i/4.0));gy=to_y(gv)
+  grid.append(f'<line x1="{px0:.0f}" y1="{gy:.1f}" x2="{px1:.0f}" y2="{gy:.1f}" stroke="#191919" stroke-width="1"/>')
+  grid.append(f'<text x="640" y="{gy+3.5:.1f}" fill="#8a8a8a" font-size="11" font-family="Geist Mono,ui-monospace,SFMono-Regular,Menlo,monospace">{esc(fmt_ax(gv))}</text>')
+ ly=to_y(bars[-1]["close"])
+ grid.append(f'<line x1="{px0:.0f}" y1="{ly:.1f}" x2="{px1:.0f}" y2="{ly:.1f}" stroke="#383838" stroke-dasharray="3,3" stroke-width="1"/>')
+ n=len(bars);slot=pw/max(n,1);sw=1.8 if n<=45 else 1.35 if n<=140 else 1.0;segs=[]
+ for i,b in enumerate(bars):
+  cx=px0+(i+0.5)*slot;yh=to_y(b["high"]);yl=to_y(b["low"])
+  segs.append(f"M{cx:.1f},{yh:.1f}V{yl:.1f}")
+  if slot>=3.2:
+   tk=min(slot*0.45,6.0);yo=to_y(b["open"]);yc=to_y(b["close"])
+   segs.append(f"M{cx-tk:.1f},{yo:.1f}H{cx:.1f}M{cx:.1f},{yc:.1f}H{cx+tk:.1f}")
+ idxs=sorted({0,n//4,n//2,(3*n)//4,n-1}) if n>=5 else list(range(n))
+ dates=[]
+ for idx in idxs:
+  cx=px0+(idx+0.5)*slot;anc="start" if idx==0 else "end" if idx==n-1 else "middle"
+  dates.append(f'<text x="{cx:.1f}" y="274" fill="#7a7a7a" font-size="11" text-anchor="{anc}" font-family="Geist Mono,ui-monospace,SFMono-Regular,Menlo,monospace">{esc(bars[idx]["ts"])}</text>')
+ return (f'<svg viewBox="0 0 720 284" role="img" aria-label="XMR/{unit.upper()} OHLC chart" class="chart-svg">'
+  +"".join(grid)+f'<path d="{"".join(segs)}" stroke="#ececec" stroke-width="{sw}" fill="none" stroke-linecap="butt"/>'+"".join(dates)+"</svg>")
+def average_equation(vals,fmt,ref):
+ # Worked example of the reference, e.g. "(1 + 2 + 3) ÷ 3 = 2".
+ v=[float(x) for x in vals]
+ if not v:return ""
+ if len(v)==1:return f"Only one source: {fmt(v[0])}"
+ return f"({' + '.join(fmt(x) for x in v)}) ÷ {len(v)} = {fmt(ref)}"
+def _render_lite(q,candles,unit,rng):
+ import html as _html
+ esc=lambda v:_html.escape(str("" if v is None else v),quote=True)
+ fmt_u=lambda v:f"${v:,.2f}" if positive_number(v) else "—"
+ fmt_b=lambda v:f"{v:.6f} BTC" if positive_number(v) else "—"
+ fmt_p=fmt_b if unit=="btc" else fmt_u
+ fmt_xmr=lambda v:None if not positive_number(v) else (f"{v/1000:.1f}k" if v>=1000 else f"{v:.0f}" if v>=100 else f"{v:.1f}")
+ b=(q or {}).get("benchmark") or {};quotes=(q or {}).get("quotes") or []
+ p_usd=positive_number(b.get("price"));p_btc=positive_number(b.get("price_btc"))
+ show_btc=(unit=="btc") or (not p_usd and bool(p_btc))
+ headline=fmt_b(p_btc) if unit=="btc" else fmt_u(p_usd)
+ secondary=fmt_u(p_usd) if unit=="btc" else fmt_b(p_btc)
+ latest=None
+ for raw_ts in [q.get("bridge_latest")]+[((x.get("extra") or {}).get("received_at")) for x in quotes if isinstance(x,dict)]:
+  if not raw_ts:continue
+  try:
+   dt=datetime.fromisoformat(str(raw_ts).replace("Z","+00:00"))
+   if latest is None or dt>latest:latest=dt
+  except Exception:pass
+ delayed=True
+ if latest is None:status_txt="Waiting for data"
+ else:
+  age=max(0,int((datetime.now(timezone.utc)-latest).total_seconds()))
+  ago=f"{age}s" if age<120 else f"{age//60} min" if age<7200 else f"{age//3600} h"
+  delayed=age>BRIDGE_FRESHNESS_SECONDS
+  status_txt=(f"Live · Updated {ago} ago") if not delayed else (f"Feed delayed · last update {ago} ago")
+ n_src=len(b.get("sources") or [])
+ thor_on=any(isinstance(x,dict) and x.get("provider")=="THORChain" for x in quotes)  # Dec 19 2026: only once its pool qualifies
+ morph_on=any(isinstance(x,dict) and x.get("provider")=="Morphit" for x in quotes)
+ n_all=4+(1 if thor_on else 0)+(1 if morph_on else 0)
+ thor_note=" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 10 XMR." if thor_on else ""
+ if morph_on:thor_note+=" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3."
+ src_warn=f' <span class="warn-pill">{n_src} of {n_all} sources</span>' if 0<n_src<n_all else ""
+ order=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"]
+ all_contrib=sorted((b.get("venue_contributors") or []),key=lambda x:order.index(x.get("provider")) if x.get("provider") in order else 99)
+ contrib=[v for v in all_contrib if positive_number(v.get("price_btc"))] if show_btc else all_contrib
+ usd_only={v.get("provider"):v for v in all_contrib if not positive_number(v.get("price_btc"))}
+ voted={x.get("provider") for x in contrib}
+ q_by={str(x.get("provider")):x for x in quotes if isinstance(x,dict)}
+ outliers={o.get("provider"):o for o in (b.get("outliers_excluded") or []) if isinstance(o,dict)}
+ outliers_btc={o.get("provider"):o for o in (b.get("outliers_excluded_btc") or []) if isinstance(o,dict)}
+ bisq_paused=bool(b.get("bisq_paused"))
+ vrows=[]
+ for v in contrib:
+  prov=str(v.get("provider") or "");vp=positive_number(v.get("price"))
+  ex=(q_by.get(prov) or {}).get("extra") or {}
+  vb=positive_number(v.get("price_btc"),ex.get("btc_per_xmr"))
+  nat_pair=v.get("native_pair") or ex.get("native_pair") or ("XMR/USD" if (prov=="Haveno" and vp and not ex.get("btc_usd_conversion")) else "XMR/BTC")
+  if show_btc:
+   main_txt=fmt_b(vb)
+   nat=fmt_u(vp) if vp else ("USD" if nat_pair=="XMR/USD" else "")
+   sp=(100*(vb/p_btc-1)) if (vb and p_btc) else None
+  else:
+   main_txt=fmt_u(vp)
+   nat="USD" if nat_pair=="XMR/USD" else (f"{vb:.6f} BTC" if vb else "")
+   sp=(100*(vp/p_usd-1)) if (vp and p_usd) else None
+  sp_txt=(f"{sp:+.2f}%") if sp is not None else ""
+  sub=" · ".join(x for x in (nat,sp_txt) if x)
+  vrows.append(f'<tr><td><strong>{esc(src_name(prov))}</strong></td><td class="num">{esc(main_txt)}{f"<small>{esc(sub)}</small>" if sub else ""}</td></tr>')
+ for prov in order:
+  if prov in voted:continue
+  out_item=outliers_btc.get(prov) if (show_btc and prov in outliers_btc) else outliers.get(prov)
+  if out_item:
+   op=positive_number(out_item.get("price"))
+   disp=fmt_b(op) if (show_btc and op and op<1) else fmt_u(op)
+   vrows.append(f'<tr class="off"><td><strong>{esc(src_name(prov))}</strong><small>More than 5% from the median. Left out.</small></td><td class="num">{esc(disp)}</td></tr>')
+  elif show_btc and prov in usd_only:
+   vrows.append(f'<tr class="off"><td><strong>{esc(src_name(prov))}</strong><small>USD offers only right now.</small></td><td class="num">—</td></tr>')
+  else:
+   why="Paused for now." if (prov=="Bisq" and bisq_paused) else "Not included right now."
+   vrows.append(f'<tr class="off"><td><strong>{esc(src_name(prov))}</strong><small>{esc(why)}</small></td><td class="num">—</td></tr>')
+ if show_btc:
+  bvals=[positive_number(v.get("price_btc")) for v in contrib if positive_number(v.get("price_btc"))]
+  eq_line=""
+  if bvals and p_btc:
+   lhs=average_equation(bvals,fmt_b,p_btc)
+   eq_line=f'<p class="eq">{esc(lhs)}</p>'
+ else:
+  vals=[positive_number(v.get("price")) for v in contrib if positive_number(v.get("price"))]
+  eq_line=""
+  if vals and p_usd:
+   lhs=average_equation(vals,fmt_u,p_usd)
+   eq_line=f'<p class="eq">{esc(lhs)}</p>'
+ p2p_m=b.get("p2p_market") or {};sp_info=p2p_m.get("spread") or {};dp_info=p2p_m.get("depth") or {}
+ rng_parts=[]
+ if sp_info.get("usd"):
+  su=sp_info["usd"]
+  rng_parts.append(f"{fmt_u(su['low'])} – {fmt_u(su['high'])} ({su['pct']:.2f}%)")
+ if sp_info.get("btc"):
+  sb=sp_info["btc"]
+  rng_parts.append(f"{sb['low']:.6f} – {sb['high']:.6f} BTC ({sb['pct']:.2f}% in BTC)")
+ rng_line=f'<p class="muted"><strong>Range across sources:</strong> {esc(" · ".join(rng_parts))}</p>' if rng_parts else ""
+ liq_block=""
+ d_venues=dp_info.get("venues") or []
+ if d_venues:
+  lrows=[]
+  for dv in d_venues:
+   dprov=str(dv.get("provider") or "");is_ao=dv.get("kind")=="ask_only"
+   b5=dv.get("bid_xmr_5pct") or 0;a5=dv.get("ask_xmr_5pct") or 0
+   bt=dv.get("bid_xmr") or 0;at=dv.get("ask_xmr") or 0
+   near=(f"{fmt_xmr(a5) or '0'} XMR ask" if a5>0 else "—") if is_ao else f"{fmt_xmr(b5) or '0'} bid · {fmt_xmr(a5) or '0'} ask"
+   meta_bits=[]
+   if is_ao:
+    mk=dv.get("makers") or 0
+    meta_bits.append("stated max swap size · sell-only"+(f" · {mk} makers" if mk else ""))
+   else:
+    if (bt+at)>0:meta_bits.append(f"{fmt_xmr(bt+at)} XMR in open offers")
+    oc=(dv.get("bid_offers") or 0)+(dv.get("ask_offers") or 0)
+    if oc>0:meta_bits.append(f"{oc} offers")
+    tsp=dv.get("top_spread_pct")
+    if isinstance(tsp,(int,float)):meta_bits.append(f"{tsp:.2f}% spread" if tsp>=0 else f"{abs(tsp):.2f}% overlap")
+   sub_l=" · ".join(meta_bits)
+   lrows.append(f'<tr><td><strong>{esc(dprov)}</strong>{f"<small>{esc(sub_l)}</small>" if sub_l else ""}</td><td class="num">{esc(near)}</td></tr>')
+  ob_b5=dp_info.get("orderbook_bid_xmr_5pct") or 0;ob_a5=dp_info.get("orderbook_ask_xmr_5pct") or 0
+  ob_tot=(dp_info.get("orderbook_bid_xmr") or 0)+(dp_info.get("orderbook_ask_xmr") or 0)
+  ob_off=dp_info.get("orderbook_offers") or 0
+  has_ao=any(dv.get("kind")=="ask_only" for dv in d_venues)
+  ob_note=""
+  if ob_b5>0 or ob_a5>0:
+   extra_tot=f" ({fmt_xmr(ob_tot)} XMR across {ob_off} open offers total)" if ob_tot>0 and ob_off>0 else ""
+   ao_note=" Eigenwallet makers' stated max swap sizes are listed separately below." if has_ao else ""
+   ob_note=f'<p><strong>Open offers within 5% of each source’s middle:</strong> {esc(fmt_xmr(ob_b5) or "0")} XMR in buy offers · {esc(fmt_xmr(ob_a5) or "0")} XMR in sell offers{esc(extra_tot)}.{esc(ao_note)}</p>'
+  liq_block=f'<details class="dsec"><summary>Visible open-offer depth (within 5%)</summary>{ob_note}<table class="vtable"><thead><tr><th>Source</th><th class="num">Within 5%</th></tr></thead><tbody>{"".join(lrows)}</tbody></table><p class="muted">Indicative open-offer amounts read from each source\'s public book (for Eigenwallet, makers\' stated maximum swap size, sell-side only). Offers are unverified, can be pulled or filled at any time, and may be unavailable. Reference only.</p></details>'
+ bars,period_label=_lite_bars(candles,rng)
+ svg=_lite_svg(bars,unit,esc)
+ hi_p=max((x["high"] for x in bars),default=None);lo_p=min((x["low"] for x in bars),default=None)
+ stats_line=(f'<div class="cmeta"><span>{esc(period_label)}</span><span>High {esc(fmt_p(hi_p))} · Low {esc(fmt_p(lo_p))}</span></div>') if bars else ""
+ cur_url=_lite_path(unit,rng)
+ onion_nav=f'<a href="{esc(ONION_URL)}{esc(cur_url)}" rel="noopener">.onion</a>' if ONION_URL else ""
+ r_links="".join(f'<a href="{_lite_path(unit,r)}" class="pill{" active" if r==rng else ""}">{r.upper()}</a>' for r in LITE_RANGES)
+ u_links=(f'<a href="{_lite_path("usd",rng)}" class="pill{" active" if unit=="usd" else ""}">USD</a>'
+          f'<a href="{_lite_path("btc",rng)}" class="pill{" active" if unit=="btc" else ""}">BTC</a>')
+ price_col="Price (BTC)" if show_btc else "Price (USD)"
+ return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
+<link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
+<title>ChartXMR · Decentralized Monero price (No-JS)</title>
+<link rel="stylesheet" href="/pages.css?v=3">
+<style>
+.top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 12px}}
+.big-p{{font-size:clamp(30px,6vw,44px);font-weight:650;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums;line-height:1.1}}
+.big-p.dim{{opacity:.5}}
+.sub-p{{color:#9a9a9a;font-size:15px;margin-left:10px;font-variant-numeric:tabular-nums}}
+.status{{font-size:13px;color:#9a9a9a;display:flex;align-items:center;gap:7px;flex-wrap:wrap}}
+.dot{{width:8px;height:8px;border-radius:50%;background:#29a36a;display:inline-block}}
+.dot.idle{{background:#666}}
+.delayed{{color:#d4a72c}}
+.warn-pill{{color:#d4a72c;font-weight:600}}
+.bar-nav{{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 10px}}
+.bar-nav .sep{{width:1px;height:18px;background:#242424;margin:0 4px}}
+.pill{{display:inline-block;padding:4px 10px;border:1px solid #262626;border-radius:6px;background:#0d0d0d;color:#9a9a9a;text-decoration:none;font-size:12.5px;font-weight:550}}
+.pill:hover{{color:#fff;border-color:#444}}
+.pill.active{{color:#fff;border-color:#888;background:#161616}}
+.pill.refresh{{margin-left:auto}}
+.chart-svg{{display:block;width:100%;height:auto;background:#080808;border:1px solid #1e1e1e;border-radius:8px}}
+.chart-empty{{padding:36px 16px;text-align:center;color:#888;background:#080808;border:1px solid #1e1e1e;border-radius:8px;font-size:14px}}
+.cmeta{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12.5px;color:#888;margin:7px 0 22px;font-variant-numeric:tabular-nums}}
+.vtable{{display:table;width:100%;border-collapse:collapse;margin:8px 0 10px}}
+.vtable td,.vtable th{{padding:9px 0;border-bottom:1px solid #1e1e1e;vertical-align:baseline}}
+.vtable td.num,.vtable th.num{{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}}
+.vtable small{{display:block;color:#888;font-size:12px;margin-top:2px}}
+.vtable tr.off td,.vtable tr.off strong{{color:#8a8a8a}}
+.eq{{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#9a9a9a;margin:8px 0 14px}}
+.notice-box{{padding:11px 13px;border:1px solid #3a3320;border-radius:8px;background:#110f09;font-size:13px;color:#ccc;line-height:1.5;margin:18px 0}}
+.notice-box strong{{color:#e8c547}}
+details.dsec{{border-bottom:1px solid #1e1e1e;padding:9px 0;font-size:14px}}
+details.dsec summary{{cursor:pointer;color:#e2e2e2;font-weight:500}}
+details.dsec p{{margin:8px 0 4px;font-size:13.5px;color:#b5b5b5}}
+</style></head><body><main>
+<nav><a href="/">← Interactive chart</a><span><a href="/lite" aria-current="page">No-JS view</a>{onion_nav}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://x.com/chartxmr" rel="noopener" target="_blank">Contact</a></span><span>© 2026 ChartXMR</span></nav>
+<div class="top-price">
+  <div><span class="big-p{" dim" if delayed else ""}">{esc(headline)}</span><span class="sub-p">{esc(secondary)}</span></div>
+  <div class="status"><span class="dot{" idle" if delayed else ""}"></span><span class="{"delayed" if delayed else ""}">{esc(status_txt)}</span>{src_warn}</div>
+</div>
+<div class="bar-nav">{r_links}<span class="sep"></span>{u_links}<a href="{cur_url}" class="pill refresh">↻ Refresh</a></div>
+{svg}
+{stats_line}
+<div class="notice-box"><strong>Beta · Reference only. Do not trade from this price.</strong> Built only from decentralized sources (Bisq, RetoSwap, Eigenwallet and BasicSwap), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a>.</div>
+<p class="muted">The price is the average of the sources that are reporting, and each source counts equally. A source may be excluded for a period, for example when its price is an outlier or when this site temporarily loses its connection to it. The price is then derived from the remaining sources. Candles are saved from the price as it was recorded at the time, so a day when a source was unavailable reflects only the sources that were reporting. Eigenwallet offers come from its public maker list. Bisq, RetoSwap and BasicSwap offers are read directly from this site's own nodes on each network.{thor_note} This site uses no centralized exchange APIs or price feeds. Not affiliated with any source listed.</p>
+<p class="muted">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes. Support in Monero:<br><span style="word-break:break-all">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</span></p>
+{liq_block}
+<h2>How it works</h2>
+<details class="dsec"><summary>Converting BTC quotes to US dollars</summary><p>BTC-quoted sources are converted with a BTC/USD rate from offers on decentralized markets: the rate implied by RetoSwap's offers (its USD price ÷ its BTC price) and Bisq's BTC/USD offers read by this site's own Bisq node, each the median of its last 10 minutes, averaged when they are within 3% of each other (otherwise RetoSwap's is used). With neither in 10 minutes, the latest reading within 30 minutes is used; older rates are never used, and BTC-quoted sources then have no USD price. RetoSwap's USD price is the median of its qualifying dollar markets (bank/cash USD plus USDT, USDC and DAI books with at least two offers per side, best buy and best sell no more than 10% apart, and within 15% of that median); its BTC price needs at least two offers per side and the same 10% limit. BasicSwap's dollar price also counts its USDT0 and USDC offers, each coin taken as $1, when that book has at least 3 offers on each side (2 when BasicSwap has no BTC price, so it always stays in). The BTC view uses each source's own XMR/BTC price with no conversion.</p></details>
+<details class="dsec"><summary>Chart history</summary><p>Daily bars from 2016 through November 30, 2026 come from Bisq's bundled public trade history (converted with Bisq's BTC/USD trades, with outlier days skipped and single-trade wicks capped). From December 3, 2026 onward, daily bars open at the previous close and track the high, low and close of the live four-source reference (ignoring single readings more than 20% from that day's median; closed days require readings across at least 20 UTC hours). These bars are recorded live, one day at a time. Open offers are not archived anywhere, so this history cannot be recreated later.</p></details>
+<p class="muted" style="margin-top:24px">No ads, no tracking, no JavaScript required. <a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a> (AGPL-3.0).</p>
+</main></body></html>"""
+async def _serve_lite(request:Request,unit:str,rng:str):
+ if request.url.query:return RedirectResponse(_lite_path(unit,rng),status_code=308)
+ if quotes_stale():
+  async with REFRESH_LOCK:
+   if quotes_stale():await A.refresh()
+ q=A.payload()
+ CANDLES_DEGRADED.set(False)
+ candles=await (daily_candles_btc(10000) if unit=="btc" else daily_candles(10000))
+ degraded=len(candles)<100 or CANDLES_DEGRADED.get() or not positive_number((q.get("benchmark") or {}).get("price_btc" if unit=="btc" else "price"))
+ cache="no-store" if degraded else "public, max-age=0, s-maxage=15, stale-while-revalidate=30"
+ return safe_html(_render_lite(q,candles,unit,rng),cache=cache)
+@app.get("/lite",response_class=HTMLResponse)
+async def lite_root(request:Request):return await _serve_lite(request,"usd","90d")
+@app.get("/lite/{arg1}",response_class=HTMLResponse)
+async def lite_one(request:Request,arg1:str):
+ a=arg1.lower()
+ if a=="btc":return await _serve_lite(request,"btc","90d")
+ if a in LITE_RANGES:return await _serve_lite(request,"usd",a)
+ return RedirectResponse("/lite",status_code=302)
+@app.get("/lite/{arg1}/{arg2}",response_class=HTMLResponse)
+async def lite_two(request:Request,arg1:str,arg2:str):
+ if arg1.lower()=="btc" and arg2.lower() in LITE_RANGES:return await _serve_lite(request,"btc",arg2.lower())
+ return RedirectResponse("/lite",status_code=302)
+
+# Status page (Dec 12 2026). Exact and live: a minute counts for a source when at
+# least one reading from it arrived in that minute. Closed hours come from the hourly
+# archive ("readings" = minutes with a reading, kept permanently); the last two hours and
+# the current one are counted straight from the raw readings, so the page is current to
+# the minute. Counted from STATUS_FROM (setup days Dec 3-5 left out). It includes this
+# site's own downtime too, so it is a record of readings received, never a rating.
+STATUS_FROM="2026-12-06"
+SRC_COLORS={"Bisq":"#5b8def","Haveno":"#a47de0","BasicSwap":"#2fa89c","Eigenwallet":"#c8b46a"}
+STATUS_LIVE_HOURS=2
+STATUS_LIVE={"at":0.0,"data":None}
+async def status_live(now=None):
+ # Raw readings from the last STATUS_LIVE_HOURS closed hours plus the current one:
+ # {source: {"minutes": set(datetime), "last": datetime|None}}. Cached 15 s.
+ import time as _t
+ if STATUS_LIVE["data"] is not None and _t.time()-STATUS_LIVE["at"]<=15:return STATUS_LIVE["data"]
+ now=now or datetime.now(timezone.utc)
+ start=now.replace(minute=0,second=0,microsecond=0)-timedelta(hours=STATUS_LIVE_HOURS)-timedelta(minutes=STATUS_FRESH_MINUTES)
+ out={n:{"minutes":set(),"last":None} for n in SRC_NAMES}
+ if _sb_ready():
+  for h,src,u,b,m in await source_rows_between(start,now+timedelta(minutes=1)):
+   d=out[src];d["minutes"].add(m)
+   if (u or b) and (d["last"] is None or m>d["last"]):d["last"]=m
+ STATUS_LIVE.update(at=_t.time(),data=out)
+ return out
+def status_coverage(rows,live=None,now=None,notes=None):
+ now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+ now_m=now.replace(second=0,microsecond=0);hour0=now_m.replace(minute=0)
+ floor=datetime.fromisoformat(STATUS_FROM+"T00:00:00+00:00")
+ live=live or {}
+ live_from=hour0-timedelta(hours=STATUS_LIVE_HOURS) if live else now_m
+ # minutes with a reading per source per hour
+ per={n:{} for n in SRC_NAMES}
+ for x in rows or []:
+  h=_parse_hour(x.get("hour"));n=x.get("source")
+  if not h or n not in per or h<floor or h>=live_from:continue
+  per[n][h]=max(0,min(60,int(x.get("readings") or 0)))
+ # Dec 16 2026: hours where the Pi reached BasicSwap but only sent no-offers notes have no saved
+ # hourly row (that table needs a price), so count their connected minutes from the notes themselves.
+ for h in sorted({m.replace(minute=0) for m in (notes or ())}):
+  if floor<=h<live_from and h not in per["BasicSwap"]:per["BasicSwap"][h]=covered_minutes(notes,h,h+timedelta(hours=1))
+ for n,d in live.items():
+  if n not in per:continue
+  ms=d.get("minutes") or set();h=live_from
+  while h<now_m:
+   e=min(h+timedelta(hours=1),now_m)
+   if h>=floor:per[n][h]=covered_minutes(ms,h,e)
+   h+=timedelta(hours=1)
+ def share(n,a,b):
+  a=max(a,floor);total=int((b-a).total_seconds()//60)
+  if total<=0:return None,0
+  got=sum(v for h,v in per[n].items() if a<=h<b)
+  return round(min(100.0,100*got/total),1),total
+ out={"from":STATUS_FROM,"windows":{},"days":[],"now":{},"as_of":_hour_iso(now_m)}
+ for key,delta in (("24h",timedelta(hours=24)),("7d",timedelta(days=7)),("30d",timedelta(days=30)),("all",None)):
+  a=floor if delta is None else now_m-delta
+  # whole hours only, so archive hours are never split
+  a=a.replace(minute=0) if a.minute and delta is not None else a
+  w={n:share(n,a,now_m)[0] for n in SRC_NAMES};w["minutes"]=share(SRC_NAMES[0],a,now_m)[1];out["windows"][key]=w
+ d=max(floor,(now_m-timedelta(days=29)).replace(hour=0,minute=0))
+ while d<now_m:
+  e=min(d+timedelta(days=1),now_m);row={"day":d.strftime("%Y-%m-%d")}
+  for n in SRC_NAMES:row[n]=share(n,d,e)[0]
+  row["minutes"]=int((e-d).total_seconds()//60);out["days"].append(row);d+=timedelta(days=1)
+ for n in SRC_NAMES:
+  last=(live.get(n) or {}).get("last")
+  out["now"][n]={"last_seen_s":None if last is None else max(0,int((now-last).total_seconds())-30)}  # minute-level: middle of the minute
+ return out
+def _price_reading_age(n,q):
+ # Age of the reading the price is using right now for source n, however it arrived
+ # (the Pi's upload or the site's own read of the source). Display only.
+ for x in ((q or {}).get("quotes") or []):
+  if not isinstance(x,dict) or str(x.get("provider"))!=n:continue
+  ex=x.get("extra") if isinstance(x.get("extra"),dict) else {}
+  a=cache_age_seconds(ex.get("supabase_observed_at") or x.get("timestamp"))
+  return None if a is None else max(0,int(a))
+ return None
+def status_now_text(n,cov,q):
+ b=(q or {}).get("benchmark") or {}
+ inc={str(v.get("provider")) for v in (b.get("venue_contributors") or []) if isinstance(v,dict)}
+ left={str(v.get("provider") if isinstance(v,dict) else v) for v in (b.get("outliers_excluded") or [])}
+ age=((cov.get("now") or {}).get(n) or {}).get("last_seen_s")
+ # Dec 13 2026: Status always agrees with the price. A source the price is using
+ # shows as used, even when its latest reading came from the site's own read and not the Pi.
+ if n in inc and (age is None or age>BRIDGE_FRESHNESS_SECONDS):
+  r=_price_reading_age(n,q)
+  if r is not None:age=r
+  elif age is None:age=0
+ if age is None or age>BRIDGE_FRESHNESS_SECONDS and n not in inc:
+  seen="No reading in the last 2 hours" if age is None else ("No reading for "+(f"{age//60} min" if age<5400 else f"{age//3600} h"))
+  return seen,"idle"
+ seen="Last update under a minute ago" if age<60 else f"Last update {age//60} min ago"
+ if n in inc:return seen+" · used in the price","ok"
+ if n in left:return seen+" · left out of the price (more than 5% from the middle of all sources)","warn"
+ return seen+" · not in the price right now","warn"
+def status_payload(q,cov):
+ now={n:dict(zip(("text","state"),status_now_text(n,cov,q))) for n in SRC_NAMES}
+ # A no-offers note only explains an idle row (BasicSwap answered, but gave no usable price).
+ note=cov.get("basicswap_note")
+ if note and now.get("BasicSwap",{}).get("state")=="idle":now["BasicSwap"]["note"]="no_offers";now["BasicSwap"]["note_kind"]=note.get("kind") or "empty"
+ return {"as_of":cov.get("as_of"),"from":cov.get("from"),"windows":cov.get("windows"),"days":cov.get("days"),"now":now}
+async def _status_data():
+ if quotes_stale():
+  async with REFRESH_LOCK:
+   if quotes_stale():await A.refresh()
+ q=A.payload()
+ try:await source_history();rows=SRC_HIST_CACHE.get("rows") or []
+ except Exception as e:print("Status read failure:",exception_text(e)[:160]);rows=[]
+ try:live=await status_live()
+ except Exception as e:print("Status live read failure:",exception_text(e)[:160]);live=None
+ try:notes=await basicswap_note_minutes()
+ except Exception as e:print("BasicSwap note minutes failure:",exception_text(e)[:160]);notes=None
+ cov=status_coverage(rows,live,notes=notes)
+ try:cov["basicswap_note"]=await basicswap_note_latest()
+ except Exception as e:print("BasicSwap note read failure:",exception_text(e)[:160])
+ return q,cov
+@app.get("/status")
+async def status_page():
+ # Dec 12 2026: status lives in the chart's pull-up panel; the old page address opens it there.
+ return RedirectResponse("/",status_code=308)
+@app.get("/api/thorchain/xmr-pool")
+async def thorchain_xmr_pool():
+ # Dec 18 2026: readiness check for THORChain's XMR pool (status, depth, USD price). Off unless THORCHAIN_ENABLED=1; display/readiness only, never used in the price.
+ if not s.thorchain_enabled:raise HTTPException(404,"not enabled")
+ import thorchain_watch
+ async with httpx.AsyncClient(timeout=httpx.Timeout(8.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
+  rec=await thorchain_watch.fetch_price(client,[u.strip() for u in s.thornode_url.split(",") if u.strip()],s.thorchain_xmr_asset,s.thorchain_min_xmr)
+ rec["in_price"]=bool(rec.get("usable"));rec["checked_at"]=ts()
+ return JSONResponse(rec,headers={"Cache-Control":"public, max-age=60"})
+@app.get("/status.json")
+async def status_json():
+ q,cov=await _status_data()
+ return JSONResponse(status_payload(q,cov),headers={"Cache-Control":"public, max-age=0, s-maxage=15, stale-while-revalidate=60"})
+# Public information pages: methodology (how every number is made, and why the
+# project exists), terms (reference only, no guarantee, no liability) and privacy.
+# Google Search Console ownership file. Keep it: removing it unverifies the site.
+@app.get("/google48c3e6ed6237d80a.html",include_in_schema=False)
+async def google_site_verification():return Response(content="google-site-verification: google48c3e6ed6237d80a.html",media_type="text/html",headers={"Cache-Control":"public, max-age=3600"})
+PAGES_DIR=Path(__file__).with_name("pages")
+def _page(name):return safe_html((PAGES_DIR/name).read_text(),"public, max-age=300")
+@app.get("/robots.txt",include_in_schema=False)
+async def robots():
+ body="User-agent: *\nAllow: /\nDisallow: /quotes\nDisallow: /candles\nDisallow: /history\nDisallow: /sources/\nDisallow: /api/\n"
+ return Response(content=body,media_type="text/plain",headers={"Cache-Control":"public, max-age=86400"})
+@app.get("/methodology",response_class=HTMLResponse)
+@app.get("/about",response_class=HTMLResponse)
+async def methodology():return RedirectResponse("/",status_code=301)
+@app.get("/list-venue")
+@app.get("/list")
+async def list_venue():return RedirectResponse("/terms",status_code=301)
+@app.get("/terms",response_class=HTMLResponse)
+async def terms():return _page("terms.html")
+@app.get("/privacy",response_class=HTMLResponse)
+async def privacy():return _page("privacy.html")
+@app.get("/pages.css",include_in_schema=False)
+async def pages_css():return Response(content=(PAGES_DIR/"pages.css").read_text(),media_type="text/css",headers={"Cache-Control":"public, max-age=86400"})

@@ -1,0 +1,46 @@
+"""Terms/Privacy guard: any text change must come with a new effective date (see tools/policy_lock.py)."""
+import json, sys
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import policy_lock as pl
+
+def test_policy_text_changes_have_new_effective_date():
+    lock = json.loads(pl.LOCK.read_text())
+    for n in pl.PAGES:
+        date, digest = pl.read(n)
+        rec = lock[n]
+        if digest != rec["sha256"]:
+            today = {datetime.now(timezone.utc).strftime("%B %-d, %Y"), (datetime.now(timezone.utc) - timedelta(hours=5)).strftime("%B %-d, %Y")}
+            # Dec 12 2026: a second edit on the same day may keep that day's date; any other change needs a new date.
+            assert date != rec["effective"] or date in today, f"{n} changed: update its 'Effective' date, then run python tools/policy_lock.py"
+            raise AssertionError(f"{n} changed with a new date: run python tools/policy_lock.py to record it")
+        assert date == rec["effective"]
+
+def test_effective_dates_not_in_future():
+    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+    for n in pl.PAGES:
+        d = datetime.strptime(pl.read(n)[0], "%B %d, %Y").replace(tzinfo=timezone.utc)
+        assert d <= tomorrow, f"{n} effective date is in the future"
+
+def test_dashboard_notice_uses_server_policy_version():
+    root = Path(__file__).resolve().parent.parent
+    assert '"__POLICY_VERSION__"' in (root / "dashboard.html").read_text()
+    assert ".replace(\"__POLICY_VERSION__\",policy_version())" in (root / "app.py").read_text()
+
+
+def test_vercel_upload_excludes_notes_and_scripts():
+    # Dec 12 2026: Vercel serves every uploaded file as a public URL; notes, deploy scripts and tests must stay out of the upload.
+    from pathlib import Path
+    rules = (Path(__file__).resolve().parent.parent / ".vercelignore").read_text().split()
+    for r in ("*.md", "deploy/", "tests/", "tools/", "supabase/", ".github/", ".env.example"):
+        assert r in rules
+
+
+def test_open_source_notices_stay():
+    root = Path(__file__).resolve().parent.parent
+    link = "https://github.com/chartxmr/chartxmr"
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in (root / "LICENSE").read_text()
+    for f in ("dashboard.html", "app.py", "pages/terms.html"):
+        assert link in (root / f).read_text(), f
+    assert "Lightweight Charts" in (root / "THIRD_PARTY_NOTICES.md").read_text()

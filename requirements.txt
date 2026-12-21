@@ -1,0 +1,9 @@
+fastapi==0.165.1
+# opentelemetry-api 1.46.0 (released 2026-12-04 ~17:16 UTC) made _logs.get_logger's
+# arguments keyword-only; FastAPI 0.165.1 calls it positionally, so every request
+# raised TypeError. Keep below 1.46 until FastAPI adapts.
+opentelemetry-api>=1.44.0,<1.46
+uvicorn[standard]>=0.27
+httpx>=0.27
+pydantic-settings>=2.2
+aiosqlite>=0.20

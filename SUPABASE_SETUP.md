@@ -1,0 +1,16 @@
+# Supabase persistence setup
+
+1. In Supabase SQL Editor, run:
+   - `supabase/hardening-2026-12.sql` (creates `xmr_quote_snapshots`, `xmr_daily_candles`, and `xmr_daily_candles_btc` with forced RLS, service-role only)
+   - `supabase/source-hourly.sql` (permanent hourly price per source for the chart's source lines and the "Gap between sources" history; the site backfills from Dec 3 2026 automatically)
+   - `supabase/fx-daily-candles.sql` (permanent daily bars in other currencies, e.g. EUR; until it runs, closed days are rebuilt from the last 14 days of raw readings)
+   - `supabase/hourly-candles.sql` (creates permanent 1-hour USD + BTC archive `xmr_hourly_candles` with forced RLS and backfills closed hours since `2026-12-03`)
+2. In Vercel Project Settings → Environment Variables, set:
+   - `SUPABASE_URL`: your project URL
+   - `SUPABASE_SERVICE_ROLE_KEY`: the service-role secret (server-side only; never put it in browser code or Pi pusher config).
+3. Redeploy Vercel after adding the environment variables.
+4. The Raspberry Pi pusher and Bisq node reader continue to use `BASICSWAP_INGEST_KEY`. On each accepted snapshot (`/api/ingest/{basicswap,eigenwallet,haveno,bisq}`) the Vercel endpoint writes the quote to its temporary SQLite cache and inserts a durable row into `public.xmr_quote_snapshots`. Supabase write failures return HTTP 503 so the pusher retries on the next polling cycle.
+
+Rows retain the BTC/XMR price, converted USD price, P2P BTC/USD conversion rate, offer counts and metadata. `observed_at` is the timestamp received by the API. Do not expose the service-role key to clients.
+
+Automatic retention: once per UTC day (`p2p_daily_maintenance()`), closed daily bars (`xmr_daily_candles`, `xmr_daily_candles_btc`) and closed 1-hour bars (`xmr_hourly_candles`) are finalized, and raw `xmr_quote_snapshots` rows older than 14 days are automatically pruned.

@@ -1,0 +1,93 @@
+# ChartXMR
+
+Live site: https://www.chartxmr.com
+
+A free XMR/USD and XMR/BTC reference chart built only from decentralized venues: **Bisq, Haveno, Eigenwallet and BasicSwap**. It uses no centralized-exchange prices or feeds for the live price, the BTC/USD conversion or the chart history.
+
+## Scope
+Indicative reference only. The price is not executable. ChartXMR is not an exchange, broker, swap, trading, custody or trade-routing service and does not execute transactions. Sources are public, permissionless venues that need no account, invite or partnership. See the site's Terms and Privacy pages in `pages/`.
+
+## How it runs
+
+```text
+Raspberry Pi 5 (own nodes)                              Vercel (cloud)                 Browser
+-----------------------------------------------         ------------------------       ---------
+BasicSwap node  (127.0.0.1)       --\                    app.py (FastAPI)
+Haveno daemon   (local gRPC)      ---> basicswap_pusher  /api/ingest/*  -> aggregate --> /quotes, /candles
+Eigenwallet public maker registry --/                    Supabase (market data only)    dashboard.html
+Bisq statsnode  (own node, no DAO) --> bisq_node_reader
+```
+
+Three of the four venues are read from ChartXMR's own nodes on a Raspberry Pi 5. Only Eigenwallet is read from a public online source.
+
+| Venue | Where the Pi reads it | Pushed to |
+|---|---|---|
+| BasicSwap | Local BasicSwap node, `http://127.0.0.1:12700/json/offers` | `/api/ingest/basicswap` |
+| Haveno (RetoSwap network) | Local `haveno-daemon`, full offer book over its gRPC API on 127.0.0.1 ([haveno_book.py](haveno_book.py), [deploy/haveno/](deploy/haveno/)) | `/api/ingest/haveno` |
+| Bisq | Own Bisq statsnode (v1.10.13, DAO data skipped so it fits in Pi memory), read from its offer/trade dumps ([deploy/bisq-node/](deploy/bisq-node/)) | `/api/ingest/bisq` |
+| Eigenwallet | Public maker registry, `https://api.eigenwallet.org/api/list` | `/api/ingest/eigenwallet` |
+
+- `basicswap_pusher.py` polls BasicSwap, Haveno and Eigenwallet about every 30 seconds (`POLL_INTERVAL_SECONDS=30` on the Pi), one venue at a time. One failing venue never skips the others. Its old public-Bisq poll (markets.bisq.network) is off by default, and the site accepts Bisq only from the own node (Dec 12 2026); when the node isn't reporting, Bisq is left out.
+- `deploy/bisq-node/bisq_node_reader.py` reads the Bisq node's data and pushes about every 30 seconds. It sends nothing if the node's data is stale.
+- Every push is authenticated with the shared ingest key (`Authorization: Bearer` or `X-API-Key`).
+- The Vercel app aggregates the pushes, stores market data in Supabase, and serves the dashboard.
+
+Because three venues share one Pi, a Pi outage removes them together. The site then shows "X of 4 sources" and computes the reference from whatever is still reporting.
+
+## How the reference is calculated
+The About panel on the site has the full, user-facing explanation. In short:
+
+- **Per venue:** the midpoint of best bid and best sell, used only with a two-sided book (up to 2% overlap tolerated; best buy and best sell at most 10% apart, the same limit for BasicSwap, Bisq and each Haveno market). When BasicSwap's best buy and best sell are more than 10% apart, or it has no buys, its price is the average of its two lowest sell offers, so it stays in. BasicSwap's USD price also counts its XMR/USDT0 (Stable) and XMR/USDC (Arc) books (BasicSwap 0.19.4+), each stablecoin = $1, by the Haveno dollar-market rule: a book needs ≥2 offers per side (≥3 per side when BasicSwap also has an XMR/BTC reading, Dec 21 2026) and best buy/sell ≤10% apart, books >15% from the median of BasicSwap's books are dropped, and its USD price is the median of the rest (XMR/BTC converted with the BTC/USD rate counts as one book; two books → their average). Its BTC price is its XMR/BTC reading only; with no usable XMR/BTC book it reports USD only. Eigenwallet lists only asks, so it uses the average of its two lowest maker asks, ignoring dust-size makers (< 0.005 BTC max swap when ≥2 larger makers exist). Makers quoting a max swap of 0 (no XMR available) or running a version below 5.0.0 (which Eigenwallet's own app treats as incompatible) are left out entirely. All four sources ignore offers more than 50% from that source's middle (when ≥3 offers remain); Bisq, Haveno and BasicSwap also ignore offers under 0.5 XMR (when ≥2 larger offers remain on that side).
+- **THORChain (Dec 19 2026):** read on the site's server (not the Pi) from a public THORNode (`THORNODE_URL`, comma-separated fallbacks; default Liquify gateway, then thornode.thorchain.network, then api.redacted.money). Its XMR pool joins the price only once its status is `Available` and it holds at least 10 XMR (`THORCHAIN_MIN_XMR`). Price: XMR/BTC = (pool RUNE ÷ pool XMR) ÷ (BTC pool RUNE ÷ BTC pool BTC), converted to USD with the same BTC/USD rate as the other BTC sources; the 5% outlier check applies like any other source. It is a pool priced partly by arbitrage, not posted offers, so it adds nothing to Depth. Until it qualifies nothing about it is shown. `/api/thorchain/xmr-pool` shows its current status.
+- **Outliers:** with three or more venues reporting, a venue more than 5% from the median is left out (checked independently in USD and BTC).
+- **Reference:** the plain average (equal weight) of the remaining venues. A venue with no fresh reading in the last 10 minutes is left out. Saved candles keep the price as recorded, so a day when a venue was down reflects only the venues that were reporting.
+- **BTC/USD conversion:** two readings of decentralized markets, each the median of its last 10 minutes: the rate implied by Haveno's own offers (USD price ÷ BTC price; its XMR/BTC book needs ≥2 offers per side) and the BTC/USD offers read by the site's own Bisq node. Averaged when within 3% of each other, otherwise Haveno's. With neither in 10 minutes, the latest reading within 30 minutes; never older. No exchange rate is used. If no BTC/USD rate is available, pure XMR/BTC ingest and the BTC chart continue running without interruption.
+- **Currencies:** USD and BTC only.
+- **BTC view:** the average of the venues' own XMR/BTC prices. No conversion is needed.
+- **Source lines and gap history:** each source's median price per UTC hour is archived (`xmr_hourly_sources`, from Dec 3 2026; Bisq only from the site's own node). The chart can overlay each source's daily price (USD/BTC views), and About shows the hourly gap between the highest and lowest included source (same 5% check as the live price). Endpoint `/sources/history`.
+- **Chart history:** daily bars from 2016 through November 30, 2026 come from Bisq's public trade history (converted with Bisq's own BTC/USD trades) and are bundled permanently in `static/bisq-history.json` (SHA-256 verified, zero runtime dependency on `markets.bisq.network`). From December 3, 2026 each daily bar opens at the previous close and tracks the high, low and close of the live four-venue price (ignoring single readings >20% from that day's median; closed days require ≥20 UTC hours of coverage). These bars are recorded live, one day at a time. Open offers are not archived anywhere, so this history cannot be recreated later.
+
+## Files
+- `app.py`: FastAPI app with venue adapters, aggregator, daily candles, Supabase persistence, endpoints and security headers.
+- `dashboard.html`: the chart (TradingView Lightweight Charts, served from this site) and About panel.
+- `pages/`: Terms and Privacy pages.
+- `basicswap_pusher.py`, `haveno_book.py`: Pi-side pusher and Haveno gRPC reader (`haveno_grpc/` stubs are generated on the Pi, not committed).
+- **Depth view (display only):** each source's Pi summary also carries XMR per 0.25% slice of distance from that source's middle, out to 12% (`bid_buckets`/`ask_buckets`), plus its best buy and sell as offsets (offers ≥0.5 XMR when ≥2 exist). Only these totals leave the Pi. The site lines the slices up against the reference in 0.5% rows out to 10% (`benchmark.depth`), for sources in the price, and shows them behind the depth button next to About. Eigenwallet sizes are each maker's largest single swap, which Eigenwallet's maker software limits to the XMR the maker has available ("up to"); they are measured from Eigenwallet's own price (its two lowest asks), since it has no middle. Nothing here feeds the price.
+- `deploy/`: Pi setup scripts and systemd units (BasicSwap check, Haveno, Bisq node, Tor outbound proxy, and read-only Tor v3 `.onion` Hidden Service in `deploy/onion/`).
+- `static/`: icons, bundled TradingView Lightweight Charts (SHA-256 verified), and bundled pre-launch Bisq daily history (`bisq-history.json`).
+- `supabase/`: SQL for the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
+- `vercel.json`, `api/index.py`: Vercel entry point.
+- `tests/`: price-math tests. Run `python3 -m pytest -q` (after `pip install -r requirements.txt pytest`) before changing any price rule.
+- `AGENTS.md`: working rules for people and coding tools changing this code.
+- `CONTRIBUTING.md`, `SECURITY.md`, `TRADEMARKS.md`, `THIRD_PARTY_NOTICES.md`: contributing, reporting a security problem, name and logo, third-party licenses.
+
+## Endpoints
+- `/`: interactive dashboard
+- `/lite` (`/lite/{30d,90d,1y,all}`, `/lite/btc/{30d,90d,1y,all}`): server-rendered no-JS SVG view for Tor Browser "Safest" mode
+- `/quotes`: current venue quotes, reference, and spread / open-offer depth summary
+- `/candles?unit=usd|btc`: daily candles
+- `/health`: process and polling metadata
+- `/terms`, `/privacy`
+- `POST /api/ingest/{basicswap,eigenwallet,haveno,bisq}`: authenticated Pi ingest (aliases `/api/<venue>/ingest`)
+
+The read endpoints exist to run this site's chart and are not offered as a public data feed (see Terms §6).
+
+## Configuration
+Cloud (Vercel environment): `BASICSWAP_INGEST_KEY` (long random secret), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, and optional `ONION_URL` (emits `Onion-Location` on HTML pages for Tor Browser). See [.env.example](.env.example).
+
+Pi: `INGEST_URL` and the same `BASICSWAP_INGEST_KEY`, plus `HAVENO_GRPC` / `HAVENO_API_PASSWORD` for the Haveno daemon and `POLL_INTERVAL_SECONDS`. Keep keys in root-only environment files, never in the repository. Never expose the local BasicSwap or Haveno API ports publicly. More detail is in [BASICSWAP_PUSHER.md](BASICSWAP_PUSHER.md) and the scripts in `deploy/`.
+
+`requirements.txt` pins `fastapi==0.165.1` and `opentelemetry-api<1.46`. Newer opentelemetry broke every request on Dec 4, 2026, so keep the pin until FastAPI adapts.
+
+## Running your own copy
+You can run a modified copy under the license below. Use your own name, logo, database, ingest key, Terms and Privacy pages, donation address and contact, and don't use chartxmr.com's endpoints as your data source. A new copy starts with the bundled Bisq history only; ChartXMR's recorded bars from December 3, 2026 are not in this repository.
+
+## License
+The code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). If you run a modified version for others over a network, the license requires you to offer them its source code. There is no warranty.
+
+The ChartXMR name and logo (`static/logo-mark.png`, the `static/icon-*`, `static/favicon*` and `static/apple-touch-icon.png` files) are not covered by that license; see [TRADEMARKS.md](TRADEMARKS.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+ChartXMR is not affiliated with the Monero Project or any source it reads.
+
+## Status
+Beta. Live since early December 2026. Venue availability, offer parsing and the calculation can change or be wrong; treat every figure as an estimate and validate before relying on it.

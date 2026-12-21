@@ -1,0 +1,13 @@
+# Dec 12 2026: Vercel serves every uploaded repo file as a public URL (e.g. /AGENTS.md).
+# Upload only what the site runs on: app.py, api/, basicswap_pusher.py, haveno_book.py,
+# dashboard.html, pages/, static/, requirements.txt, vercel.json.
+*.md
+deploy/
+tests/
+tools/
+supabase/
+.github/
+.env.example
+.gitignore
+LICENSE
+LICENSES/
