@@ -112,7 +112,7 @@ def depth_view(contributors,quotes,reference):
 def exception_text(exc):
  detail=str(exc).strip()
  return type(exc).__name__+((": "+detail) if detail else "")
-# No centralized exchange data is used: chart history comes from bundled Bisq
+# No price is taken from a centralized exchange: chart history comes from bundled Bisq
 # trade history and BTC/USD conversion comes from P2P offer books. Centralized
 # exchanges are excluded from live pricing, conversion, and forward-looking bars.
 CEX_EXCLUDED=("Kraken","Coinbase","Bitfinex")
@@ -481,7 +481,7 @@ async def supabase_store_venue_quote(q):
   print("Supabase venue cache write failure:",provider,type(e).__name__,str(e)[:160])
   return False
 
-# BTC/USD comes only from peer-to-peer markets (no exchange data; Dec 2 2026).
+# BTC/USD comes only from peer-to-peer markets (no price is taken from an exchange; Dec 2 2026).
 # Dec 11 2026: two parts, each the median of its own readings over
 # the last BTCUSD_SMOOTH_MINUTES:
 #  1. Haveno's implied rate: its XMR/USD price / its XMR/BTC midpoint, both read
@@ -601,7 +601,7 @@ async def btc_usd_reference():
 # divided by its XMR/USD price from the same push, smoothed like BTC/USD (median
 # of the last 10 minutes, else the latest reading within 30 minutes). The Pi sends a
 # currency only when its book has >=2 offers per side and best buy/sell within 5%.
-# The price in that currency = the USD reference x that rate. No exchange data.
+# The price in that currency = the USD reference x that rate. No exchange prices.
 # Dec 12 2026: USD and BTC only. No other currency is offered, whatever the Pi sends;
 # stored rates stay in Supabase but are not used.
 FX_CODES=()
@@ -1194,7 +1194,7 @@ async def daily_candles(limit=10000):
 # Chart history comes from Bisq's public trade history (executed P2P trades,
 # markets.bisq.network/api/hloc), the same public server as the live Bisq data.
 # XMR/BTC daily bars are converted to USD with Bisq's own BTC/USD trade history,
-# so no exchange data is used anywhere (Dec 2 2026; replaces Bitfinex).
+# so no price is taken from an exchange (Dec 2 2026; replaces Bitfinex).
 HIST_SOURCE="Bisq historical"
 HIST_SOURCE_BTC="Bisq historical BTC"
 HIST_OUTLIER=0.25   # skip a day whose average is >25% from its neighbours' median average
@@ -1639,7 +1639,7 @@ class Aggregator:
   price_btc=self.benchmark_btc or ((self.benchmark/self.btcusd) if self.benchmark and self.btcusd else None)
   return {"timestamp":self.last,"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and offers <0.5 XMR on order books when >=2 larger remain); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node, each the median of its last 10 minutes, averaged when within 3% of each other (otherwise Haveno's); with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
 async def backfill():
- # Fallback /history series from the Bisq trade-history candles (no exchange data).
+ # Fallback /history series from the Bisq trade-history candles (no exchange prices).
  try:
   async with aiosqlite.connect(s.database_path) as db:
    cur=await db.execute("SELECT ts,close FROM candles WHERE timeframe='1D' AND source=? ORDER BY ts",(HIST_SOURCE,))
@@ -2560,7 +2560,7 @@ def _render_lite(q,candles,unit,rng):
    extra_tot=f" ({fmt_xmr(ob_tot)} XMR across {ob_off} open offers total)" if ob_tot>0 and ob_off>0 else ""
    ao_note=" Eigenwallet makers' stated max swap sizes are listed separately below." if has_ao else ""
    ob_note=f'<p><strong>Open offers within 5% of each source’s middle:</strong> {esc(fmt_xmr(ob_b5) or "0")} XMR in buy offers · {esc(fmt_xmr(ob_a5) or "0")} XMR in sell offers{esc(extra_tot)}.{esc(ao_note)}</p>'
-  liq_block=f'<details class="dsec"><summary>Visible open-offer depth (within 5%)</summary>{ob_note}<table class="vtable"><thead><tr><th>Source</th><th class="num">Within 5%</th></tr></thead><tbody>{"".join(lrows)}</tbody></table><p class="muted">Indicative open-offer amounts read from each source\'s public book (for Eigenwallet, makers\' stated maximum swap size, sell-side only). Offers are unverified, can be pulled or filled at any time, and may be unavailable. Reference only.</p></details>'
+  liq_block=f'<details class="dsec"><summary>Visible open-offer depth (within 5%)</summary>{ob_note}<table class="vtable"><thead><tr><th>Source</th><th class="num">Within 5%</th></tr></thead><tbody>{"".join(lrows)}</tbody></table><p class="muted">Indicative open-offer amounts read from each source\'s public book (for Eigenwallet, makers\' stated maximum swap size, sell-side only). The same XMR can be listed more than once, so amounts may overlap. Offers are unverified, can be pulled or filled at any time, and may be unavailable. Reference only.</p></details>'
  bars,period_label=_lite_bars(candles,rng)
  svg=_lite_svg(bars,unit,esc)
  hi_p=max((x["high"] for x in bars),default=None);lo_p=min((x["low"] for x in bars),default=None)

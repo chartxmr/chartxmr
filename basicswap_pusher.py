@@ -1242,7 +1242,7 @@ def push_bisq_once(client: httpx.Client, endpoint: str) -> None:
         return
 
     # Bisq's public BTC/USD book, used by the site only to convert BTC prices to
-    # USD (peer-to-peer, no exchange data). Optional: the XMR push goes out anyway.
+    # USD (peer-to-peer, no price taken from an exchange). Optional: the XMR push goes out anyway.
     btc_usd = bisq_btc_usd_mid(client)
     if btc_usd:
         snapshot["btc_usd_mid"] = btc_usd

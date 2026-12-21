@@ -75,7 +75,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 
 **Why does the Offer pool's midpoint differ from the price?** The price is the average of each source's own price. The Offer pool's midpoint is halfway between the single best buy and the single best sell offer across all sources. When a best buy on one source is above a best sell on another, the page says the sources differ.
 
-**Is the Offer pool total real liquidity?** It is what is listed, not a guarantee. Eigenwallet's part is each maker's largest single swap, the same XMR may be listed on more than one source, and nobody verifies that an offer can be filled.
+**Is the Offer pool total real liquidity?** It is what is listed, not a guarantee. Eigenwallet's part is each maker's largest single swap, the same XMR may be listed on more than one source or against more than one coin, and nobody verifies that an offer can be filled.
 
 **What if someone posts a fake offer?** Offers under 0.5 XMR and offers far from the rest are ignored when enough others remain, a book that is too wide or crossed isn't used, and with three or more sources a source more than 5% from the median is left out. This limits manipulation of thin books. It doesn't make it impossible, and with only two sources reporting there is no such check.
 
