@@ -32,7 +32,7 @@ Three of the four venues are read from ChartXMR's own nodes on a Raspberry Pi 5.
 - Every push is authenticated with the shared ingest key (`Authorization: Bearer` or `X-API-Key`).
 - The Vercel app aggregates the pushes, stores market data in Supabase, and serves the dashboard.
 
-Because three venues share one Pi, a Pi outage removes them together. The site then shows "X of 4 sources" and computes the reference from whatever is still reporting.
+Because three venues share one Pi, a Pi outage removes them together. The site then shows that fewer sources are reporting, and computes the reference from whatever is still reporting.
 
 ## How the reference is calculated
 The About panel on the site has the full, user-facing explanation. In short:
@@ -44,7 +44,7 @@ The About panel on the site has the full, user-facing explanation. In short:
 - **BTC/USD conversion:** two readings of decentralized markets, each the median of its last 10 minutes: the rate implied by Haveno's own offers (USD price ÷ BTC price; its XMR/BTC book needs ≥2 offers per side) and the BTC/USD offers read by the site's own Bisq node. Averaged when within 3% of each other, otherwise Haveno's. With neither in 10 minutes, the latest reading within 30 minutes; never older. No exchange rate is used. If no BTC/USD rate is available, pure XMR/BTC ingest and the BTC chart continue running without interruption.
 - **Currencies:** USD and BTC only.
 - **BTC view:** the average of the venues' own XMR/BTC prices. No conversion is needed.
-- **Source lines and gap history:** each source's median price per UTC hour is archived (`xmr_hourly_sources`, from Dec 3 2026; Bisq only from the site's own node). The chart can overlay each source's daily price (USD/BTC views), and About shows the hourly gap between the highest and lowest included source (same 5% check as the live price). Endpoint `/sources/history`.
+- **Source lines and gap history:** each source's median price per UTC hour is archived (`xmr_hourly_sources`, from Dec 3 2026; Bisq only from the site's own node). The archive also gives the hourly gap between the highest and lowest included source (same 5% check as the live price). It is not shown on the chart. Endpoint `/sources/history`.
 - **Chart history:** daily bars from 2016 through November 30, 2026 come from Bisq's public trade history (converted with Bisq's own BTC/USD trades) and are bundled permanently in `static/bisq-history.json` (SHA-256 verified, zero runtime dependency on `markets.bisq.network`). From December 3, 2026 each daily bar opens at the previous close and tracks the high, low and close of the live four-venue price (ignoring single readings >20% from that day's median; closed days require ≥20 UTC hours of coverage). These bars are recorded live, one day at a time. Open offers are not archived anywhere, so this history cannot be recreated later.
 
 ## Files
@@ -52,7 +52,7 @@ The About panel on the site has the full, user-facing explanation. In short:
 - `dashboard.html`: the chart (TradingView Lightweight Charts, served from this site) and About panel.
 - `pages/`: Terms and Privacy pages.
 - `basicswap_pusher.py`, `haveno_book.py`: Pi-side pusher and Haveno gRPC reader (`haveno_grpc/` stubs are generated on the Pi, not committed).
-- **Depth view (display only):** each source's Pi summary also carries XMR per 0.25% slice of distance from that source's middle, out to 12% (`bid_buckets`/`ask_buckets`), plus its best buy and sell as offsets (offers ≥0.5 XMR when ≥2 exist). Only these totals leave the Pi. The site lines the slices up against the reference in 0.5% rows out to 10% (`benchmark.depth`), for sources in the price, and shows them behind the depth button next to About. Eigenwallet sizes are each maker's largest single swap, which Eigenwallet's maker software limits to the XMR the maker has available ("up to"); they are measured from Eigenwallet's own price (its two lowest asks), since it has no middle. Nothing here feeds the price.
+- **Depth view (display only):** each source's Pi summary also carries XMR per 0.25% slice of distance from that source's middle, out to 12% (`bid_buckets`/`ask_buckets`), plus its best buy and sell as offsets (offers ≥0.5 XMR when ≥2 exist). Only these totals leave the Pi. The site lines the slices up against the reference in 0.5% rows out to 10% (`benchmark.depth`), for sources in the price, and shows them in the Depth view. Eigenwallet sizes are each maker's largest single swap, which Eigenwallet's maker software limits to the XMR the maker has available ("up to"); they are measured from Eigenwallet's own price (its two lowest asks), since it has no middle. Nothing here feeds the price.
 - `deploy/`: Pi setup scripts and systemd units (BasicSwap check, Haveno, Bisq node, Tor outbound proxy, and read-only Tor v3 `.onion` Hidden Service in `deploy/onion/`).
 - `static/`: icons, bundled TradingView Lightweight Charts (SHA-256 verified), and bundled pre-launch Bisq daily history (`bisq-history.json`).
 - `supabase/`: SQL for the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
@@ -80,10 +80,20 @@ Pi: `INGEST_URL` and the same `BASICSWAP_INGEST_KEY`, plus `HAVENO_GRPC` / `HAVE
 `requirements.txt` pins `fastapi==0.165.1` and `opentelemetry-api<1.46`. Newer opentelemetry broke every request on Dec 4, 2026, so keep the pin until FastAPI adapts.
 
 ## Running your own copy
-You can run a modified copy under the license below. Use your own name, logo, database, ingest key, Terms and Privacy pages, donation address and contact, and don't use chartxmr.com's endpoints as your data source. A new copy starts with the bundled Bisq history only; ChartXMR's recorded bars from December 3, 2026 are not in this repository.
+You can run a modified copy under the license below. Before you publish it:
+
+- Replace the name, logo, icons, donation address and contact, and write your own Terms and Privacy pages.
+- Set `SITE_URL` to your own address, so your requests to other services don't identify themselves as ChartXMR, and remove the Google verification route in `app.py`.
+- Use your own database and ingest key, and your own nodes or sources. Don't use chartxmr.com's endpoints as your data source.
+- Link to your version's source code where users can find it, keep the existing copyright and license notices, and state that you changed the code and when. AGPL-3.0 requires this.
+- Follow the terms of any source you read and the laws that apply to you, including financial, privacy, tax and sanctions rules. You are responsible for your own copy.
+
+ A new copy starts with the bundled Bisq history only; ChartXMR's recorded bars from December 3, 2026 are not in this repository.
 
 ## License
 The code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). If you run a modified version for others over a network, the license requires you to offer them its source code. There is no warranty.
+
+ChartXMR shows prices for reference only. Nothing in this repository is financial, legal or tax advice, and nothing here places trades or holds funds.
 
 The ChartXMR name and logo (`static/logo-mark.png`, the `static/icon-*`, `static/favicon*` and `static/apple-touch-icon.png` files) are not covered by that license; see [TRADEMARKS.md](TRADEMARKS.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

@@ -2381,7 +2381,7 @@ async def manifest():
   ]
 }""",media_type="application/manifest+json")
 @app.get("/",response_class=HTMLResponse)
-async def dashboard():return safe_html(Path(__file__).with_name("dashboard.html").read_text().replace("__POLICY_VERSION__",policy_version()))
+async def dashboard():return safe_html(Path(__file__).with_name("dashboard.html").read_text().replace("__POLICY_VERSION__",policy_version()).replace("__TERMS_DATE__",terms_date()))
 # Version of the Terms + Privacy text. Any edit to either page changes it, so every
 # visitor sees the agree notice again (no manual version bump to forget).
 _POLICY_VER=None
@@ -2392,6 +2392,10 @@ def policy_version():
   for n in ("terms.html","privacy.html"):h.update((d/n).read_bytes())
   _POLICY_VER=h.hexdigest()[:12]
  return _POLICY_VER
+def terms_date():
+ """The "Effective" date printed on the Terms page, shown in the agree notice."""
+ m=re.search(r"Effective ([A-Z][a-z]+ \d{1,2}, \d{4})",(Path(__file__).with_name("pages")/"terms.html").read_text())
+ return m.group(1) if m else "recently"
 
 # Server-rendered no-JS view (/lite) for Tor Browser "Safest" mode and browsers
 # with JavaScript disabled. Uses fixed path segments (no query parameters) so
@@ -2525,27 +2529,7 @@ def _render_lite(q,candles,unit,rng):
   else:
    why="Paused for now." if (prov=="Bisq" and bisq_paused) else "Not included right now."
    vrows.append(f'<tr class="off"><td><strong>{esc(src_name(prov))}</strong><small>{esc(why)}</small></td><td class="num">—</td></tr>')
- if show_btc:
-  bvals=[positive_number(v.get("price_btc")) for v in contrib if positive_number(v.get("price_btc"))]
-  eq_line=""
-  if bvals and p_btc:
-   lhs=average_equation(bvals,fmt_b,p_btc)
-   eq_line=f'<p class="eq">{esc(lhs)}</p>'
- else:
-  vals=[positive_number(v.get("price")) for v in contrib if positive_number(v.get("price"))]
-  eq_line=""
-  if vals and p_usd:
-   lhs=average_equation(vals,fmt_u,p_usd)
-   eq_line=f'<p class="eq">{esc(lhs)}</p>'
- p2p_m=b.get("p2p_market") or {};sp_info=p2p_m.get("spread") or {};dp_info=p2p_m.get("depth") or {}
- rng_parts=[]
- if sp_info.get("usd"):
-  su=sp_info["usd"]
-  rng_parts.append(f"{fmt_u(su['low'])} – {fmt_u(su['high'])} ({su['pct']:.2f}%)")
- if sp_info.get("btc"):
-  sb=sp_info["btc"]
-  rng_parts.append(f"{sb['low']:.6f} – {sb['high']:.6f} BTC ({sb['pct']:.2f}% in BTC)")
- rng_line=f'<p class="muted"><strong>Range across sources:</strong> {esc(" · ".join(rng_parts))}</p>' if rng_parts else ""
+ p2p_m=b.get("p2p_market") or {};dp_info=p2p_m.get("depth") or {}
  liq_block=""
  d_venues=dp_info.get("venues") or []
  if d_venues:
@@ -2586,7 +2570,6 @@ def _render_lite(q,candles,unit,rng):
  r_links="".join(f'<a href="{_lite_path(unit,r)}" class="pill{" active" if r==rng else ""}">{r.upper()}</a>' for r in LITE_RANGES)
  u_links=(f'<a href="{_lite_path("usd",rng)}" class="pill{" active" if unit=="usd" else ""}">USD</a>'
           f'<a href="{_lite_path("btc",rng)}" class="pill{" active" if unit=="btc" else ""}">BTC</a>')
- price_col="Price (BTC)" if show_btc else "Price (USD)"
  return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
@@ -2636,8 +2619,8 @@ details.dsec p{{margin:8px 0 4px;font-size:13.5px;color:#b5b5b5}}
 <p class="muted">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes. Support in Monero:<br><span style="word-break:break-all">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</span></p>
 {liq_block}
 <h2>How it works</h2>
-<details class="dsec"><summary>Converting BTC quotes to US dollars</summary><p>BTC-quoted sources are converted with a BTC/USD rate from offers on decentralized markets: the rate implied by RetoSwap's offers (its USD price ÷ its BTC price) and Bisq's BTC/USD offers read by this site's own Bisq node, each the median of its last 10 minutes, averaged when they are within 3% of each other (otherwise RetoSwap's is used). With neither in 10 minutes, the latest reading within 30 minutes is used; older rates are never used, and BTC-quoted sources then have no USD price. RetoSwap's USD price is the median of its qualifying dollar markets (bank/cash USD plus USDT, USDC and DAI books with at least two offers per side, best buy and best sell no more than 10% apart, and within 15% of that median); its BTC price needs at least two offers per side and the same 10% limit. BasicSwap's dollar price also counts its USDT0 and USDC offers, each coin taken as $1, when that book has at least 3 offers on each side (2 when BasicSwap has no BTC price, so it always stays in). The BTC view uses each source's own XMR/BTC price with no conversion.</p></details>
-<details class="dsec"><summary>Chart history</summary><p>Daily bars from 2016 through November 30, 2026 come from Bisq's bundled public trade history (converted with Bisq's BTC/USD trades, with outlier days skipped and single-trade wicks capped). From December 3, 2026 onward, daily bars open at the previous close and track the high, low and close of the live four-source reference (ignoring single readings more than 20% from that day's median; closed days require readings across at least 20 UTC hours). These bars are recorded live, one day at a time. Open offers are not archived anywhere, so this history cannot be recreated later.</p></details>
+<details class="dsec"><summary>How prices are read</summary><p>Each source's price is the midpoint between its best buy and best sell offer. Eigenwallet lists only sell offers, so its price is the average of its two lowest. BasicSwap's price is found the same way when its buy side can't be used. Very small offers and offers far from the rest are ignored.</p><p>Prices quoted in BTC are converted with a BTC/USD rate taken from RetoSwap's and Bisq's own offers. A rate older than 30 minutes is never used. Offers in dollar stablecoins count each coin as $1. The result can differ from exchange rates.</p><p>The BTC view is the average of the sources' own BTC prices, with no conversion. The <a href="https://github.com/chartxmr/chartxmr#how-the-reference-is-calculated" rel="noopener" target="_blank">exact rules</a> are published with the source code.</p></details>
+<details class="dsec"><summary>Chart history</summary><p>Daily bars from 2016 through November 30, 2026 come from Bisq's public trade history, converted to USD and smoothed, with days far out of line with their neighbours left out. December 1 and 2, 2026 have no bars. From December 3, 2026 onward, bars open at the previous close and follow the live price, using whichever sources were reporting at the time. These bars are recorded live, one day at a time. Open offers are not archived anywhere, so this history cannot be recreated later.</p></details>
 <p class="muted" style="margin-top:24px">No ads, no tracking, no JavaScript required. <a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a> (AGPL-3.0).</p>
 </main></body></html>"""
 async def _serve_lite(request:Request,unit:str,rng:str):

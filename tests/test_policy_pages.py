@@ -44,3 +44,10 @@ def test_open_source_notices_stay():
     for f in ("dashboard.html", "app.py", "pages/terms.html"):
         assert link in (root / f).read_text(), f
     assert "Lightweight Charts" in (root / "THIRD_PARTY_NOTICES.md").read_text()
+
+
+def test_agree_notice_shows_terms_date():
+    import app
+    html = (Path(__file__).resolve().parent.parent / "dashboard.html").read_text()
+    assert "updated __TERMS_DATE__." in html
+    assert app.terms_date() == pl.read("terms.html")[0]
