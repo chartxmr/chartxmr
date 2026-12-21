@@ -406,7 +406,7 @@ footer .flinks:not(#_):not(#__):not(#___){display:flex;gap:18px}
 #infoBtn[aria-expanded="true"]:not(#_){border-color:transparent;background:#161616;color:#fff}
 #depthBtn[aria-expanded="true"]:not(#_){border-color:transparent;background:var(--sel-bg);color:var(--sel-fg)}
 @media (hover:hover){#depthBtn:not(#_):hover,#infoBtn:not(#_):hover{background:#161616;color:#fff}}
-/* Dec 14 2026: tighter footer gaps keep it on one line down to 375 px (it wraps to two centred lines below that). Advertise was later removed (items 307, 393). */
+/* Dec 14 2026: tighter footer gaps keep it on one line down to 375 px (it wraps to two centred lines below that). */
 @media(max-width:400px){footer:not(#_){column-gap:10px}footer .flinks:not(#_){gap:8px}}
 /* Dec 11 2026: footer "Reference only" in the site orange instead of yellow. */
 footer .disc:not(#_){color:var(--sel-fg)}
@@ -572,7 +572,7 @@ html.xapp body:not(#_){padding-top:clamp(6px,1.4vw,16px)}
 #infoCard details[open]>summary:not(#_)::after{transform:translateY(2px) rotate(-135deg)}
 #infoCard .links:not(#_){align-items:baseline;font-size:12px;color:#8f8f8f;margin-top:14px}
 #infoCard .links a:not(#_){color:#b5b5b5}
-#infoCard .links .nt{color:#8f8f8f}
+
 #depthRows .seg:not(#_){flex:0 1 auto}
 #depthRows .seg.cut:not(#_){position:relative;min-width:14px;flex-shrink:0}
 #depthRows .seg.cut::after{content:"";position:absolute;top:50%;width:4px;height:4px;border-top:1.5px solid #a39257;border-right:1.5px solid #a39257}
@@ -1231,6 +1231,7 @@ function renderInfo(q){
   const onionRaw=q.onion_url?String(q.onion_url):"";
   const onionUrl=(/^https?:\/\/[a-z2-7]{56}\.onion(?::\d{1,5})?$/i.test(onionRaw)&&typeof location!=="undefined"&&!String(location.hostname||"").endsWith(".onion"))?onionRaw:"";
   let html=`<p class="lead">One Monero price, averaged from as many decentralized markets as possible. Today those are Bisq, RetoSwap (a Haveno network), Eigenwallet and BasicSwap. It shows what those markets are asking and bidding, so it is often higher than exchange prices and isn't meant to match them.</p>
+<p class="lead">No ads. No tracking. No accounts. Nothing is loaded from other sites.</p>
 <p class="fine">This site takes no prices directly from centralized exchanges. People who post offers set their own prices, and many follow exchange prices when they do. Offers on Bisq and RetoSwap can also be set as a percentage of a market price, which those networks’ own software works out from outside price data that includes exchanges.</p>
 <p class="fine">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.${(q.quotes||[]).some(x=>x&&x.provider==="THORChain")?" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 100 XMR.":""}${(q.quotes||[]).some(x=>x&&x.provider==="Morphit")?" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3.":""}</p>
 <h3>How it works</h3>
@@ -1249,7 +1250,7 @@ function renderInfo(q){
 <p class="fine">Contact: <a href="https://x.com/chartxmr" rel="noopener" target="_blank">@chartxmr on X</a> or <a href="mailto:@chartxmr">@chartxmr</a></p><p class="fine disc"><b>Reference only.</b> Not a price you can trade at, and nothing can be bought or sold here.</p>
 <p class="fine">Not affiliated with any source listed.</p>
 <p class="fine">Charts by <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView Lightweight Charts™</a>.</p>
-<p class="links"><a href="/lite">No-JS view</a>${onionUrl?`<a href="${esc(onionUrl)}/" rel="noopener">.onion mirror</a>`:""}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a><span class="nt">No ads. No tracking.</span></p>
+<p class="links"><a href="/lite">No-JS view</a>${onionUrl?`<a href="${esc(onionUrl)}/" rel="noopener">.onion mirror</a>`:""}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a></p>
 `;
   const openK=new Set([...$("infoRows").querySelectorAll("details[open]")].map(d=>d.dataset.k));
   $("infoRows").innerHTML=html;

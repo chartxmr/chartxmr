@@ -49,6 +49,7 @@ ALLOWED_PATHS: dict[str, float] = {
     "/history": 45.0,
     "/sources/history": 300.0,
     "/health": 15.0,
+    "/status.json": 30.0,
     "/terms": PAGE_TTL,
     "/privacy": PAGE_TTL,
     "/pages.css": STATIC_TTL,
@@ -65,6 +66,9 @@ ALLOWED_PATHS: dict[str, float] = {
     "/icon-512.png": STATIC_TTL,
     "/icon-maskable-512.png": STATIC_TTL,
     "/logo-mark.png": STATIC_TTL,
+    "/fonts/Geist-Variable.woff2": STATIC_TTL,
+    "/fonts/GeistMono-Regular.woff2": STATIC_TTL,
+    "/fonts/GeistMono-Medium.woff2": STATIC_TTL,
 }
 
 BASE_HEADERS = {
