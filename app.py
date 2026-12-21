@@ -24,10 +24,10 @@ class Settings(BaseSettings):
  supabase_service_role_key:str=""
  poll_interval_seconds:int=60;http_timeout_seconds:float=10;database_path:str="/tmp/prices.db"
  bisq_enabled:bool=True;basicswap_enabled:bool=False;basicswap_url:str="http://127.0.0.1:12700";basicswap_ingest_key:str="";eigenwallet_enabled:bool=True;haveno_enabled:bool=True
- # Dec 19 2026: THORChain's XMR pool joins the price once it is Available and holds 10+ XMR.
+ # Dec 19 2026: THORChain's XMR pool joins the price once it is Available and holds 100+ XMR.
  # Dec 19 2026: Morphit reader, OFF until MORPHIT_ENABLED=1. Fixed-price XMR orders only.
  morphit_enabled:bool=False;morphit_url:str="https://morphit.io";morphit_min_offers:int=3
- thorchain_enabled:bool=True;thornode_url:str="https://gateway.liquify.com/chain/thorchain_api,https://thornode.thorchain.network,https://api.redacted.money";thorchain_xmr_asset:str="XMR.XMR";thorchain_min_xmr:float=10.0
+ thorchain_enabled:bool=True;thornode_url:str="https://gateway.liquify.com/chain/thorchain_api,https://thornode.thorchain.network,https://api.redacted.money";thorchain_xmr_asset:str="XMR.XMR";thorchain_min_xmr:float=100.0
 s=Settings();C=None;A=None;task=None
 def ts():return datetime.now(timezone.utc).isoformat()
 def quote(src,pair,bid=None,ask=None,last=None,currency="USD",status="ok",error=None,extra=None):return dict(provider=src,pair=pair,bid=bid,ask=ask,last=last,currency=currency,status=status,error=error,timestamp=ts(),extra=extra or {})
@@ -1304,7 +1304,7 @@ C4=None
 TARGET_TIMEOUT=httpx.Timeout(connect=5.0,read=8.0,write=8.0,pool=5.0)
 class ThorChain(Adapter):
  # Dec 19 2026: THORChain's XMR pool, read on the site's server (never the Pi). Adds nothing until the pool
- # is Available and holds at least THORCHAIN_MIN_XMR (10); then one XMR/BTC quote = pool RUNE-per-XMR / BTC pool
+ # is Available and holds at least THORCHAIN_MIN_XMR (100); then one XMR/BTC quote = pool RUNE-per-XMR / BTC pool
  # RUNE-per-BTC. USD uses the shared BTC/USD rate; the usual 5% outlier check applies. Checked at most every 30 s.
  name="THORChain"
  def __init__(self):self.cache=None;self.at=0.0
@@ -2488,7 +2488,7 @@ def _render_lite(q,candles,unit,rng):
  thor_on=any(isinstance(x,dict) and x.get("provider")=="THORChain" for x in quotes)  # Dec 19 2026: only once its pool qualifies
  morph_on=any(isinstance(x,dict) and x.get("provider")=="Morphit" for x in quotes)
  n_all=4+(1 if thor_on else 0)+(1 if morph_on else 0)
- thor_note=" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 10 XMR." if thor_on else ""
+ thor_note=" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 100 XMR." if thor_on else ""
  if morph_on:thor_note+=" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3."
  src_warn=f' <span class="warn-pill">{n_src} of {n_all} sources</span>' if 0<n_src<n_all else ""
  order=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"]

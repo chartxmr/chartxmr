@@ -44,7 +44,7 @@ def test_fetch_without_url():
     assert asyncio.run(tw.fetch_pool(None, "", "XMR.XMR", 1000))["why"] == "THORNODE_URL not set"
 
 
-# Dec 19 2026: the pool joins the price at 10 XMR.
+# The minimum is a setting; these cases use 10. The site itself uses 100 (last test).
 def btcpool(btc=10, rune=6_000_000, status="Available"):
     return {"asset": "BTC.BTC", "status": status, "balance_asset": str(int(btc * S)), "balance_rune": str(int(rune * S))}
 
@@ -86,7 +86,7 @@ def test_app_adapter_adds_quote_only_when_usable():
     a.cache = {"usable": True, "btc_per_xmr": 0.0081, "xmr_depth": 12}
     q = asyncio.run(a.fetch())
     assert q[0]["provider"] == "THORChain" and q[0]["pair"] == "XMR/BTC" and q[0]["last"] == 0.0081
-    assert app.s.thorchain_min_xmr == 10.0
+    assert app.s.thorchain_min_xmr == 100.0
 
 
 def test_400_for_xmr_on_working_node_means_no_pool_yet():

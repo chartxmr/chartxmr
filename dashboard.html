@@ -1232,7 +1232,7 @@ function renderInfo(q){
   const onionUrl=(/^https?:\/\/[a-z2-7]{56}\.onion(?::\d{1,5})?$/i.test(onionRaw)&&typeof location!=="undefined"&&!String(location.hostname||"").endsWith(".onion"))?onionRaw:"";
   let html=`<p class="lead">One Monero price, averaged from as many decentralized markets as possible. Today those are Bisq, RetoSwap (a Haveno network), Eigenwallet and BasicSwap. It shows what those markets are asking and bidding, so it is often higher than exchange prices and isn't meant to match them.</p>
 <p class="fine">This site takes no prices directly from centralized exchanges. People who post offers set their own prices, and many follow exchange prices when they do. Offers on Bisq and RetoSwap can also be set as a percentage of a market price, which those networks’ own software works out from outside price data that includes exchanges.</p>
-<p class="fine">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.${(q.quotes||[]).some(x=>x&&x.provider==="THORChain")?" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 10 XMR.":""}${(q.quotes||[]).some(x=>x&&x.provider==="Morphit")?" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3.":""}</p>
+<p class="fine">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.${(q.quotes||[]).some(x=>x&&x.provider==="THORChain")?" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 100 XMR.":""}${(q.quotes||[]).some(x=>x&&x.provider==="Morphit")?" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3.":""}</p>
 <h3>How it works</h3>
 <ul class="short">
 <li>The price is the average of the sources that are reporting. Each source counts equally.</li>
@@ -1407,7 +1407,7 @@ function renderSrcMenu(q){
   const by={};(b.venue_contributors||[]).forEach(v=>{by[name(v.provider)]=v});
   const left=new Set((showBtc&&unit==="btc"?(b.outliers_excluded_btc||[]):(b.outliers_excluded||[])).map(o=>name(o&&o.provider!=null?o.provider:o)));
   const anyIn=!!(q&&(Object.keys(by).length||left.size));
-  // Dec 19 2026: THORChain is listed only once its pool qualifies (10+ XMR), never as "waiting".
+  // Dec 19 2026: THORChain is listed only once its pool qualifies (100+ XMR), never as "waiting".
   const order=order0.concat(["THORChain","Morphit"].filter(n=>by[n]||left.has(n))).sort((a,b)=>SRCN(a).toLowerCase().localeCompare(SRCN(b).toLowerCase()));
   const isPaused=n=>PAUSED_SOURCES.includes(n)||(b.paused_sources||[]).includes(n);
   const rows=order.map(n=>{const v=by[n];

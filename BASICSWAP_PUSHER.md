@@ -114,4 +114,4 @@ The cloud stores all four bridge sources durably in Supabase (`source` = `BasicS
 
 ## THORChain (Dec 19 2026)
 
-THORChain is not read by the Pi. The site's server reads THORChain's public XMR pool and adds it to the price once the pool is `Available` and holds at least 10 XMR (XMR/BTC from the pool's RUNE ratio divided by the BTC pool's RUNE ratio; USD with the shared BTC/USD rate; usual 5% outlier check). Nothing needs to change on the Pi.
+THORChain is not read by the Pi. The site's server reads THORChain's public XMR pool and adds it to the price once the pool is `Available` and holds at least 100 XMR (XMR/BTC from the pool's RUNE ratio divided by the BTC pool's RUNE ratio; USD with the shared BTC/USD rate; usual 5% outlier check). Nothing needs to change on the Pi.
