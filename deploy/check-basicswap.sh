@@ -4,6 +4,8 @@
 #   bash deploy/check-basicswap.sh --fix   # also restart BasicSwap + pusher and re-check
 # Prints a plain-English verdict at the end.
 set -u
+# Private folder for the node's replies (balances, offers), removed on exit.
+export BSX_TMP="$(mktemp -d)"; trap 'rm -rf "$BSX_TMP"' EXIT
 BASE="${BASICSWAP_BASE:-http://127.0.0.1:12700}"
 FIX=0; [ "${1:-}" = "--fix" ] && FIX=1
 hr(){ printf '\n==> %s\n' "$*"; }
@@ -17,24 +19,24 @@ for s in basicswap basicswap-pusher haveno-reference; do printf '%-18s %s\n' "$s
 
 check_api(){
   hr "BasicSwap API ($BASE)"
-  if ! curl -fsS -m 15 "$BASE/json" -o /tmp/bsx_summary.json 2>/tmp/bsx_err; then
-    echo "NOT REACHABLE: $(cat /tmp/bsx_err)"; API=0; return
+  if ! curl -fsS -m 15 "$BASE/json" -o "$BSX_TMP/summary.json" 2>"$BSX_TMP/err"; then
+    echo "NOT REACHABLE: $(cat "$BSX_TMP/err")"; API=0; return
   fi
   API=1
   python3 - <<'PY'
 import json
 try:
-    d=json.load(open('/tmp/bsx_summary.json'))
+    d=json.load(open(__import__('os').environ['BSX_TMP']+'/summary.json'))
     keep={k:v for k,v in d.items() if not isinstance(v,(dict,list))}
     print(", ".join(f"{k}={v}" for k,v in list(keep.items())[:12]))
 except Exception as e:
     print("summary unreadable:", e)
 PY
   hr "Wallets (sync state)"
-  curl -fsS -m 30 "$BASE/json/wallets" -o /tmp/bsx_wallets.json 2>/dev/null && python3 - <<'PY'
+  curl -fsS -m 30 "$BASE/json/wallets" -o "$BSX_TMP/wallets.json" 2>/dev/null && python3 - <<'PY'
 import json
 try:
-    d=json.load(open('/tmp/bsx_wallets.json'))
+    d=json.load(open(__import__('os').environ['BSX_TMP']+'/wallets.json'))
     items=d.values() if isinstance(d,dict) else d
     for w in items:
         if not isinstance(w,dict): continue
@@ -45,11 +47,11 @@ except Exception as e:
     print("wallets unreadable:", e)
 PY
   hr "Offers seen by the node"
-  curl -fsS -m 30 "$BASE/json/offers" -o /tmp/bsx_offers.json 2>/dev/null
+  curl -fsS -m 30 "$BASE/json/offers" -o "$BSX_TMP/offers.json" 2>/dev/null
   OFFERS=$(python3 - <<'PY'
 import json
 try:
-    d=json.load(open('/tmp/bsx_offers.json'))
+    d=json.load(open(__import__('os').environ['BSX_TMP']+'/offers.json'))
     offers=d if isinstance(d,list) else d.get('offers',[])
     def c(v): return str(v or '').upper()
     xb=[o for o in offers if isinstance(o,dict) and {('XMR' in c(o.get('coin_from')) or 'MONERO' in c(o.get('coin_from'))),('XMR' in c(o.get('coin_to')) or 'MONERO' in c(o.get('coin_to')))}=={True,False} and any(x in c(o.get('coin_from'))+c(o.get('coin_to')) for x in ('BTC','BITCOIN'))]

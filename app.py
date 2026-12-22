@@ -210,7 +210,7 @@ def _ingest_failed(ip):
  now=_t.time()
  if len(INGEST_FAIL)>5000:
   for k in [k for k,v in INGEST_FAIL.items() if now-v[1]>INGEST_FAIL_WINDOW]:INGEST_FAIL.pop(k,None)
-  if len(INGEST_FAIL)>5000:INGEST_FAIL.clear()
+  while len(INGEST_FAIL)>5000:INGEST_FAIL.pop(next(iter(INGEST_FAIL)))  # oldest first; never wipe every lockout at once
  rec=INGEST_FAIL.get(ip)
  INGEST_FAIL[ip]=(1,now) if not rec or now-rec[1]>INGEST_FAIL_WINDOW else (rec[0]+1,rec[1])
 def ingest_authorized(request,x_api_key):
@@ -1256,21 +1256,17 @@ def _load_bundled_bisq_history():
 async def seed_daily_history():
  try:
   bundled=_load_bundled_bisq_history()
-  if bundled:rows,rows_btc=bundled;origin="bundled archive"
-  else:
-   async def get(market):
-    r=await C.get("https://markets.bisq.network/api/hloc",params={"market":market,"interval":"day"},timeout=30.0);r.raise_for_status();return r.json()
-   xmr_payload,usd_payload=await asyncio.gather(get("xmr_btc"),get("btc_usd"))
-   rows=build_bisq_history(xmr_payload,usd_payload)
-   rows_btc=build_bisq_history(xmr_payload,None,unit="btc")
-   origin="upstream API"
+  # Only the bundled, hash-checked archive is used. If it is missing or changed, the
+  # chart waits for it rather than loading unchecked history from somewhere else.
+  if not bundled:raise RuntimeError("bundled Bisq history missing or failed its SHA-256 check")
+  rows,rows_btc=bundled
   async with aiosqlite.connect(s.database_path) as db:
    await db.execute("DELETE FROM candles WHERE timeframe='1D' AND source<>?",(HIST_SOURCE,))
    # Candles are keyed (timeframe, ts), so BTC rows use their own timeframe key.
    for tfk,src,rs in (("1D",HIST_SOURCE,rows),("1D-BTC",HIST_SOURCE_BTC,rows_btc)):
     await db.executemany("INSERT OR REPLACE INTO candles(timeframe,ts,open,high,low,close,volume,source) VALUES(?,?,?,?,?,?,0.0,?)",[(tfk,day,o,h,l,c,src) for day,o,h,l,c in rs])
    await db.commit()
-  print("Bisq trade-history backfill ("+origin+"):",len(rows),"daily candles")
+  print("Bisq trade history (bundled archive):",len(rows),"daily candles")
  except Exception as e:print("Historical seed error:",exception_text(e)[:200])
 async def history(pair,limit,source=None):
  async with aiosqlite.connect(s.database_path) as db:
