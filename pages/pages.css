@@ -32,7 +32,7 @@ h2{display:flex;align-items:center;gap:12px}h2::after{content:"";flex:1 1 auto;b
 main a{overflow-wrap:anywhere}
 
 /* 5-step dark tonal surface ramp and typography shared with the chart and /lite. */
-:root{color-scheme:dark;--s-bg:#050505;--s-low:#0e0e11;--s-mid:#151519;--s-high:#1f1f24;--s-top:#28282f;--t-1:#f4f4f5;--t-2:#a1a1aa;--t-3:#71717a;--og:#ff944d;--og-box:rgba(255,138,61,.16);--spring-spatial:cubic-bezier(.22,1.08,.36,1);--spring-effects:cubic-bezier(.2,0,0,1)}
+:root{color-scheme:dark;--s-bg:#050505;--s-low:#0e0e11;--s-mid:#151519;--s-high:#1f1f24;--s-top:#28282f;--t-1:#f4f4f5;--t-2:#a1a1aa;--t-3:#92929b;--og:#ff944d;--og-box:rgba(255,138,61,.16);--spring-spatial:cubic-bezier(.22,1.08,.36,1);--spring-effects:cubic-bezier(.2,0,0,1)}
 @supports(transition-timing-function:linear(0,1)){:root{--spring-spatial:linear(0,.009,.035 2.1%,.141 4.9%,.723 15.9%,.938 23.7%,1.017 30.4%,1.025 35.1%,1.014 43.6%,1.003 54.4%,.999 67%,1)}}
 html,body{background:var(--s-bg)}
 body{font:13.5px/1.62 "Geist",system-ui,-apple-system,sans-serif;letter-spacing:-.01em;color:var(--t-2);font-feature-settings:"tnum" 1}

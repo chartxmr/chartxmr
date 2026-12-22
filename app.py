@@ -2582,7 +2582,7 @@ def _render_lite(q,candles,unit,rng):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>ChartXMR · Decentralized Monero price (No-JS)</title>
-<link rel="stylesheet" href="/pages.css?v=5">
+<link rel="stylesheet" href="/pages.css?v=6">
 <style>
 .top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
 .big-p{{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.04em;color:var(--t-1,#f4f4f5);font-variant-numeric:tabular-nums;line-height:1.08}}
@@ -2609,11 +2609,11 @@ def _render_lite(q,candles,unit,rng):
 .pill.active{{border-radius:999px!important;color:var(--og,#ff944d);background:var(--s-top,#28282f);font-weight:660}}
 .pill.refresh{{margin-left:auto}}
 .chart-svg{{display:block;width:100%;height:auto;background:var(--s-low,#0e0e11);border:0;border-radius:16px}}
-.chart-empty{{padding:36px 16px;text-align:center;color:var(--t-3,#71717a);background:var(--s-low,#0e0e11);border:0;border-radius:16px;font-size:14px}}
-.cmeta{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--t-3,#71717a);margin:8px 2px 22px;font-variant-numeric:tabular-nums}}
+.chart-empty{{padding:36px 16px;text-align:center;color:var(--t-3,#92929b);background:var(--s-low,#0e0e11);border:0;border-radius:16px;font-size:14px}}
+.cmeta{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--t-3,#92929b);margin:8px 2px 22px;font-variant-numeric:tabular-nums}}
 .vtable{{display:table;width:100%;border-collapse:separate;border-spacing:0 2px;margin:8px 0 12px;overflow:visible}}
 .vtable td,.vtable th{{padding:10px 14px;border:0;background:var(--s-mid,#151519);vertical-align:baseline}}
-.vtable thead th{{background:transparent;padding:4px 14px 6px;color:var(--t-3,#71717a);font-size:12px}}
+.vtable thead th{{background:transparent;padding:4px 14px 6px;color:var(--t-3,#92929b);font-size:12px}}
 .vtable td:first-child{{border-radius:4px 0 0 4px;white-space:normal;overflow-wrap:break-word}}
 .vtable td:last-child{{border-radius:0 4px 4px 0}}
 .vtable tr:first-child td:first-child{{border-radius:14px 0 0 4px}}
@@ -2623,8 +2623,8 @@ def _render_lite(q,candles,unit,rng):
 .vtable tr:only-child td:first-child{{border-radius:14px 0 0 14px}}
 .vtable tr:only-child td:last-child{{border-radius:0 14px 14px 0}}
 .vtable td.num,.vtable th.num{{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--t-1,#f4f4f5)}}
-.vtable small{{display:block;color:var(--t-3,#71717a);font-size:12px;margin-top:2px}}
-.vtable tr.off td,.vtable tr.off strong{{color:var(--t-3,#71717a)}}
+.vtable small{{display:block;color:var(--t-3,#92929b);font-size:12px;margin-top:2px}}
+.vtable tr.off td,.vtable tr.off strong{{color:var(--t-3,#92929b)}}
 .eq{{font:12.5px "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t-2,#a1a1aa);margin:8px 0 14px}}
 .notice-box{{padding:13px 15px;border:0;border-radius:16px;background:var(--s-mid,#151519);font-size:13px;color:var(--t-2,#a1a1aa);line-height:1.55;margin:18px 0}}
 .notice-box strong{{color:var(--og,#ff944d)}}
@@ -2641,7 +2641,7 @@ details.dsec[open]+details.dsec{{border-top-left-radius:12px;border-top-right-ra
 details.dsec:has(+details.dsec[open]){{border-bottom-left-radius:12px;border-bottom-right-radius:12px}}
 details.dsec summary{{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;color:var(--t-1,#f4f4f5);font-weight:580}}
 details.dsec summary::-webkit-details-marker{{display:none}}
-details.dsec summary::after{{content:"";flex:0 0 auto;width:7px;height:7px;margin-right:3px;border-right:1.5px solid var(--t-3,#71717a);border-bottom:1.5px solid var(--t-3,#71717a);transform:translateY(-2px) rotate(45deg);transition:transform 260ms var(--spring-spatial,ease-out)}}
+details.dsec summary::after{{content:"";flex:0 0 auto;width:7px;height:7px;margin-right:3px;border-right:1.5px solid var(--t-3,#92929b);border-bottom:1.5px solid var(--t-3,#92929b);transform:translateY(-2px) rotate(45deg);transition:transform 260ms var(--spring-spatial,ease-out)}}
 details.dsec[open]>summary::after{{transform:translateY(2px) rotate(-135deg)}}
 details.dsec p{{margin:2px 0 12px;font-size:13px;color:var(--t-2,#a1a1aa)}}
 details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
