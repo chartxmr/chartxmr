@@ -249,7 +249,7 @@ async def supabase_latest_basic_swap():
  usd=positive_number(row.get("price_usd_per_xmr"));btc=positive_number(row.get("price_btc_per_xmr"))
  if not usd and not btc:return None
  meta=row.get("metadata") or {}
- extra={"btc_per_xmr":btc,"native_pair":"XMR/BTC","matched_offers":row.get("matched_offers",0),"parsed_price_count":row.get("parsed_price_count",0),"source":"Pi bridge (Supabase)","persisted_by_ingest":True,"received_at":received,"offers_sample":meta.get("offers_sample",[]),"liquidity":clean_liquidity(meta.get("liquidity"))}
+ extra={"btc_per_xmr":btc,"native_pair":"XMR/BTC","matched_offers":row.get("matched_offers",0),"parsed_price_count":row.get("parsed_price_count",0),"source":"Pi bridge (Supabase)","persisted_by_ingest":True,"received_at":received,"liquidity":clean_liquidity(meta.get("liquidity"))}
  for k in ("bid_btc_per_xmr","ask_btc_per_xmr"):
   if positive_number(meta.get(k)):extra[k]=float(meta[k])
  extra.update(sell_only_extra(meta))
@@ -262,7 +262,7 @@ async def supabase_store_basic_swap(record):
  if not s.supabase_url or not s.supabase_service_role_key:return False
  url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
  headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
- meta={"offers_sample":record.get("offers_sample",[]),"liquidity":record.get("liquidity"),"native_pair":"XMR/BTC","ingest_method":"raspberry_pi_pusher"}
+ meta={"liquidity":record.get("liquidity"),"native_pair":"XMR/BTC","ingest_method":"raspberry_pi_pusher"}
  for k in ("bid_btc_per_xmr","ask_btc_per_xmr"):
   if positive_number(record.get(k)):meta[k]=record[k]
  if record.get("price_basis")=="sell_only":meta["price_basis"]="sell_only"
@@ -292,14 +292,14 @@ async def supabase_latest_eigenwallet():
  usd=positive_number(row.get("price_usd_per_xmr"));btc=positive_number(row.get("price_btc_per_xmr"))
  if not usd and not btc:return None
  meta=row.get("metadata") or {}
- q=_bridge_quote("Eigenwallet",usd,btc,{"btc_per_xmr":btc,"native_pair":"XMR/BTC","maker_count":row.get("matched_offers",0),"parsed_price_count":row.get("parsed_price_count",0),"source":"Pi bridge (Supabase)","persisted_by_ingest":True,"received_at":received,"makers":meta.get("makers_sample",[]),"liquidity":clean_liquidity(meta.get("liquidity"))})
+ q=_bridge_quote("Eigenwallet",usd,btc,{"btc_per_xmr":btc,"native_pair":"XMR/BTC","maker_count":row.get("matched_offers",0),"parsed_price_count":row.get("parsed_price_count",0),"source":"Pi bridge (Supabase)","persisted_by_ingest":True,"received_at":received,"liquidity":clean_liquidity(meta.get("liquidity"))})
  return {"received_at":received,"quote":q} if q else None
 
 async def supabase_store_eigenwallet(record):
  if not s.supabase_url or not s.supabase_service_role_key:return False
  url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
  headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
- payload={"source":"Eigenwallet","pair":"XMR/BTC","price_btc_per_xmr":record.get("btc_per_xmr"),"price_usd_per_xmr":record.get("price"),"btc_usd":record.get("btc_usd"),"matched_offers":record.get("maker_count",0),"parsed_price_count":record.get("parsed_price_count",0),"metadata":{"cache_kind":"pi_bridge","native_pair":"XMR/BTC","makers_sample":record.get("makers_sample",[]),"liquidity":record.get("liquidity"),"ingest_method":"raspberry_pi_pusher"},"observed_at":record.get("received_at")}
+ payload={"source":"Eigenwallet","pair":"XMR/BTC","price_btc_per_xmr":record.get("btc_per_xmr"),"price_usd_per_xmr":record.get("price"),"btc_usd":record.get("btc_usd"),"matched_offers":record.get("maker_count",0),"parsed_price_count":record.get("parsed_price_count",0),"metadata":{"cache_kind":"pi_bridge","native_pair":"XMR/BTC","liquidity":record.get("liquidity"),"ingest_method":"raspberry_pi_pusher"},"observed_at":record.get("received_at")}
  r=await C.post(url,json=payload,headers=headers)
  if r.status_code>=400:raise RuntimeError("Supabase insert failed: HTTP "+str(r.status_code)+" "+r.text[:200])
  return True
@@ -1416,7 +1416,7 @@ class Eigenwallet(Adapter):
     # this same response. Display only; no extra fetch, no price change.
     try:liq_m=clean_liquidity(_bp.book_liquidity([("sell",x["btc_per_xmr"],(positive_number(x.get("maxSwapAmount")) or 0)/1e8/x["btc_per_xmr"]) for x in kept_m],ask_m,"maker max swap size (stated)"))
     except Exception:liq_m=None
-    ex_m={"maker_count":len(usd),"makers":usd[:100],"price_unit":"BTC per XMR","endpoint":endpoint}
+    ex_m={"maker_count":len(usd),"price_unit":"BTC per XMR","endpoint":endpoint}
     if liq_m:ex_m["liquidity"]=liq_m
     return quote(self.name,"XMR/BTC",currency="BTC",status="ok",last=ask_m,extra=ex_m)
    except Exception as e:
@@ -1910,7 +1910,7 @@ SECURITY_HEADERS={
  "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
  "X-Content-Type-Options":"nosniff",
  "X-Frame-Options":"DENY",
- "Referrer-Policy":"strict-origin-when-cross-origin",
+ "Referrer-Policy":"no-referrer",
  "Permissions-Policy":"camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), browsing-topics=()",
  "Cross-Origin-Opener-Policy":"same-origin",
  "Cross-Origin-Resource-Policy":"same-origin",
@@ -1950,7 +1950,8 @@ async def security_headers(request,call_next):
  # Public market data is the same for every visitor, so Vercel's CDN serves it from
  # cache: a flood of requests (bots, AI agents, many visitors) mostly hits the
  # edge cache instead of running the app. Ingest/health stay uncached.
- if path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
+ if path=="/api/thorchain/xmr-pool" and resp.status_code==200:resp.headers["Cache-Control"]="public, max-age=0, s-maxage=60, stale-while-revalidate=120"
+ elif path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
  elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
  elif path=="/quotes":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=20"
  elif path=="/candles" and resp.headers.get("Cache-Control")!="no-store":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=120, stale-while-revalidate=600"
@@ -2099,17 +2100,17 @@ async def basicswap_ingest(request:Request,x_api_key:str=Header(default="",alias
    if books:usd=basicswap_dollar_price(([usd] if usd else [])+[b["mid"] for b in books.values()])
   if usd is not None and (not math.isfinite(usd) or usd<=0 or usd>=1000000000):raise HTTPException(status_code=400,detail="Snapshot price is outside the accepted range")
   offers=int(positive_number(item.get("matched_offers")) or 0);parsed=int(positive_number(item.get("parsed_price_count")) or 0)
-  sample=item.get("offers_sample") if isinstance(item.get("offers_sample"),list) else []
+  # Single offers are never kept, even if an older pusher still sends a sample.
   received=ts()
   if usd:await store(usd,received,"BasicSwap")
-  record={"price":usd,"btc_per_xmr":btc_per_xmr,"bid_btc_per_xmr":positive_number(item.get("bid_btc_per_xmr")),"ask_btc_per_xmr":positive_number(item.get("ask_btc_per_xmr")),"price_basis":("sell_only" if item.get("price_basis")=="sell_only" else None),"matched_offers":offers,"parsed_price_count":parsed,"offers_sample":sample[:5],"received_at":received,"btc_usd":btcusd,"liquidity":clean_liquidity(item.get("liquidity")),"dollar_books":books}
+  record={"price":usd,"btc_per_xmr":btc_per_xmr,"bid_btc_per_xmr":positive_number(item.get("bid_btc_per_xmr")),"ask_btc_per_xmr":positive_number(item.get("ask_btc_per_xmr")),"price_basis":("sell_only" if item.get("price_basis")=="sell_only" else None),"matched_offers":offers,"parsed_price_count":parsed,"received_at":received,"btc_usd":btcusd,"liquidity":clean_liquidity(item.get("liquidity")),"dollar_books":books}
   # Dec 15 2026: a failed Supabase save no longer throws the reading
   # away; this instance still uses it, and the Pi's next push (about a minute) is saved as usual.
   try:await supabase_store_basic_swap(record);record["persisted"]=True
   except Exception as e:print("BasicSwap Supabase save failure (reading kept in memory):",exception_text(e)[:200]);record["persisted"]=False
   accepted.append(record)
  last=accepted[-1]
- b_extra={"matched_offers":last["matched_offers"],"parsed_price_count":last["parsed_price_count"],"btc_per_xmr":last["btc_per_xmr"],"native_pair":"XMR/BTC","btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":last["received_at"],"offers_sample":last["offers_sample"],"liquidity":last["liquidity"]}
+ b_extra={"matched_offers":last["matched_offers"],"parsed_price_count":last["parsed_price_count"],"btc_per_xmr":last["btc_per_xmr"],"native_pair":"XMR/BTC","btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":last["received_at"],"liquidity":last["liquidity"]}
  for k in ("bid_btc_per_xmr","ask_btc_per_xmr"):
   if last.get(k):b_extra[k]=last[k]
  b_extra.update(sell_only_extra(last))
@@ -2149,15 +2150,15 @@ async def eigenwallet_ingest(request:Request,x_api_key:str=Header(default="",ali
    usd=(btc_per_xmr*btcusd) if btcusd else None
   if usd is not None and (not math.isfinite(usd) or usd<=0 or usd>=1000000000):raise HTTPException(status_code=400,detail="Snapshot price is outside the accepted range")
   makers=int(positive_number(item.get("maker_count"),item.get("matched_offers")) or 0);parsed=int(positive_number(item.get("parsed_price_count")) or 0)
-  sample=item.get("makers_sample") if isinstance(item.get("makers_sample"),list) else []
+  # Single makers are never kept, even if an older pusher still sends a sample.
   received=ts()
   if usd:await store(usd,received,"Eigenwallet")
-  record={"price":usd,"btc_per_xmr":btc_per_xmr,"maker_count":makers,"parsed_price_count":parsed,"makers_sample":sample[:10],"received_at":received,"btc_usd":btcusd,"liquidity":clean_liquidity(item.get("liquidity"))}
+  record={"price":usd,"btc_per_xmr":btc_per_xmr,"maker_count":makers,"parsed_price_count":parsed,"received_at":received,"btc_usd":btcusd,"liquidity":clean_liquidity(item.get("liquidity"))}
   try:await supabase_store_eigenwallet(record)
   except Exception as e:raise HTTPException(status_code=503,detail="Supabase persistence failed: "+exception_text(e)[:200])
   accepted.append(record)
  last=accepted[-1]
- q=_bridge_quote("Eigenwallet",last["price"],last["btc_per_xmr"],{"maker_count":last["maker_count"],"parsed_price_count":last["parsed_price_count"],"btc_per_xmr":last["btc_per_xmr"],"native_pair":"XMR/BTC","btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":last["received_at"],"makers":last["makers_sample"],"liquidity":last["liquidity"]})
+ q=_bridge_quote("Eigenwallet",last["price"],last["btc_per_xmr"],{"maker_count":last["maker_count"],"parsed_price_count":last["parsed_price_count"],"btc_per_xmr":last["btc_per_xmr"],"native_pair":"XMR/BTC","btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":last["received_at"],"liquidity":last["liquidity"]})
  if A is not None and q:A.pi_eigenwallet={"received_at":last["received_at"],"quote":q}
  await refresh_after_ingest()
  return {"status":"accepted","provider":"Eigenwallet","pair":"XMR/USD" if last["price"] else "XMR/BTC","stored":len(accepted),"price":last["price"],"btc_per_xmr":last["btc_per_xmr"],"btc_usd":btcusd,"maker_count":last["maker_count"]}
@@ -2518,7 +2519,7 @@ def _render_lite(q,candles,unit,rng):
   sub=" · ".join(x for x in (nat,sp_txt) if x)
   vrows.append(f'<tr><td><strong>{esc(src_name(prov))}</strong></td><td class="num">{esc(main_txt)}{f"<small>{esc(sub)}</small>" if sub else ""}</td></tr>')
  for prov in order:
-  if prov in voted:continue
+  if prov in voted or (prov=="THORChain" and not thor_on) or (prov=="Morphit" and not morph_on):continue
   out_item=outliers_btc.get(prov) if (show_btc and prov in outliers_btc) else outliers.get(prov)
   if out_item:
    op=positive_number(out_item.get("price"))
@@ -2529,6 +2530,7 @@ def _render_lite(q,candles,unit,rng):
   else:
    why="Paused for now." if (prov=="Bisq" and bisq_paused) else "Not included right now."
    vrows.append(f'<tr class="off"><td><strong>{esc(src_name(prov))}</strong><small>{esc(why)}</small></td><td class="num">—</td></tr>')
+ src_table=f'<h2>Price by source</h2><table class="vtable">{"".join(vrows)}</table>' if voted else ""
  p2p_m=b.get("p2p_market") or {};dp_info=p2p_m.get("depth") or {}
  liq_block=""
  d_venues=dp_info.get("venues") or []
@@ -2550,7 +2552,7 @@ def _render_lite(q,candles,unit,rng):
     tsp=dv.get("top_spread_pct")
     if isinstance(tsp,(int,float)):meta_bits.append(f"{tsp:.2f}% spread" if tsp>=0 else f"{abs(tsp):.2f}% overlap")
    sub_l=" · ".join(meta_bits)
-   lrows.append(f'<tr><td><strong>{esc(dprov)}</strong>{f"<small>{esc(sub_l)}</small>" if sub_l else ""}</td><td class="num">{esc(near)}</td></tr>')
+   lrows.append(f'<tr><td><strong>{esc(src_name(dprov))}</strong>{f"<small>{esc(sub_l)}</small>" if sub_l else ""}</td><td class="num">{esc(near)}</td></tr>')
   ob_b5=dp_info.get("orderbook_bid_xmr_5pct") or 0;ob_a5=dp_info.get("orderbook_ask_xmr_5pct") or 0
   ob_tot=(dp_info.get("orderbook_bid_xmr") or 0)+(dp_info.get("orderbook_ask_xmr") or 0)
   ob_off=dp_info.get("orderbook_offers") or 0
@@ -2614,6 +2616,7 @@ details.dsec p{{margin:8px 0 4px;font-size:13.5px;color:#b5b5b5}}
 <div class="bar-nav">{r_links}<span class="sep"></span>{u_links}<a href="{cur_url}" class="pill refresh">↻ Refresh</a></div>
 {svg}
 {stats_line}
+{src_table}
 <div class="notice-box"><strong>Beta · Reference only. Do not trade from this price.</strong> Built only from decentralized sources (Bisq, RetoSwap, Eigenwallet and BasicSwap), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a>.</div>
 <p class="muted">The price is the average of the sources that are reporting, and each source counts equally. A source may be excluded for a period, for example when this site temporarily loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price is then derived from the remaining sources. Candles are saved from the price as it was recorded at the time, so a day when a source was unavailable reflects only the sources that were reporting. Eigenwallet offers come from its public maker list. Bisq, RetoSwap and BasicSwap offers are read directly from this site's own nodes on each network.{thor_note} This site takes no prices directly from centralized exchanges. People who post offers set their own prices, and many follow exchange prices when they do. Offers on Bisq and RetoSwap can also be set as a percentage of a market price, which those networks' own software works out from outside price data that includes exchanges. Other decentralized markets are welcome: THORChain joins once its pool qualifies, Serai is planned, and anyone can suggest a source. Not affiliated with any source listed.</p>
 <p class="muted">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes. Support in Monero:<br><span style="word-break:break-all">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</span></p>
@@ -2766,15 +2769,20 @@ async def _status_data():
 async def status_page():
  # Dec 12 2026: status lives in the chart's pull-up panel; the old page address opens it there.
  return RedirectResponse("/",status_code=308)
+# One upstream check a minute per server instance, however many requests arrive.
+THOR_POOL={"at":0.0,"rec":None,"lock":asyncio.Lock()}
 @app.get("/api/thorchain/xmr-pool")
 async def thorchain_xmr_pool():
  # Readiness of THORChain's XMR pool, by the same check the price uses. "in_price" says whether it counts right now.
  if not s.thorchain_enabled:raise HTTPException(404,"not enabled")
- import thorchain_watch
- async with httpx.AsyncClient(timeout=httpx.Timeout(8.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
-  rec=await thorchain_watch.fetch_price(client,[u.strip() for u in s.thornode_url.split(",") if u.strip()],s.thorchain_xmr_asset,s.thorchain_min_xmr)
- rec["in_price"]=bool(rec.get("usable"));rec["checked_at"]=ts()
- return JSONResponse(rec,headers={"Cache-Control":"public, max-age=60"})
+ import time,thorchain_watch
+ async with THOR_POOL["lock"]:
+  if THOR_POOL["rec"] is None or time.time()-THOR_POOL["at"]>=60:
+   async with httpx.AsyncClient(timeout=httpx.Timeout(8.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
+    rec=dict(await thorchain_watch.fetch_price(client,[u.strip() for u in s.thornode_url.split(",") if u.strip()],s.thorchain_xmr_asset,s.thorchain_min_xmr))
+   rec["in_price"]=bool(rec.get("usable"));rec["checked_at"]=ts()
+   THOR_POOL.update(at=time.time(),rec=rec)
+  return JSONResponse(THOR_POOL["rec"])
 @app.get("/status.json")
 async def status_json():
  q,cov=await _status_data()

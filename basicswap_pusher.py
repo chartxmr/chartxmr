@@ -24,8 +24,9 @@ Optional environment:
   POLL_INTERVAL_SECONDS   Seconds between polls (default 60)
 
 Requires Python 3 and httpx. The cloud converts each normalized BTC/XMR price to
-USD using its P2P BTC/USD conversion reference (Haveno implied 30-min median,
-Haveno 6h latest fallback, then Bisq BTC/USD book) and stores the snapshot in Supabase.
+USD with a BTC/USD rate from decentralized offers (Haveno's implied rate and the
+site's own Bisq node, each a 10-minute median, never older than 30 minutes) and
+stores the snapshot in Supabase. Single offers and maker IDs are never sent.
 """
 from __future__ import annotations
 
@@ -475,7 +476,6 @@ def normalize(payload: Any) -> tuple[dict[str, Any] | None, int, int]:
     rates: list[float] = []
     sides: list[str] = []
     xmr_amounts: list[float | None] = []
-    samples: list[dict[str, Any]] = []
     matched = 0
 
     for offer in offers:
@@ -496,19 +496,6 @@ def normalize(payload: Any) -> tuple[dict[str, Any] | None, int, int]:
         amt_from = number(offer.get("amount_from") or offer.get("amt_from") or offer.get("amountFrom"))
         amt_to = number(offer.get("amount_to") or offer.get("amt_to") or offer.get("amountTo"))
         xmr_amounts.append(amt_from if is_xmr(from_coin) else amt_to)
-        if len(samples) < 5:
-            samples.append(
-                {
-                    "offer_id": offer.get("offer_id"),
-                    "coin_from": from_coin,
-                    "coin_to": to_coin,
-                    "rate": offer.get("rate"),
-                    "amount_from": offer.get("amount_from") or offer.get("amt_from"),
-                    "amount_to": offer.get("amount_to") or offer.get("amt_to"),
-                    "btc_per_xmr": rate,
-                    "side": side,
-                }
-            )
 
     if not rates:
         return None, matched, 0
@@ -540,7 +527,6 @@ def normalize(payload: Any) -> tuple[dict[str, Any] | None, int, int]:
             "price_basis": basis,
             "matched_offers": matched,
             "parsed_price_count": len(rates),
-            "offers_sample": samples,
             "liquidity": book_liquidity(liq_levels, mid, "offer amounts (local node)"),
         },
         matched,
@@ -618,7 +604,6 @@ def normalize_eigenwallet(payload: Any) -> tuple[dict[str, Any] | None, int, int
     makers = makers_from_payload(payload)
     mainnet = [maker for maker in makers if is_mainnet_maker(maker) and eigenwallet_maker_usable(maker)]
     prices: list[float] = []
-    samples: list[dict[str, Any]] = []
     levels: list[tuple[str, float, float]] = []
     sized: list[tuple[float, float]] = []
 
@@ -635,17 +620,6 @@ def normalize_eigenwallet(payload: Any) -> tuple[dict[str, Any] | None, int, int
         max_sats = number(maker.get("maxSwapAmount") or maker.get("max_amount"))
         if max_sats:
             levels.append(("sell", price, (max_sats / 1e8) / price))
-        if len(samples) < 10:
-            samples.append(
-                {
-                    "peer_id": maker.get("peerId") or maker.get("peer_id") or maker.get("id"),
-                    "btc_per_xmr": price,
-                    "sats_per_xmr": maker.get("price"),
-                    "min_swap_amount": maker.get("minSwapAmount") or maker.get("min_amount"),
-                    "max_swap_amount": maker.get("maxSwapAmount") or maker.get("max_amount"),
-                    "relevancy": maker.get("relevancy"),
-                }
-            )
 
     if not prices:
         return None, len(mainnet), 0
@@ -681,7 +655,6 @@ def normalize_eigenwallet(payload: Any) -> tuple[dict[str, Any] | None, int, int
             "mainnet_makers": len(mainnet),
             "liquidity": liquidity,
             "parsed_price_count": len(prices),
-            "makers_sample": samples,
         },
         len(mainnet),
         len(prices),

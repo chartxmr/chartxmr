@@ -9,8 +9,8 @@
    - `SUPABASE_URL`: your project URL
    - `SUPABASE_SERVICE_ROLE_KEY`: the service-role secret (server-side only; never put it in browser code or Pi pusher config).
 3. Redeploy Vercel after adding the environment variables.
-4. The Raspberry Pi pusher and Bisq node reader continue to use `BASICSWAP_INGEST_KEY`. On each accepted snapshot (`/api/ingest/{basicswap,eigenwallet,haveno,bisq}`) the Vercel endpoint writes the quote to its temporary SQLite cache and inserts a durable row into `public.xmr_quote_snapshots`. Supabase write failures return HTTP 503 so the pusher retries on the next polling cycle.
+4. The Raspberry Pi pusher and Bisq node reader continue to use `BASICSWAP_INGEST_KEY`. On each accepted snapshot (`/api/ingest/{basicswap,eigenwallet,haveno,bisq}`) the Vercel endpoint writes the quote to its temporary SQLite cache and inserts a durable row into `public.xmr_quote_snapshots`. If a Supabase write fails, Eigenwallet, Haveno and Bisq return HTTP 503 and the pusher retries on its next cycle; BasicSwap returns 200 with `persisted: false`, keeps the reading in memory, and its next push is saved as usual.
 
-Rows retain the BTC/XMR price, converted USD price, P2P BTC/USD conversion rate, offer counts and metadata. `observed_at` is the timestamp received by the API. Do not expose the service-role key to clients.
+Rows retain the BTC/XMR price, converted USD price, decentralized BTC/USD conversion rate, offer counts and metadata. `observed_at` is the timestamp received by the API. Do not expose the service-role key to clients.
 
 Automatic retention: once per UTC day (`p2p_daily_maintenance()`), closed daily bars (`xmr_daily_candles`, `xmr_daily_candles_btc`) and closed 1-hour bars (`xmr_hourly_candles`) are finalized, and raw `xmr_quote_snapshots` rows older than 14 days are automatically pruned.
