@@ -2439,10 +2439,10 @@ def _lite_svg(bars,unit,esc):
  grid=[]
  for i in range(5):
   gv=math.exp(llo+(lhi-llo)*(i/4.0));gy=to_y(gv)
-  grid.append(f'<line x1="{px0:.0f}" y1="{gy:.1f}" x2="{px1:.0f}" y2="{gy:.1f}" stroke="#191919" stroke-width="1"/>')
-  grid.append(f'<text x="640" y="{gy+3.5:.1f}" fill="#8a8a8a" font-size="11" font-family="Geist Mono,ui-monospace,SFMono-Regular,Menlo,monospace">{esc(fmt_ax(gv))}</text>')
+  grid.append(f'<line x1="{px0:.0f}" y1="{gy:.1f}" x2="{px1:.0f}" y2="{gy:.1f}" stroke="#1a1a20" stroke-width="1"/>')
+  grid.append(f'<text x="640" y="{gy+4:.1f}" fill="#90909a" font-size="12" font-family="Geist,Geist Mono,ui-monospace,sans-serif">{esc(fmt_ax(gv))}</text>')
  ly=to_y(bars[-1]["close"])
- grid.append(f'<line x1="{px0:.0f}" y1="{ly:.1f}" x2="{px1:.0f}" y2="{ly:.1f}" stroke="#383838" stroke-dasharray="3,3" stroke-width="1"/>')
+ grid.append(f'<line x1="{px0:.0f}" y1="{ly:.1f}" x2="{px1:.0f}" y2="{ly:.1f}" stroke="#34343d" stroke-dasharray="3,3" stroke-width="1"/>')
  n=len(bars);slot=pw/max(n,1);sw=1.8 if n<=45 else 1.35 if n<=140 else 1.0;segs=[]
  for i,b in enumerate(bars):
   cx=px0+(i+0.5)*slot;yh=to_y(b["high"]);yl=to_y(b["low"])
@@ -2454,9 +2454,9 @@ def _lite_svg(bars,unit,esc):
  dates=[]
  for idx in idxs:
   cx=px0+(idx+0.5)*slot;anc="start" if idx==0 else "end" if idx==n-1 else "middle"
-  dates.append(f'<text x="{cx:.1f}" y="274" fill="#7a7a7a" font-size="11" text-anchor="{anc}" font-family="Geist Mono,ui-monospace,SFMono-Regular,Menlo,monospace">{esc(bars[idx]["ts"])}</text>')
- return (f'<svg viewBox="0 0 720 284" role="img" aria-label="XMR/{unit.upper()} OHLC chart" class="chart-svg">'
-  +"".join(grid)+f'<path d="{"".join(segs)}" stroke="#ececec" stroke-width="{sw}" fill="none" stroke-linecap="butt"/>'+"".join(dates)+"</svg>")
+  dates.append(f'<text x="{cx:.1f}" y="275" fill="#85858f" font-size="12" text-anchor="{anc}" font-family="Geist,Geist Mono,ui-monospace,sans-serif">{esc(bars[idx]["ts"])}</text>')
+ return (f'<svg viewBox="0 0 720 286" role="img" aria-label="XMR/{unit.upper()} OHLC chart" class="chart-svg">'
+  +"".join(grid)+f'<path d="{"".join(segs)}" stroke="#ececef" stroke-width="{sw}" fill="none" stroke-linecap="butt"/>'+"".join(dates)+"</svg>")
 def average_equation(vals,fmt,ref):
  # Worked example of the reference, e.g. "(1 + 2 + 3) ÷ 3 = 2".
  v=[float(x) for x in vals]
@@ -2474,6 +2474,7 @@ def _render_lite(q,candles,unit,rng):
  p_usd=positive_number(b.get("price"));p_btc=positive_number(b.get("price_btc"))
  show_btc=(unit=="btc") or (not p_usd and bool(p_btc))
  headline=fmt_b(p_btc) if unit=="btc" else fmt_u(p_usd)
+ headline_html=(f'{p_btc:.6f}<span class="pcur u"> BTC</span>' if positive_number(p_btc) else "—") if unit=="btc" else (f'<span class="pcur">$</span>{p_usd:,.2f}' if positive_number(p_usd) else "—")
  secondary=fmt_u(p_usd) if unit=="btc" else fmt_b(p_btc)
  latest=None
  for raw_ts in [q.get("bridge_latest")]+[((x.get("extra") or {}).get("received_at")) for x in quotes if isinstance(x,dict)]:
@@ -2566,68 +2567,105 @@ def _render_lite(q,candles,unit,rng):
    extra_tot=f" ({fmt_xmr(ob_tot)} XMR across {ob_off} open offers total)" if ob_tot>0 and ob_off>0 else ""
    ao_note=" Eigenwallet makers' stated max swap sizes are listed separately below." if has_ao else ""
    ob_note=f'<p><strong>Open offers within 5% of each source’s middle:</strong> {esc(fmt_xmr(ob_b5) or "0")} XMR in buy offers · {esc(fmt_xmr(ob_a5) or "0")} XMR in sell offers{esc(extra_tot)}.{esc(ao_note)}</p>'
-  liq_block=f'<details class="dsec"><summary>Visible open-offer depth (within 5%)</summary>{ob_note}<table class="vtable"><thead><tr><th>Source</th><th class="num">Within 5%</th></tr></thead><tbody>{"".join(lrows)}</tbody></table><p class="muted">Indicative open-offer amounts read from each source\'s public book (for Eigenwallet, makers\' stated maximum swap size, sell-side only). The same XMR can be listed more than once, so amounts may overlap. Offers are unverified, can be pulled or filled at any time, and may be unavailable. Reference only.</p></details>'
+  liq_block=f'<div class="dgrp-list"><details class="dsec"><summary>Visible open-offer depth (within 5%)</summary>{ob_note}<table class="vtable"><thead><tr><th>Source</th><th class="num">Within 5%</th></tr></thead><tbody>{"".join(lrows)}</tbody></table><p class="muted">Indicative open-offer amounts read from each source\'s public book (for Eigenwallet, makers\' stated maximum swap size, sell-side only). The same XMR can be listed more than once, so amounts may overlap. Offers are unverified, can be pulled or filled at any time, and may be unavailable. Reference only.</p></details></div>'
  bars,period_label=_lite_bars(candles,rng)
  svg=_lite_svg(bars,unit,esc)
  hi_p=max((x["high"] for x in bars),default=None);lo_p=min((x["low"] for x in bars),default=None)
  stats_line=(f'<div class="cmeta"><span>{esc(period_label)}</span><span>High {esc(fmt_p(hi_p))} · Low {esc(fmt_p(lo_p))}</span></div>') if bars else ""
  cur_url=_lite_path(unit,rng)
  onion_nav=f'<a href="{esc(ONION_URL)}{esc(cur_url)}" rel="noopener">.onion</a>' if ONION_URL else ""
- r_links="".join(f'<a href="{_lite_path(unit,r)}" class="pill{" active" if r==rng else ""}">{r.upper()}</a>' for r in LITE_RANGES)
- u_links=(f'<a href="{_lite_path("usd",rng)}" class="pill{" active" if unit=="usd" else ""}">USD</a>'
-          f'<a href="{_lite_path("btc",rng)}" class="pill{" active" if unit=="btc" else ""}">BTC</a>')
+ r_links='<span class="pgrp" role="group" aria-label="Time frame">'+"".join(f'<a href="{_lite_path(unit,r)}" class="pill{" active" if r==rng else ""}">{r.upper()}</a>' for r in LITE_RANGES)+'</span>'
+ u_links=(f'<span class="pgrp" role="group" aria-label="Price unit"><a href="{_lite_path("usd",rng)}" class="pill{" active" if unit=="usd" else ""}">USD</a>'
+          f'<a href="{_lite_path("btc",rng)}" class="pill{" active" if unit=="btc" else ""}">BTC</a></span>')
+ st_cls="idle" if latest is None else ("warn" if delayed else "ok")
  return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>ChartXMR · Decentralized Monero price (No-JS)</title>
-<link rel="stylesheet" href="/pages.css?v=4">
+<link rel="stylesheet" href="/pages.css?v=5">
 <style>
-.top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 12px}}
-.big-p{{font-size:clamp(30px,6vw,44px);font-weight:650;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums;line-height:1.1}}
+.top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
+.big-p{{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.04em;color:var(--t-1,#f4f4f5);font-variant-numeric:tabular-nums;line-height:1.08}}
+.big-p .pcur{{color:var(--t-2,#a1a1aa);font-weight:500}}
+.big-p .pcur.u{{font-size:.66em;letter-spacing:-.01em}}
 .big-p.dim{{opacity:.5}}
-.sub-p{{color:#9a9a9a;font-size:15px;margin-left:10px;font-variant-numeric:tabular-nums}}
-.status{{font-size:13px;color:#9a9a9a;display:flex;align-items:center;gap:7px;flex-wrap:wrap}}
-.dot{{width:8px;height:8px;border-radius:50%;background:#29a36a;display:inline-block}}
-.dot.idle{{background:#666}}
-.delayed{{color:#d4a72c}}
-.warn-pill{{color:#d4a72c;font-weight:600}}
-.bar-nav{{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 10px}}
-.bar-nav .sep{{width:1px;height:18px;background:#242424;margin:0 4px}}
-.pill{{display:inline-block;padding:4px 10px;border:1px solid #262626;border-radius:6px;background:#0d0d0d;color:#9a9a9a;text-decoration:none;font-size:12.5px;font-weight:550}}
-.pill:hover{{color:#fff;border-color:#444}}
-.pill.active{{color:#fff;border-color:#888;background:#161616}}
+.sub-p{{color:var(--t-2,#a1a1aa);font-size:14.5px;margin-left:10px;font-variant-numeric:tabular-nums}}
+.status{{font-size:12.5px;color:var(--t-2,#a1a1aa);display:flex;align-items:center;gap:6px;flex-wrap:wrap}}
+.status-pill{{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;font-weight:560;background:rgba(255,255,255,.06);color:var(--t-2,#a1a1aa)}}
+.status-pill.ok{{background:rgba(63,174,132,.14);color:#7ee2b8}}
+.status-pill.warn{{background:rgba(201,162,39,.16);color:#ecc965}}
+.dot{{width:7px;height:7px;border-radius:50%;background:#3fae84;display:inline-block;flex:0 0 auto}}
+.status-pill.warn .dot{{background:#d4a72c}}
+.status-pill.idle .dot{{background:#666}}
+.warn-pill{{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(201,162,39,.14);color:#ecc965;font-size:12px;font-weight:620}}
+.bar-nav{{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 10px}}
+.pgrp{{display:inline-flex;gap:2px;align-items:center}}
+.pill{{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;border:0;border-radius:6px;background:var(--s-low,#0e0e11);color:var(--t-2,#a1a1aa);text-decoration:none;font-size:12.5px;font-weight:530;transition:border-radius 260ms var(--spring-spatial,ease-out),transform 260ms var(--spring-spatial,ease-out),background-color 180ms var(--spring-effects,ease-out),color 180ms var(--spring-effects,ease-out),font-weight 180ms var(--spring-effects,ease-out)}}
+.pgrp .pill:first-child{{border-radius:999px 6px 6px 999px}}
+.pgrp .pill:last-child{{border-radius:6px 999px 999px 6px}}
+.pgrp .pill:only-child,.pill.refresh{{border-radius:999px}}
+.pill:hover{{color:var(--t-1,#f4f4f5);background:var(--s-high,#1f1f24)}}
+.pill:active{{border-radius:8px!important;transform:scale(.97)}}
+.pill.active{{border-radius:999px!important;color:var(--og,#ff944d);background:var(--s-top,#28282f);font-weight:660}}
 .pill.refresh{{margin-left:auto}}
-.chart-svg{{display:block;width:100%;height:auto;background:#080808;border:1px solid #1e1e1e;border-radius:8px}}
-.chart-empty{{padding:36px 16px;text-align:center;color:#888;background:#080808;border:1px solid #1e1e1e;border-radius:8px;font-size:14px}}
-.cmeta{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12.5px;color:#888;margin:7px 0 22px;font-variant-numeric:tabular-nums}}
-.vtable{{display:table;width:100%;border-collapse:collapse;margin:8px 0 10px}}
-.vtable td,.vtable th{{padding:9px 0;border-bottom:1px solid #1e1e1e;vertical-align:baseline}}
-.vtable td.num,.vtable th.num{{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}}
-.vtable small{{display:block;color:#888;font-size:12px;margin-top:2px}}
-.vtable tr.off td,.vtable tr.off strong{{color:#8a8a8a}}
-.eq{{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#9a9a9a;margin:8px 0 14px}}
-.notice-box{{padding:11px 13px;border:1px solid #3a3320;border-radius:8px;background:#110f09;font-size:13px;color:#ccc;line-height:1.5;margin:18px 0}}
-.notice-box strong{{color:#e8c547}}
-details.dsec{{border-bottom:1px solid #1e1e1e;padding:9px 0;font-size:14px}}
-details.dsec summary{{cursor:pointer;color:#e2e2e2;font-weight:500}}
-details.dsec p{{margin:8px 0 4px;font-size:13.5px;color:#b5b5b5}}
+.chart-svg{{display:block;width:100%;height:auto;background:var(--s-low,#0e0e11);border:0;border-radius:16px}}
+.chart-empty{{padding:36px 16px;text-align:center;color:var(--t-3,#71717a);background:var(--s-low,#0e0e11);border:0;border-radius:16px;font-size:14px}}
+.cmeta{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--t-3,#71717a);margin:8px 2px 22px;font-variant-numeric:tabular-nums}}
+.vtable{{display:table;width:100%;border-collapse:separate;border-spacing:0 2px;margin:8px 0 12px;overflow:visible}}
+.vtable td,.vtable th{{padding:10px 14px;border:0;background:var(--s-mid,#151519);vertical-align:baseline}}
+.vtable thead th{{background:transparent;padding:4px 14px 6px;color:var(--t-3,#71717a);font-size:12px}}
+.vtable td:first-child{{border-radius:4px 0 0 4px;white-space:normal;overflow-wrap:break-word}}
+.vtable td:last-child{{border-radius:0 4px 4px 0}}
+.vtable tr:first-child td:first-child{{border-radius:14px 0 0 4px}}
+.vtable tr:first-child td:last-child{{border-radius:0 14px 4px 0}}
+.vtable tr:last-child td:first-child{{border-radius:4px 0 0 14px}}
+.vtable tr:last-child td:last-child{{border-radius:0 4px 14px 0}}
+.vtable tr:only-child td:first-child{{border-radius:14px 0 0 14px}}
+.vtable tr:only-child td:last-child{{border-radius:0 14px 14px 0}}
+.vtable td.num,.vtable th.num{{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--t-1,#f4f4f5)}}
+.vtable small{{display:block;color:var(--t-3,#71717a);font-size:12px;margin-top:2px}}
+.vtable tr.off td,.vtable tr.off strong{{color:var(--t-3,#71717a)}}
+.eq{{font:12.5px "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t-2,#a1a1aa);margin:8px 0 14px}}
+.notice-box{{padding:13px 15px;border:0;border-radius:16px;background:var(--s-mid,#151519);font-size:13px;color:var(--t-2,#a1a1aa);line-height:1.55;margin:18px 0}}
+.notice-box strong{{color:var(--og,#ff944d)}}
+.xmr-well{{display:block;margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--s-low,#0e0e11);color:var(--t-1,#f4f4f5);font:12px/1.5 "Geist Mono",ui-monospace,monospace;word-break:break-all;user-select:all;-webkit-user-select:all}}
+.dgrp-list{{display:flex;flex-direction:column;gap:2px;margin:8px 0 14px}}
+details.dsec{{border:0;border-radius:4px;background:var(--s-mid,#151519);padding:0 14px;font-size:13.5px;transition:border-radius 320ms var(--spring-spatial,ease-out),margin 320ms var(--spring-spatial,ease-out),background-color 180ms var(--spring-effects,ease-out)}}
+.dgrp-list details.dsec:first-child{{border-radius:16px 16px 4px 4px}}
+.dgrp-list details.dsec:last-child{{border-radius:4px 4px 16px 16px}}
+.dgrp-list details.dsec:only-child{{border-radius:16px}}
+details.dsec[open]{{border-radius:16px!important;margin:6px 0}}
+.dgrp-list details.dsec:first-child[open]{{margin-top:0}}
+.dgrp-list details.dsec:last-child[open]{{margin-bottom:0}}
+details.dsec[open]+details.dsec{{border-top-left-radius:12px;border-top-right-radius:12px}}
+details.dsec:has(+details.dsec[open]){{border-bottom-left-radius:12px;border-bottom-right-radius:12px}}
+details.dsec summary{{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;color:var(--t-1,#f4f4f5);font-weight:580}}
+details.dsec summary::-webkit-details-marker{{display:none}}
+details.dsec summary::after{{content:"";flex:0 0 auto;width:7px;height:7px;margin-right:3px;border-right:1.5px solid var(--t-3,#71717a);border-bottom:1.5px solid var(--t-3,#71717a);transform:translateY(-2px) rotate(45deg);transition:transform 260ms var(--spring-spatial,ease-out)}}
+details.dsec[open]>summary::after{{transform:translateY(2px) rotate(-135deg)}}
+details.dsec p{{margin:2px 0 12px;font-size:13px;color:var(--t-2,#a1a1aa)}}
+details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
+@media(max-width:420px){{.bar-nav{{gap:5px}}.pill{{padding:0 8px;min-height:32px;font-size:12px}}.vtable td,.vtable th{{padding:9px 10px}}details.dsec{{padding:0 11px}}}}
+@media(prefers-reduced-motion:reduce){{.pill,details.dsec,details.dsec summary::after{{transition:none}}.pill:active{{transform:none}}}}
 </style></head><body><main>
 <nav><a href="/">← Interactive chart</a><span><a href="/lite" aria-current="page">No-JS view</a>{onion_nav}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://x.com/chartxmr" rel="noopener" target="_blank">Contact</a></span><span>© 2026 ChartXMR</span></nav>
 <div class="top-price">
-  <div><span class="big-p{" dim" if delayed else ""}">{esc(headline)}</span><span class="sub-p">{esc(secondary)}</span></div>
-  <div class="status"><span class="dot{" idle" if delayed else ""}"></span><span class="{"delayed" if delayed else ""}">{esc(status_txt)}</span>{src_warn}</div>
+  <div><span class="big-p{" dim" if delayed else ""}">{headline_html}</span><span class="sub-p">{esc(secondary)}</span></div>
+  <div class="status"><span class="status-pill {st_cls}"><span class="dot"></span><span>{esc(status_txt)}</span></span>{src_warn}</div>
 </div>
-<div class="bar-nav">{r_links}<span class="sep"></span>{u_links}<a href="{cur_url}" class="pill refresh">↻ Refresh</a></div>
+<div class="bar-nav">{r_links}{u_links}<a href="{cur_url}" class="pill refresh">↻ Refresh</a></div>
 {svg}
 {stats_line}
 {src_table}
 <div class="notice-box"><strong>Reference only. Do not trade from this price.</strong> Built only from decentralized sources (Bisq, RetoSwap, Eigenwallet and BasicSwap), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a>.</div>
 <p class="muted">The price is the average of the sources that are reporting, and each source counts equally. A source may be excluded for a period, for example when this site temporarily loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price is then derived from the remaining sources. Candles are saved from the price as it was recorded at the time, so a day when a source was unavailable reflects only the sources that were reporting. Eigenwallet offers come from its public maker list. Bisq, RetoSwap and BasicSwap offers are read directly from this site's own nodes on each network.{thor_note} This site takes no prices directly from centralized exchanges. People who post offers set their own prices, and many follow exchange prices when they do. Offers on Bisq and RetoSwap can also be set as a percentage of a market price, which those networks' own software works out from outside price data that includes exchanges. Other decentralized markets are welcome: THORChain joins once its pool qualifies, Serai is planned, and anyone can suggest a source. Not affiliated with any source listed.</p>
-<p class="muted">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes. Support in Monero:<br><span style="word-break:break-all">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</span></p>
+<p class="muted">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes. Support in Monero:<span class="xmr-well">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</span></p>
 {liq_block}
 <h2>How it works</h2>
+<div class="dgrp-list">
 <details class="dsec"><summary>How prices are read</summary><p>Each source's price is the midpoint between its best buy and best sell offer. Eigenwallet lists only sell offers, so its price is the average of its two lowest and tends to sit slightly above a midpoint. BasicSwap's price is found the same way when its buy side can't be used. Network fees, swap fees and deposits are not included. Very small offers and offers far from the rest are ignored.</p><table class="vtable"><tr><td><strong>Bisq</strong></td><td>XMR/BTC, converted to dollars.</td></tr><tr><td><strong>Eigenwallet</strong></td><td>XMR/BTC, converted to dollars.</td></tr><tr><td><strong>BasicSwap</strong></td><td>XMR/BTC, converted to dollars. Its USDT0 and USDC offers count too when there are enough of them, and its dollar price is the middle of those readings.</td></tr><tr><td><strong>RetoSwap</strong></td><td>Dollar offers directly: USD, USDT, USDC and DAI. Its XMR/BTC offers set its price in the BTC view and help set the BTC/USD rate.</td></tr><tr><td><strong>THORChain</strong></td><td>XMR/BTC from its pools, converted to dollars, once its XMR pool qualifies.</td></tr></table><p>Prices quoted in BTC are converted with a BTC/USD rate taken from RetoSwap's and Bisq's own offers, ignoring very small ones and any far from the rest. When only one of them is reporting, the rate comes from that one alone and affects every converted price. A rate older than 30 minutes is never used. Offers in dollar stablecoins count each coin as $1. The result can differ from exchange rates.</p><p>The BTC view is the average of the sources' own BTC prices, with no conversion. The <a href="https://github.com/chartxmr/chartxmr#how-the-reference-is-calculated" rel="noopener" target="_blank">exact rules</a> are published with the source code.</p></details>
 <details class="dsec"><summary>Chart history</summary><p>Daily bars from 2016 through November 30, 2026 come from Bisq's public trade history, converted to USD and smoothed, with days far out of line with their neighbours left out. December 1 and 2, 2026 have no bars. From December 3, 2026 onward, bars open at the previous close and follow the live price (a sudden jump of more than 20% counts only once it holds for several minutes), using whichever sources were reporting at the time. These bars are recorded live, one day at a time. This site knows of no public archive of these offers, so this history could not be rebuilt later.</p></details>
+</div>
 <p class="muted" style="margin-top:24px">No ads, no tracking, no accounts, no JavaScript required. Contact: <a href="https://x.com/chartxmr" rel="noopener" target="_blank">@chartxmr on X</a> or <a href="mailto:@chartxmr">@chartxmr</a>. <a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a> (AGPL-3.0).</p>
 </main></body></html>"""
 async def _serve_lite(request:Request,unit:str,rng:str):

@@ -865,12 +865,246 @@ html body #depthRows .lbar.cut.ask:not(#_):not(#__):not(#___){color:rgba(226,141
 html body #depthRows .dringw{margin-top:6px}
 html body #depthRows .dring{display:block;width:100%;max-width:460px;margin:4px auto 0;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
 html body #depthRows .dring:focus-visible{outline:1px solid #5c616b}
-html body #depthRows .dring .ev{fill:#2c3037}
-html body #depthRows .dring.sel .rg:not(.on){opacity:.28}
-html body #depthRows .dring .dr-t{font-size:24px;font-weight:600;fill:var(--pt1);font-variant-numeric:tabular-nums}
-html body #depthRows .dring .dr-s{font-size:12px;fill:var(--pt3)}
+html body #depthRows .dring .ev{fill:#25272e}
+html body #depthRows .dring.sel .rg:not(.on){opacity:.26}
+html body #depthRows .dring .dr-t{font-size:24px;font-weight:700;fill:var(--t-1);font-variant-numeric:tabular-nums}
+html body #depthRows .dring .dr-c{fill:var(--t-2);font-weight:500}
+html body #depthRows .dring .dr-u{font-size:.68em}
+html body #depthRows .dring .dr-s{font-size:12px;fill:var(--t-3)}
 html body #depthRows .kd{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--kc);vertical-align:1px}
 html body #depthRows .kd.h{background:none;box-shadow:inset 0 0 0 1.3px var(--kc)}
+@media (hover:hover){html body #depthRows .dring .rg{transition:opacity var(--dur-effects) var(--spring-effects)}html body #depthRows .dring:not(.sel):hover .rg:not(:hover){opacity:.55}html body #depthRows .dring.sel .rg:hover{opacity:.85}}
+
+/* Tonal dark surface ramp, spatial vs effects springs, connected button groups, segmented tonal lists and floating capsule toolbar. */
+:root{
+  --s-bg:#050505;--s-low:#0e0e11;--s-mid:#151519;--s-high:#1f1f24;--s-top:#28282f;
+  --t-1:#f4f4f5;--t-2:#a1a1aa;--t-3:#71717a;
+  --og:#ff944d;--og-box:rgba(255,138,61,.16);--og-hov:rgba(255,138,61,.25);
+  --k-bg:var(--s-bg);--k-s1:var(--s-mid);--k-sel:var(--s-top);--k-t1:var(--t-1);--k-t2:var(--t-2);--k-t3:var(--t-3);--k-og:var(--og);
+  --dur-spatial:380ms;--dur-fast:260ms;--dur-effects:180ms;
+  --spring-spatial:cubic-bezier(.22,1.08,.36,1);
+  --spring-effects:cubic-bezier(.2,0,0,1)
+}
+@supports(transition-timing-function:linear(0,1)){
+  :root{--spring-spatial:linear(0,.009,.035 2.1%,.141 4.9%,.723 15.9%,.938 23.7%,1.017 30.4%,1.025 35.1%,1.014 43.6%,1.003 54.4%,.999 67%,1)}
+}
+
+/* Connected button groups with resting tonal pads, press squish and active stadium morph */
+html body #timeframes .tfgrp:not(#_):not(#__):not(#___),
+html body #timeframes .tgrp:not(#_):not(#__):not(#___){display:inline-flex;align-items:center;gap:2px;padding:0;background:none!important}
+html body #timeframes .tfgrp button[data-tf]:not(#_):not(#__):not(#___):not(#____):not(#_____){
+  position:relative;z-index:1;height:32px;min-width:36px;padding:0 11px;border-radius:6px;
+  background:rgba(255,255,255,.044)!important;color:var(--t-2)!important;font-weight:530;
+  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects),font-weight var(--dur-effects) var(--spring-effects)
+}
+html body #timeframes .tfgrp button[data-tf]:first-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px 6px 6px 999px}
+html body #timeframes .tfgrp button[data-tf]:last-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:6px 999px 999px 6px}
+html body #timeframes .tfgrp button[data-tf]:active:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:8px!important;transform:scale(.96)}
+html body #timeframes .tfgrp button[data-tf].active:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px!important;color:var(--og)!important;font-weight:680;background:transparent!important}
+html body #timeframes:not(.glide) .tfgrp button[data-tf].active:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--s-top)!important}
+html body #timeframes .tf-glide:not(#_):not(#__):not(#___):not(#____){
+  z-index:0;border-radius:999px!important;background:var(--s-top)!important;
+  transition:transform var(--dur-spatial) var(--spring-spatial),width var(--dur-spatial) var(--spring-spatial),height var(--dur-spatial) var(--spring-spatial)
+}
+html body #timeframes .tf-glide.instant:not(#_):not(#__):not(#___):not(#____){transition:none!important}
+
+html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){
+  height:32px;padding:0 12px;border-radius:999px;background:var(--s-low)!important;color:var(--t-1)!important;font-weight:560;
+  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects),font-weight var(--dur-effects) var(--spring-effects)
+}
+html body #timeframes button.unit-btn:active:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:10px!important;transform:scale(.96)}
+html body #timeframes button.unit-btn.active:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--s-top)!important;color:var(--og)!important;font-weight:680}
+
+html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){
+  width:35px;height:32px;border-radius:6px;background:var(--s-low)!important;color:var(--t-2)!important;
+  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects)
+}
+html body #timeframes .tgrp #moreBtn:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px 6px 6px 999px}
+html body #timeframes .tgrp #shareBtn:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:6px 999px 999px 6px}
+html body #timeframes .tgrp:has(#drawDelete[style*="inline"]) #shareBtn:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:6px}
+html body #timeframes .tgrp #drawDelete:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:6px 999px 999px 6px;background:rgba(229,83,75,.15)!important;color:#ff8982!important}
+html body #timeframes .tgrp button.tool-btn:active:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:8px!important;transform:scale(.95)}
+html body #timeframes .tgrp #moreBtn[aria-expanded="true"]:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px!important;background:var(--s-top)!important;color:var(--og)!important}
+@media (hover:hover){
+  html body #timeframes .tfgrp button[data-tf]:not(.active):hover:not(#_):not(#__):not(#___):not(#____):not(#_____){background:rgba(255,255,255,.085)!important;color:var(--t-1)!important}
+  html body #timeframes button.unit-btn:not(.active):hover:not(#_):not(#__):not(#___):not(#____):not(#_____),
+  html body #timeframes .tgrp button.tool-btn:not([aria-expanded="true"]):not(#drawDelete):hover:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--s-high)!important;color:var(--t-1)!important}
+  html body #timeframes .tgrp #drawDelete:hover:not(#_):not(#__):not(#___):not(#____):not(#_____){background:rgba(229,83,75,.25)!important;color:#ffb0ab!important}
+}
+@media (max-width:420px){
+  html body #timeframes .tfgrp button[data-tf]:not(#_):not(#__):not(#___):not(#____):not(#_____){min-width:32px;padding:0 8px;height:31px;font-size:12.5px}
+  html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){padding:0 10px;height:31px;font-size:12.5px}
+  html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){width:33px;height:31px}
+}
+@media (max-width:355px){
+  html body #timeframes:not(#_):not(#__){gap:3px}
+  html body #timeframes .tfgrp button[data-tf]:not(#_):not(#__):not(#___):not(#____):not(#_____){min-width:27px;padding:0 6px;height:30px;font-size:12px}
+  html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){padding:0 8px;height:30px;font-size:12px}
+  html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){width:30px;height:30px}
+}
+
+/* Offer pool connected filter group */
+html body #depthRows .dseg:not(#_):not(#__):not(#___):not(#____):not(#_____){gap:2px;padding:0;margin:0 0 14px;background:none!important}
+html body #depthRows .dseg button:not(#_):not(#__):not(#___):not(#____):not(#_____){
+  border-radius:6px;background:var(--s-low)!important;color:var(--t-2);font-weight:530;
+  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects),font-weight var(--dur-effects) var(--spring-effects)
+}
+html body #depthRows .dseg button:first-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px 6px 6px 999px}
+html body #depthRows .dseg button:last-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:6px 999px 999px 6px}
+html body #depthRows .dseg button:active:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:8px!important;transform:scale(.96)}
+html body #depthRows .dseg button[aria-pressed="true"]:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px!important;background:var(--s-top)!important;color:var(--og)!important;font-weight:670}
+@media (hover:hover){
+  html body #depthRows .dseg button[aria-pressed="false"]:hover:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--s-high)!important;color:var(--t-1)}
+}
+
+/* Settings popover and connected Bars / Candles group */
+html body #timeframes .tbpop:not(#_):not(#__){background:var(--s-high)!important;border-radius:18px;padding:7px;box-shadow:0 16px 38px rgba(0,0,0,.64);animation:tbin var(--dur-fast) var(--spring-spatial)}
+html body #timeframes .tbpop .tbseg:not(#_):not(#__){gap:2px;padding:2px;background:var(--s-low)!important;border-radius:999px}
+html body #timeframes .tbpop .tbseg button:not(#_):not(#__):not(#___):not(#____):not(#_____){
+  border-radius:6px;font-weight:530;color:var(--t-2);
+  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects),font-weight var(--dur-effects) var(--spring-effects)
+}
+html body #timeframes .tbpop .tbseg button:first-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px 6px 6px 999px}
+html body #timeframes .tbpop .tbseg button:last-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:6px 999px 999px 6px}
+html body #timeframes .tbpop .tbseg button:active:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:8px!important;transform:scale(.96)}
+html body #timeframes .tbpop .tbseg button.on:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px!important;background:var(--s-top)!important;color:var(--og)!important;font-weight:670}
+html body #timeframes .tbpop .tbgo:not(#_):not(#__):not(#___){margin-top:5px;border-radius:12px;background:var(--s-low)!important;padding:0 11px;color:var(--t-1)!important;font-weight:540}
+@media (hover:hover){html body #timeframes .tbpop .tbgo:hover:not(#_):not(#__):not(#___){background:var(--s-top)!important}}
+
+/* Floating stadium capsule toolbar for drawing tools */
+html body #drawTray.drawtray:not(#_):not(#__):not(#___){
+  border-radius:999px!important;background:var(--s-high)!important;padding:5px 6px;gap:4px;
+  box-shadow:0 16px 38px rgba(0,0,0,.64);
+  transition:opacity var(--dur-effects) var(--spring-effects),transform var(--dur-fast) var(--spring-spatial),visibility 0s linear 0s
+}
+html body #drawTray.drawtray[hidden]:not(#_):not(#__):not(#___){
+  transition:opacity var(--dur-effects) var(--spring-effects),transform var(--dur-fast) var(--spring-effects),visibility 0s linear var(--dur-fast)
+}
+html body #drawTray button.tool-btn:not(#_):not(#__):not(#___):not(#____){
+  width:38px;height:38px;border-radius:999px!important;background:transparent!important;color:var(--t-1);
+  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects)
+}
+html body #drawTray button.tool-btn:active:not(#_):not(#__):not(#___):not(#____){border-radius:11px!important;transform:scale(.94)}
+html body #drawTray button.tool-btn.active:not(#_):not(#__):not(#___):not(#____){border-radius:12px!important;background:var(--og-box)!important;color:var(--og)!important}
+html body #drawTray .trayx:not(#_):not(#__):not(#___){width:36px;height:36px;border-radius:999px!important;margin-left:2px;background:rgba(255,255,255,.05)!important;color:var(--t-2)}
+@media (hover:hover){
+  html body #drawTray button.tool-btn:not(.active):hover:not(#_):not(#__):not(#___):not(#____){background:rgba(255,255,255,.08)!important;color:#fff}
+  html body #drawTray .trayx:hover:not(#_):not(#__):not(#___){background:rgba(255,255,255,.11)!important;color:#fff}
+}
+
+/* Price currency de-emphasis, tonal status badge and segmented price menu */
+html body #price .pcur{color:currentColor;opacity:.58;font-weight:500}
+html body #price .pcur.u{font-size:.64em;letter-spacing:-.01em}
+html body #priceBtn .plive:not(#_):not(#__):not(#___):not(#____):not(#_____){
+  padding:3px 8px 3px 6px!important;border-radius:999px!important;gap:5px;line-height:1!important;
+  background:rgba(255,255,255,.06)!important;
+  transition:background-color var(--dur-effects) var(--spring-effects)
+}
+html body #priceBtn .plive.ok:not(#_):not(#__):not(#___):not(#____):not(#_____){background:rgba(63,174,132,.14)!important}
+html body #priceBtn .plive.ok .plv:not(#_):not(#__):not(#___):not(#____){color:#7ee2b8!important;font-weight:580}
+html body #priceBtn .plive.warn:not(#_):not(#__):not(#___):not(#____):not(#_____){background:rgba(201,162,39,.16)!important}
+html body #priceBtn .plive.warn .plv:not(#_):not(#__):not(#___):not(#____){color:#ecc965!important;font-weight:600}
+html body #priceBtn .plive.idle .plv:not(#_):not(#__):not(#___):not(#____){color:var(--t-2)!important}
+
+html body #srcMenu:not(#_):not(#__):not(#___):not(#____){
+  left:clamp(4px,1.2vw,10px);background:var(--s-low)!important;border-radius:20px;padding:5px;
+  box-shadow:0 16px 40px rgba(0,0,0,.64);
+  transition:opacity var(--dur-effects) var(--spring-effects),transform var(--dur-fast) var(--spring-spatial),visibility 0s linear 0s
+}
+html body #srcMenu[hidden]:not(#_):not(#__):not(#___):not(#____){
+  transition:opacity var(--dur-effects) var(--spring-effects),transform var(--dur-fast) var(--spring-effects),visibility 0s linear var(--dur-fast)
+}
+html body #srcMenu > *:not(#_):not(#__){background:var(--s-mid);border-radius:4px;padding:11px 14px 11px 12px}
+html body #srcMenu > * + *:not(#_):not(#__){margin-top:2px}
+html body #srcMenu > :first-child:not(#_):not(#__){border-top-left-radius:15px;border-top-right-radius:15px}
+html body #srcMenu > :last-child:not(#_):not(#__){border-bottom-left-radius:15px;border-bottom-right-radius:15px}
+
+/* Tonal dock for Offer pool bar and spatial spring sheets */
+html body #depthBar:not(#_):not(#__):not(#___):not(#____){
+  height:42px;padding:0 14px;border-radius:14px!important;background:var(--s-low)!important;
+  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects)
+}
+html body #depthBar:active:not(#_):not(#__):not(#___):not(#____){border-radius:10px!important;transform:scale(.992)}
+html body #depthBar[aria-expanded="true"]:not(#_):not(#__):not(#___):not(#____){background:var(--s-mid)!important}
+@media (hover:hover){html body #depthBar:hover:not(#_):not(#__):not(#___):not(#____){background:var(--s-mid)!important}}
+html body #depthPane:not(#_):not(#__):not(#___){transition:transform var(--dur-spatial) var(--spring-spatial),visibility 0s linear 0s}
+html body #depthPane.off:not(#_):not(#__):not(#___){transition:transform 240ms var(--spring-effects),visibility 0s linear 240ms}
+html body #depthPane.drag:not(#_):not(#__):not(#___){transition:none!important}
+html body #depthRows details.dmore:not(#_):not(#__){background:var(--s-mid);border-radius:16px;padding:0 14px;margin:14px 0 0}
+
+/* About, Terms/Privacy and Status: 5-step tonal card, segmented accordions and warm-neutral links */
+html body #infoPanel:not(#_):not(#__){transition:opacity 200ms var(--spring-effects),visibility 0s linear 280ms}
+html body #infoPanel.open:not(#_):not(#__){transition:opacity 200ms var(--spring-effects),visibility 0s}
+html body #infoCard:not(#_):not(#__):not(#___){
+  --pbg:var(--s-mid);--praise:var(--s-high);
+  background:var(--s-mid)!important;border-radius:22px;
+  transition:transform var(--dur-spatial) var(--spring-spatial)
+}
+html body #infoCard > div:first-child:not(#_):not(#__):not(#___){background:var(--s-mid)}
+@media (max-width:600px){html body #infoCard:not(#_):not(#__):not(#___){border-radius:20px 20px 0 0}html body #infoCard.dragging:not(#_):not(#__):not(#___){transition:none!important}}
+html body #infoCard .more:not(#_){display:flex;flex-direction:column;gap:2px;margin-top:6px}
+html body #infoCard .more > details:not(#_):not(#__){
+  background:var(--s-high);border-radius:4px;padding:0 14px;
+  transition:border-radius var(--dur-spatial) var(--spring-spatial),margin var(--dur-spatial) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects)
+}
+html body #infoCard .more > details:first-child:not(#_):not(#__){border-radius:16px 16px 4px 4px}
+html body #infoCard .more > details:last-child:not(#_):not(#__){border-radius:4px 4px 16px 16px}
+html body #infoCard .more > details:only-child:not(#_):not(#__){border-radius:16px}
+html body #infoCard .more > details[open]:not(#_):not(#__){border-radius:16px!important;margin:6px 0;background:#222228}
+html body #infoCard .more > details:first-child[open]:not(#_):not(#__){margin-top:0}
+html body #infoCard .more > details:last-child[open]:not(#_):not(#__){margin-bottom:0}
+html body #infoCard .more > details[open] + details:not(#_):not(#__){border-top-left-radius:12px;border-top-right-radius:12px}
+html body #infoCard .more > details:has(+ details[open]):not(#_):not(#__){border-bottom-left-radius:12px;border-bottom-right-radius:12px}
+html body #infoCard summary:not(#_):not(#__)::after,html body #depthPane summary:not(#_)::after{transition:transform var(--dur-fast) var(--spring-spatial)}
+html body #infoCard .eras:not(#_){display:flex;flex-direction:column;gap:2px;margin:10px 0 14px}
+html body #infoCard .era:not(#_){background:rgba(255,255,255,.035);padding:8px 11px;border-radius:4px}
+html body #infoCard .era:first-child:not(#_){border-radius:12px 12px 4px 4px}
+html body #infoCard .era:last-child:not(#_){border-radius:4px 4px 12px 12px}
+@media (max-width:390px){html body #infoCard .era:not(#_){grid-template-columns:82px 1fr;gap:10px}}
+html body #statusRows .st-tbl.st-24:not(#_){display:flex;flex-direction:column;gap:2px}
+html body #statusRows .st-tbl.st-24 .st-src:not(#_):not(#__):not(#___):not(#____){background:var(--s-high);padding:11px 13px;border-radius:4px}
+html body #statusRows .st-tbl.st-24 .st-src:first-child:not(#_):not(#__):not(#___):not(#____){border-radius:14px 14px 4px 4px}
+html body #statusRows .st-tbl.st-24 .st-src:last-child:not(#_):not(#__):not(#___):not(#____){border-radius:4px 4px 14px 14px}
+html body #legalRows a:not(#_):not(#__),html body #infoCard .short a:not(#_),html body #infoCard .fine a:not(#_){color:var(--t-1);text-decoration:underline;text-decoration-color:rgba(255,148,77,.5);text-underline-offset:3px}
+@media (hover:hover){html body #legalRows a:hover:not(#_):not(#__),html body #infoCard .short a:hover:not(#_),html body #infoCard .fine a:hover:not(#_){color:#fff;text-decoration-color:var(--og)}}
+
+/* First-visit notice, Support and Share dialogs */
+html body #ack:not(#_):not(#__){bottom:calc(env(safe-area-inset-bottom,0px) + 82px);background:var(--s-high)!important;border-radius:18px;padding:12px 14px;box-shadow:0 16px 40px rgba(0,0,0,.68);color:var(--t-2)}
+html body #ack a:not(#_){color:var(--t-1);text-decoration-color:rgba(255,148,77,.5);text-underline-offset:3px}
+html body #ackOk:not(#_):not(#__){border-radius:999px;background:var(--og-box)!important;color:#ff9b57!important;font-weight:660;padding:0 18px;transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects)}
+html body #ackOk:active:not(#_):not(#__){border-radius:11px!important;transform:scale(.96)}
+html body #supCard:not(#_){background:var(--s-mid)!important;border-radius:22px;padding:20px;box-shadow:0 20px 48px rgba(0,0,0,.7);animation:prise var(--dur-spatial) var(--spring-spatial)}
+html body #supCard .supaddr:not(#_){background:var(--s-low)!important;border-radius:14px;padding:12px 14px;font-family:var(--mono)!important;font-size:12px;color:var(--t-1)}
+html body #supCopy:not(#_){display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:999px;background:var(--og-box)!important;color:#ff9b57!important;font:660 14.5px "Geist",system-ui,sans-serif;transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects)}
+html body #supCopy:active:not(#_){border-radius:12px!important;transform:scale(.97)}
+html body #supCopy.ok .ck{stroke-dasharray:22;stroke-dashoffset:22;animation:ckdraw .3s ease-out forwards}
+html body .shv-card:not(#_):not(#__){background:var(--s-mid);padding:16px;border-radius:22px;box-shadow:0 20px 48px rgba(0,0,0,.7);animation:prise var(--dur-spatial) var(--spring-spatial)}
+html body .shv-go:not(#_):not(#__):not(#___){background:var(--og-box)!important;color:#ff9b57!important;transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects)}
+html body .shv-go:active:not(#_):not(#__):not(#___){border-radius:12px!important;transform:scale(.97)}
+@media (hover:hover){
+  html body #ackOk:hover:not(#_):not(#__),html body #supCopy:hover:not(#_),html body .shv-go:hover:not(#_):not(#__):not(#___){background:var(--og-hov)!important;color:#ffb07a!important}
+}
+@media (prefers-reduced-motion:reduce){
+  html body #timeframes .tfgrp button[data-tf]:not(#_):not(#__):not(#___):not(#____):not(#_____),
+  html body #timeframes .tf-glide:not(#_):not(#__):not(#___):not(#____),
+  html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____),
+  html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____),
+  html body #depthRows .dseg button:not(#_):not(#__):not(#___):not(#____):not(#_____),
+  html body #timeframes .tbpop .tbseg button:not(#_):not(#__):not(#___):not(#____):not(#_____),
+  html body #drawTray.drawtray:not(#_):not(#__):not(#___),
+  html body #drawTray button.tool-btn:not(#_):not(#__):not(#___):not(#____),
+  html body #srcMenu:not(#_):not(#__):not(#___):not(#____),
+  html body #depthBar:not(#_):not(#__):not(#___):not(#____),
+  html body #depthPane:not(#_):not(#__):not(#___),
+  html body #infoPanel:not(#_):not(#__),
+  html body #infoCard:not(#_):not(#__):not(#___),
+  html body #infoCard .more > details:not(#_):not(#__),
+  html body #infoCard summary:not(#_):not(#__)::after,
+  html body #ackOk:not(#_):not(#__),
+  html body #supCopy:not(#_),
+  html body .shv-go:not(#_):not(#__):not(#___){transition:none!important;animation:none!important}
+  html body #supCard:not(#_),html body .shv-card:not(#_):not(#__),html body #supCopy.ok .ck{animation:none!important;stroke-dashoffset:0}
+}
 </style></head><body>
 <header><h1 class="brand"><span class="sr">ChartXMR</span><img class="mark" src="/logo-mark.png?v=12" alt="" width="50" height="52"></h1><div class="livebox"><span id="livePulse" class="live-dot idle" aria-hidden="true"></span><span id="updated">Connecting…</span><button id="srcWarn" class="src-warn" type="button" style="display:none"></button></div><div class="hdr-btns"><button id="depthBtn" type="button" aria-label="Offer pool" title="Depth" aria-expanded="true" aria-controls="depthPane"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7h4"/><path d="M5 11h7"/><path d="M9 15h3"/><path d="M12 9h4"/><path d="M12 13h7"/><path d="M12 17h3"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Depth</span><span class="dsp" aria-hidden="true"></span></button><a id="statusLink" href="/#status" aria-expanded="false" aria-controls="infoPanel" title="Source status" aria-label="Source status: readings received from each source"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-6-16-3 8H2"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Status</span></a><button id="infoBtn" type="button" aria-label="About this chart and how the price is made" title="About" aria-expanded="false" aria-controls="infoPanel"><span class="ico"><svg class="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">About</span></button></div></header>
 <div class="controls" id="timeframes"><div id="tbPop" class="tbpop" hidden role="menu"><div class="tbrow"><span>Chart</span><span class="tbseg"><button type="button" data-v="bars">Bars</button><button type="button" data-v="candles">Candles</button></span></div><button type="button" class="tbgo" data-k="draw">Drawing tools</button></div><span class="tfgrp" role="group" aria-label="Time frame"><button data-tf="D">1D</button><button data-tf="W">1W</button><button data-tf="M">1M</button><button data-tf="Q">3M</button><button data-tf="Y">1Y</button></span><button id="unitBtn" class="unit-btn" title="Switch between USD and BTC" aria-label="Price unit">USD</button><span class="tgrp"><button id="styleBtn" class="tool-btn style-btn" title="Switch between bars and candles" aria-label="Chart style: bars"></button><span class="tsep"></span><button id="toolsBtn" class="tool-btn" type="button" title="Drawing tools" aria-label="Drawing tools" aria-expanded="false" aria-controls="drawTray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/></svg></button><button id="moreBtn" class="tool-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Chart style and drawing tools" title="Chart style and drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2.2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2.2"/></svg></button><button id="shareBtn" class="tool-btn" type="button" aria-label="Share chart as an image" title="Share chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button><button id="drawDelete" class="tool-btn" title="Delete selected drawing" aria-label="Delete selected drawing" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></span><span class="hint" id="hint">Drag to pan · pinch or scroll to zoom</span><div id="ohlcLabel" class="ohlc-label"><span><span class="k">O</span><span class="v" id="ohlcOpen">—</span></span><span><span class="k">H</span><span class="v" id="ohlcHigh">—</span></span><span><span class="k">L</span><span class="v" id="ohlcLow">—</span></span><span><span class="k">C</span><span class="v" id="ohlcClose">—</span></span><span><span class="v chg" id="ohlcChg"></span></span></div></div>
@@ -930,6 +1164,7 @@ const fxNow=()=>isFiat()?Number((FX[CUR()]||{}).rate):1;
 const fmt=v=>{const r=fxNow();return v==null||!Number.isFinite(v)||!(r>0)?'—':fmtCur(v*r)}
 // Chart and About panel prices follow the selected unit (USD or BTC).
 const fmtP=v=>unit==='btc'?(v==null||!Number.isFinite(v)?'—':v.toFixed(6)+' BTC'):fmtCur(v);
+const fmtPriceHtml=v=>{if(v==null||!Number.isFinite(v))return '—';if(unit==='btc')return v.toFixed(6)+'<span class="pcur u"> BTC</span>';try{return new Intl.NumberFormat(undefined,{style:'currency',currency:CUR(),maximumFractionDigits:2}).formatToParts(v).map(p=>p.type==='currency'||p.type==='literal'?'<span class="pcur">'+esc(p.value)+'</span>':esc(p.value)).join('')}catch(e){return '<span class="pcur">$</span>'+esc(v.toFixed(2))}};
 const num2=v=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
 const parseTime=v=>{if(v==null)return null;const t=Date.parse(v);return Number.isFinite(t)?t:null;};
 function quoteUsd(x){if(x.mid_usd!=null)return x.mid_usd;if(x.pair!=="XMR/USD")return null;const ex=x.extra||{};if(x.bid!=null&&x.ask!=null){if(Number(x.ask)>=Number(x.bid))return (Number(x.bid)+Number(x.ask))/2;return ex.validated_midpoint?x.last:null;}return x.mid??x.last??x.bid??x.ask;}
@@ -1359,7 +1594,7 @@ function depthCentre(lad){lad=lad||document.querySelector('#depthRows .dlad');if
 window.__depthCentre=()=>{DEPTH_ST.centre=true;let n=0;const go=()=>{if(depthCentre())DEPTH_ST.centre=false;else if(DEPTH_ST.centre&&++n<40)requestAnimationFrame(go)};go()};
 // Dec 19 2026: Haveno is shown as RetoSwap (the network we read); "Haveno" stays the internal key.
 const SRCN=n=>n==="Haveno"?"RetoSwap":n;
-const DCOL={Bisq:"#CFE4FA",Haveno:"#8DBFF2",BasicSwap:"#4F93DE",Eigenwallet:"#2B66B3",THORChain:"#1C4680",Morphit:"#B9D3EE"};
+const DCOL={Bisq:"#D6E8FC",Haveno:"#82B8F0",BasicSwap:"#4E93E0",Eigenwallet:"#3B78C8",THORChain:"#2D5FA4",Morphit:"#B0D0F5"};
 const DRING={cx:190,cy:190,r0:62,max:184};
 // Dec 18 2026: the ladder is replaced by a ring. One ring per row_pct of distance from the midpoint (both sides together); dots in a ring are that distance's offers, coloured by source in blues, and each dot is the same amount of XMR in every ring. Eigenwallet's "up to" sizes are outlined dots.
 function depthRing(d,names,on,rowsN,cv,cl){
@@ -1377,8 +1612,9 @@ function depthRing(d,names,on,rowsN,cv,cl){
     for(let j=0;j<cap;j++){const a=-Math.PI/2+2*Math.PI*j/cap,x=(DRING.cx+R*Math.cos(a)).toFixed(1),y=(DRING.cy+R*Math.sin(a)).toFixed(1),p=seq[j];
       g+=!p?`<circle cx="${x}" cy="${y}" r="1" class="ev"/>`:p[1]?`<circle cx="${x}" cy="${y}" r="1.7" fill="none" stroke="${DCOL[p[0]]||'#8DBFF2'}" stroke-width="1.2"/>`:`<circle cx="${x}" cy="${y}" r="2.2" fill="${DCOL[p[0]]||'#8DBFF2'}"/>`}
     h+=g+'</g>'}
-  const reach=+(rowsN*d.row_pct).toFixed(1);
-  return `<svg class="dring${DEPTH_ST.row!=null?' sel':''}" viewBox="0 0 380 380" role="group" tabindex="0" aria-label="Offers by distance from the midpoint. Arrow keys move between rings.">${h}<text class="dr-t" x="190" y="196" text-anchor="middle" style="font-size:${String(cv).length<=8?30:String(cv).length<=10?24:17}px">${esc(cv)}</text><text class="dr-s" x="190" y="219" text-anchor="middle">${esc(cl)}</text></svg>`}
+  const sCv=String(cv||''),isBtc=/ BTC$/.test(sCv),cHtml=isBtc?`${esc(sCv.slice(0,-4))}<tspan class="dr-c dr-u"> BTC</tspan>`:sCv.charAt(0)==='$'?`<tspan class="dr-c">$</tspan>${esc(sCv.slice(1))}`:esc(sCv);
+  const cFs=isBtc?19:(sCv.length<=8?30:sCv.length<=10?24:17);
+  return `<svg class="dring${DEPTH_ST.row!=null?' sel':''}" viewBox="0 0 380 380" role="group" tabindex="0" aria-label="Offers by distance from the midpoint. Arrow keys move between rings.">${h}<text class="dr-t" x="190" y="196" text-anchor="middle" style="font-size:${cFs}px">${cHtml}</text><text class="dr-s" x="190" y="219" text-anchor="middle">${esc(cl)}</text></svg>`}
 function depthRingPick(svg,cx,cy,rowsN){const bb=svg.getBoundingClientRect();if(!bb.width)return null;const k=380/bb.width,x=(cx-bb.left)*k-DRING.cx,y=(cy-bb.top)*k-DRING.cy,rad=Math.hypot(x,y),gap=Math.min(12.4,(DRING.max-DRING.r0)/Math.max(1,rowsN)),i=Math.round((rad-DRING.r0)/gap);return i>=0&&i<rowsN?i:null}
 function depthReadout(d,names){const r=DEPTH_ST.row;if(r==null)return 'Each ring is '+(Number(d.row_pct)||0.5)+'% farther from the midpoint, closest in the center. Fuller rings have more liquidity listed. Tap one for details.';
   const lo=(r*d.row_pct).toFixed(1),hi=((r+1)*d.row_pct).toFixed(1),pick=DEPTH_ST.hl.size?names.filter(n=>DEPTH_ST.hl.has(n)):names;
@@ -1473,7 +1709,7 @@ async function refresh(){if(refreshInFlight)return;refreshInFlight=true;try{awai
 // Pi readings count from when the Pi's upload arrived (received_at), the site's own reads from when it read the
 // source, never from when this browser fetched the copy, so a cached copy can't look fresher than it is.
 function readingTimes(q){const m={};for(const x of (q&&q.quotes)||[]){if(!x||x.status!=='ok'||!(Number(x.last)>0))continue;const ex=x.extra||{},t=parseTime(ex.received_at||ex.supabase_observed_at||x.timestamp);if(t!=null)m[String(x.provider)]=t}window.__readAt=m;if(window.__stTick)window.__stTick();if(window.__plivePaint)window.__plivePaint()}
-async function refreshOnce(){let quoteOk=false;const u0=unit;try{const q=await fetch('/quotes',{cache:'default'}).then(r=>{if(!r.ok)throw new Error('quotes HTTP '+r.status);return r.json()});if(u0!==unit)return;const b=q.benchmark||{};FX=b.fx||{};if(isFiat()&&!(fxNow()>0)){setUnit('usd');return}{const n=(b.sources||[]).length,tot=4+['THORChain','Morphit'].filter(p=>(q.quotes||[]).some(x=>x&&x.provider===p)).length,w=$('srcWarn');if(w){if(n>0&&n<tot){w.textContent=n+' of '+tot+' sources';w.title='Only '+n+' of the '+tot+' sources are reporting right now, so the price is based on fewer sources than usual. Tap for details.';w.setAttribute('aria-label',w.title);w.style.display='none'}else w.style.display='none'}window.srcPartial=n>0&&n<tot;{const dp=$('livePulse');if(dp){dp.title=window.srcPartial?n+' of '+tot+' sources reporting right now (details in About)':'';updateAge()}}}const next=Number(unit==='btc'?b.price_btc:isFiat()?(FX[CUR()]||{}).price:b.price);if(Number.isFinite(next)&&next>0){livePrice=next;trackLivePrice(next);build()}$('price').textContent=(Number.isFinite(next)&&next>0)?fmtP(next):'—';const pb=Number(b.price_btc);let stamp=parseTime(q.bridge_latest);for(const x of q.quotes||[]){const t=parseTime((x.extra||{}).received_at);if(t!=null&&(stamp==null||t>stamp))stamp=t;}if(stamp!=null&&(bridgeLatest==null||stamp>bridgeLatest))bridgeLatest=stamp;feedOk=true;updateAge();renderHeartbeat(q);renderInfo(q);renderSrcMenu(q);renderDepth(q);readingTimes(q);quoteOk=true}catch(e){feedOk=false;updateAge()}if(!raw.length||Date.now()-candlesAt>CANDLE_REFRESH_MS||new Date().getUTCDate()!==candlesDay)try{const h=await fetch('/candles?limit=10000'+(unit==='usd'?'':'&unit='+unit),{cache:'default'}).then(r=>{if(!r.ok)throw new Error('candles HTTP '+r.status);return r.json()});if(u0!==unit)return;raw=h.candles||[];liveDay=null;{const f=raw.find(x=>x.source&&!String(x.source).startsWith('Bisq historical'));LIVE_START=f?Math.floor(Date.parse(f.ts)/1000):null}candlesAt=Date.now();candlesDay=new Date().getUTCDate();build()}catch(e){if(raw.length)return;if(!quoteOk){feedOk=false;updateAge()}}}
+async function refreshOnce(){let quoteOk=false;const u0=unit;try{const q=await fetch('/quotes',{cache:'default'}).then(r=>{if(!r.ok)throw new Error('quotes HTTP '+r.status);return r.json()});if(u0!==unit)return;const b=q.benchmark||{};FX=b.fx||{};if(isFiat()&&!(fxNow()>0)){setUnit('usd');return}{const n=(b.sources||[]).length,tot=4+['THORChain','Morphit'].filter(p=>(q.quotes||[]).some(x=>x&&x.provider===p)).length,w=$('srcWarn');if(w){if(n>0&&n<tot){w.textContent=n+' of '+tot+' sources';w.title='Only '+n+' of the '+tot+' sources are reporting right now, so the price is based on fewer sources than usual. Tap for details.';w.setAttribute('aria-label',w.title);w.style.display='none'}else w.style.display='none'}window.srcPartial=n>0&&n<tot;{const dp=$('livePulse');if(dp){dp.title=window.srcPartial?n+' of '+tot+' sources reporting right now (details in About)':'';updateAge()}}}const next=Number(unit==='btc'?b.price_btc:isFiat()?(FX[CUR()]||{}).price:b.price);if(Number.isFinite(next)&&next>0){livePrice=next;trackLivePrice(next);build()}{const ph=(Number.isFinite(next)&&next>0)?fmtPriceHtml(next):'—',pe=$('price');if(pe&&pe.innerHTML!==ph)pe.innerHTML=ph}const pb=Number(b.price_btc);let stamp=parseTime(q.bridge_latest);for(const x of q.quotes||[]){const t=parseTime((x.extra||{}).received_at);if(t!=null&&(stamp==null||t>stamp))stamp=t;}if(stamp!=null&&(bridgeLatest==null||stamp>bridgeLatest))bridgeLatest=stamp;feedOk=true;updateAge();renderHeartbeat(q);renderInfo(q);renderSrcMenu(q);renderDepth(q);readingTimes(q);quoteOk=true}catch(e){feedOk=false;updateAge()}if(!raw.length||Date.now()-candlesAt>CANDLE_REFRESH_MS||new Date().getUTCDate()!==candlesDay)try{const h=await fetch('/candles?limit=10000'+(unit==='usd'?'':'&unit='+unit),{cache:'default'}).then(r=>{if(!r.ok)throw new Error('candles HTTP '+r.status);return r.json()});if(u0!==unit)return;raw=h.candles||[];liveDay=null;{const f=raw.find(x=>x.source&&!String(x.source).startsWith('Bisq historical'));LIVE_START=f?Math.floor(Date.parse(f.ts)/1000):null}candlesAt=Date.now();candlesDay=new Date().getUTCDate();build()}catch(e){if(raw.length)return;if(!quoteOk){feedOk=false;updateAge()}}}
 function applyUnitFormat(){try{const pe=$('price');if(pe)pe.dataset.pair='XMR / '+unit.toUpperCase()}catch(e){}try{series.applyOptions({priceFormat:unit==='btc'?{type:'price',precision:6,minMove:0.000001}:{type:'price',precision:2,minMove:0.01}})}catch(e){}const b=$('unitBtn');if(b){b.textContent=unit.toUpperCase();b.classList.toggle('active',unit!=='usd')}}
 const STYLE_ICON={bars:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16"/><path d="M4 8h3"/><path d="M7 15h3"/><path d="M17 3v17"/><path d="M14 16h3"/><path d="M17 8h3"/></svg>',candles:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v4"/><rect width="4" height="8" x="6" y="7" rx="1"/><path d="M8 15v5"/><path d="M16 4v3"/><rect width="4" height="9" x="14" y="7" rx="1"/><path d="M16 16v4"/></svg>'};
 function applyChartStyle(){const b=$('styleBtn');if(b){b.innerHTML=STYLE_ICON[chartStyle];b.setAttribute('aria-label','Chart style: '+chartStyle);b.title=chartStyle==='candles'?'Candles (tap for bars)':'Bars (tap for candles)'}zoneSig='';try{series&&series.applyOptions({color:BAR_COLOR})}catch(e){}}
@@ -1493,7 +1729,7 @@ init();syncDrawUi();requestAnimationFrame(drawTick);updateAge();refresh();schedu
 // Shown until agreed, and again whenever the Terms or Privacy text changes: the server fills in a hash of both pages.
 const TERMS_VERSION=(v=>v.indexOf("POLICY_VERSION")<0?v:"2026-12-09")("__POLICY_VERSION__");try{if(localStorage.getItem("xmr_ack")!==TERMS_VERSION)$("ack").style.display="flex"}catch(e){$("ack").style.display="flex"}$("ackOk").addEventListener("click",()=>{$("ack").style.display="none";try{localStorage.setItem("xmr_ack",TERMS_VERSION)}catch(e){}});
 ;try{localStorage.removeItem("xmr_seen")}catch(e){}  // leftover from a removed visit counter
-</script><script>(()=>{const btn=document.getElementById('toolsBtn'),tray=document.getElementById('drawTray');if(!btn||!tray)return;function place(){if(tray.hidden)return;const mb=document.getElementById('moreBtn'),r=(mb&&mb.offsetParent?mb:btn).getBoundingClientRect(),w=tray.offsetWidth,vw=document.documentElement.clientWidth,m=8;let left=mb&&mb.offsetParent?r.right-w:r.left+r.width/2-w/2;left=Math.max(m,Math.min(left,vw-w-m));tray.style.left=left+'px';tray.style.top=(r.bottom+6)+'px'}function sync(){const open=!tray.hidden;btn.classList.toggle('open',open);btn.setAttribute('aria-expanded',open?'true':'false');btn.classList.toggle('busy',!!tray.querySelector('.tool-btn.active'))}function setOpen(o){tray.hidden=!o;if(o)place();else if(typeof mode!=='undefined'&&mode&&typeof setMode==='function')setMode(null);sync()}btn.addEventListener('click',e=>{e.stopPropagation();setOpen(tray.hidden)});['infoBtn','srcWarn'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',()=>{if(!tray.hidden)setOpen(false)})});new MutationObserver(sync).observe(tray,{subtree:true,attributes:true,attributeFilter:['class']});window.addEventListener('resize',place);window.addEventListener('orientationchange',()=>setTimeout(place,150));if(window.visualViewport)visualViewport.addEventListener('resize',place);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tray.hidden&&!(typeof mode!=='undefined'&&mode))setOpen(false)});document.addEventListener('pointerdown',e=>{if(tray.hidden||tray.contains(e.target)||btn.contains(e.target)||(typeof mode!=='undefined'&&mode))return;setOpen(false)},true)})();</script><script>(()=>{const btn=document.getElementById('priceBtn'),menu=document.getElementById('srcMenu');if(!btn||!menu)return;
+</script><script>(()=>{const btn=document.getElementById('toolsBtn'),tray=document.getElementById('drawTray');if(!btn||!tray)return;function place(){if(tray.hidden)return;const mb=document.getElementById('moreBtn'),anc=mb&&mb.offsetParent?(mb.parentElement||mb):btn,r=anc.getBoundingClientRect(),w=tray.offsetWidth,vw=document.documentElement.clientWidth,m=8;let left=mb&&mb.offsetParent?r.right-w:r.left+r.width/2-w/2;left=Math.max(m,Math.min(left,vw-w-m));tray.style.left=left+'px';tray.style.top=(r.bottom+6)+'px'}function sync(){const open=!tray.hidden;btn.classList.toggle('open',open);btn.setAttribute('aria-expanded',open?'true':'false');btn.classList.toggle('busy',!!tray.querySelector('.tool-btn.active'))}function setOpen(o){tray.hidden=!o;if(o)place();else if(typeof mode!=='undefined'&&mode&&typeof setMode==='function')setMode(null);sync()}btn.addEventListener('click',e=>{e.stopPropagation();setOpen(tray.hidden)});['infoBtn','srcWarn'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',()=>{if(!tray.hidden)setOpen(false)})});new MutationObserver(sync).observe(tray,{subtree:true,attributes:true,attributeFilter:['class']});window.addEventListener('resize',place);window.addEventListener('orientationchange',()=>setTimeout(place,150));if(window.visualViewport)visualViewport.addEventListener('resize',place);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tray.hidden&&!(typeof mode!=='undefined'&&mode))setOpen(false)});document.addEventListener('pointerdown',e=>{if(tray.hidden||tray.contains(e.target)||btn.contains(e.target)||(typeof mode!=='undefined'&&mode))return;setOpen(false)},true)})();</script><script>(()=>{const btn=document.getElementById('priceBtn'),menu=document.getElementById('srcMenu');if(!btn||!menu)return;
 function place(){menu.style.top=(btn.offsetTop+btn.offsetHeight+4)+'px'}
 function setOpen(o){if(o&&!menu.childElementCount)return;menu.hidden=!o;btn.setAttribute('aria-expanded',o?'true':'false');if(o)place()}
 btn.addEventListener('click',()=>setOpen(menu.hidden));
@@ -1812,18 +2048,20 @@ setInterval(pc,1500);
   // Dec 19 2026: "Support" in the footer with the ticker's Monero icon; opens the address with a copy button.
   const p=document.getElementById('supPanel'),l=document.getElementById('fSupport'),b=document.getElementById('supCopy'),x=document.getElementById('supClose'),a=document.getElementById('supAddr');
   if(!p||!l)return;
-  let back=null;
-  const open=()=>{back=document.activeElement;p.hidden=false;b.textContent='Copy address';document.getElementById('supCard').focus()};
-  const close=()=>{p.hidden=true;if(location.hash==='#support')history.replaceState(null,'',location.pathname+location.search);if(back&&back.focus)back.focus()};
+  let back=null,resetT=null;
+  const open=()=>{back=document.activeElement;p.hidden=false;clearTimeout(resetT);b.classList.remove('ok');b.textContent='Copy address';document.getElementById('supCard').focus()};
+  const close=()=>{p.hidden=true;clearTimeout(resetT);if(location.hash==='#support')history.replaceState(null,'',location.pathname+location.search);if(back&&back.focus)back.focus()};
   l.addEventListener('click',e=>{e.preventDefault();open()});
   x.addEventListener('click',close);
   p.addEventListener('click',e=>{if(e.target===p)close()});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!p.hidden)close()});
+  document.addEventListener('keydown',e=>{if(p.hidden)return;if(e.key==='Escape'){close();return}if(e.key==='Tab'){const f=[x,b].filter(el=>el&&el.offsetParent!==null);if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&(i<0||i===f.length-1)){e.preventDefault();f[0].focus()}}});
   b.addEventListener('click',async()=>{
     const v=a.textContent.trim();let ok=false;
     try{await navigator.clipboard.writeText(v);ok=true}catch(err){}
     if(!ok){try{const r=document.createRange();r.selectNodeContents(a);const s=getSelection();s.removeAllRanges();s.addRange(r);ok=document.execCommand('copy')}catch(err){}}
-    b.textContent=ok?'Copied':'Select the address above to copy';
+    clearTimeout(resetT);
+    if(ok){b.classList.add('ok');b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ck" d="M5 12.5l4.5 4.5L19 7.5"/></svg>Copied';resetT=setTimeout(()=>{b.classList.remove('ok');b.textContent='Copy address'},1800)}
+    else b.textContent='Select the address above to copy';
   });
   if(location.hash==='#support')open();
   addEventListener('hashchange',()=>{if(location.hash==='#support'&&p.hidden)open()});
