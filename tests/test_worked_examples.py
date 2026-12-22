@@ -38,6 +38,14 @@ def test_bisq():
     # BTC/USD: middle of the median buy (44,000) and the median sell (46,000).
     usd = [o("USD", "BUY", p, 1) for p in (43000, 44000, 45000)] + [o("USD", "SELL", p, 1) for p in (45500, 46000, 47000)]
     assert r.btc_usd_mid(r.market_book(usd, "USD")) == pytest.approx(45000)
+    # Tiny sells at a markup and an absurd price don't move it.
+    extra = [o("USD", "SELL", p, .001) for p in (50000, 51000, 52000, 53000)] + [o("USD", "BUY", 400000, 1)]
+    assert r.btc_usd_mid(r.market_book(usd + extra, "USD")) == pytest.approx(45000)
+    # With too few larger sells, the small ones still count: median of 45,500 / 46,000 / 50,000.
+    thin = usd[:5] + [o("USD", "SELL", 50000, .001)]
+    assert r.btc_usd_mid(r.market_book(thin, "USD")) == pytest.approx((44000 + 46000) / 2)
+    # Under 3 offers on a side there is no rate.
+    assert r.btc_usd_mid(r.market_book(usd[:5], "USD")) is None
 
 
 def test_retoswap():

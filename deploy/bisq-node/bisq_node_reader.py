@@ -103,11 +103,26 @@ def market_book(offers: list[dict[str, Any]], code: str) -> dict[str, list[dict[
     return book
 
 
+# Dec 21 2026: offers more than 50% from the middle of the USD book are ignored when at
+# least 3 remain, and offers under 0.005 BTC when at least 3 larger ones remain on that
+# side (the size below which Eigenwallet makers are ignored too). Tiny sell offers carry
+# larger markups: 20 of 61 sells were under 0.005 BTC but only 4 of 62 buys, which put
+# the rate at 47,175 instead of 46,431 (1.6% higher).
+MIN_USD_OFFER_BTC = 0.005
+MIN_USD_OFFERS = 3
+
+
 def btc_usd_mid(book: dict[str, list[dict[str, float]]]) -> float | None:
-    """Same rule as the Pi's bisq_btc_usd_mid: midpoint of the median buy and
-    median sell, at least 3 offers each side (Bisq's fiat book is often crossed)."""
-    bids = [x["price"] for x in book["buys"]]
-    asks = [x["price"] for x in book["sells"]]
+    """Midpoint of the median buy and median sell, at least 3 offers each side
+    (Bisq's fiat book is often crossed, so its best buy and sell can't be used)."""
+    buys, sells, _ = bp.without_far_offers([(x["price"], x["amount"]) for x in book["buys"]],
+                                           [(x["price"], x["amount"]) for x in book["sells"]])
+
+    def prices(side: list[tuple[float, float | None]]) -> list[float]:
+        big = [p for p, a in side if (a or 0) >= MIN_USD_OFFER_BTC]
+        return big if len(big) >= MIN_USD_OFFERS else [p for p, _ in side]
+
+    bids, asks = prices(buys), prices(sells)
     if len(bids) < 3 or len(asks) < 3:
         return None
     mid = (statistics.median(bids) + statistics.median(asks)) / 2
