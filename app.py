@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 ChartXMR
 import asyncio, os, math, base64, statistics, json
+from bisect import bisect_left,bisect_right
 from datetime import datetime,timezone,timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -709,11 +710,24 @@ async def aggregate_snapshots_between(start_iso,end_iso,field="price_usd_per_xmr
    if p:out.append((stamp,p))
   if len(items)<1000:break
  return out
+STEADY_WINDOW=timedelta(minutes=15);STEADY_MIN=10
+def steady_readings(prices):
+ # One rule for every bar, open or closed. A reading within 20% of the day's median counts. One further
+ # away counts only when it holds: within 20% of the median of the readings up to 15 minutes either side
+ # (at least 10 of them). So a brief glitch never reaches a bar, and a real move of more than 20% does.
+ pts=sorted(prices,key=lambda x:x[0])
+ if not pts:return []
+ med=statistics.median(p for _,p in pts);times=[t for t,_ in pts];out=[]
+ for t,p in pts:
+  if not med*0.8<=p<=med*1.2:
+   near=[v for _,v in pts[bisect_left(times,t-STEADY_WINDOW):bisect_right(times,t+STEADY_WINDOW)]]
+   m=statistics.median(near)
+   if len(near)<STEADY_MIN or not m*0.8<=p<=m*1.2:continue
+  out.append((t,p))
+ return out
 def bar_from_prices(prices,opening=None):
- # Same rule as today's bar: 20% median envelope, open = previous close.
- if not prices:return None
- med=statistics.median(p for _,p in prices)
- kept=sorted(((t,p) for t,p in prices if med*0.8<=p<=med*1.2),key=lambda x:x[0])
+ # Same rule as today's bar, open = previous close.
+ kept=steady_readings(prices)
  if not kept:return None
  o=positive_number(opening) or kept[0][1]
  return {"open":o,"high":max([o]+[p for _,p in kept]),"low":min([o]+[p for _,p in kept]),"close":kept[-1][1]},kept[0][0],kept[-1][0],len(kept),hours_covered(kept)
@@ -812,18 +826,16 @@ def build_hourly_bars_from_snapshots(rows,start_dt,end_dt,prev_u=None,prev_b=Non
  by_day_u={};by_day_b={}
  for t,u,b in rows:
   dk=t.strftime("%Y-%m-%d")
-  if u:by_day_u.setdefault(dk,[]).append(u)
-  if b:by_day_b.setdefault(dk,[]).append(b)
- med_u={dk:statistics.median(vs) for dk,vs in by_day_u.items() if vs}
- med_b={dk:statistics.median(vs) for dk,vs in by_day_b.items() if vs}
+  if u:by_day_u.setdefault(dk,[]).append((t,u))
+  if b:by_day_b.setdefault(dk,[]).append((t,b))
+ ok_u={x for vs in by_day_u.values() for x in steady_readings(vs)}
+ ok_b={x for vs in by_day_b.values() for x in steady_readings(vs)}
  by_hr={}
  for t,u,b in rows:
   hr=t.replace(minute=0,second=0,microsecond=0)
   if hr<start_dt or hr>=end_dt:continue
-  dk=t.strftime("%Y-%m-%d")
-  mu=med_u.get(dk);mb=med_b.get(dk)
-  cu=u if (u and mu and mu*0.8<=u<=mu*1.2) else None
-  cb=b if (b and mb and mb*0.8<=b<=mb*1.2) else None
+  cu=u if (t,u) in ok_u else None
+  cb=b if (t,b) in ok_b else None
   if cu or cb:by_hr.setdefault(hr,[]).append((t,cu,cb))
  out=[];now_iso=ts()
  for hr in sorted(by_hr):
@@ -1006,18 +1018,14 @@ async def daily_candles_btc(limit=10000):
      if v and v<1 and t>=day_start:raw.append((t,v))
     if len(items)<1000:break
   except Exception as e:print("Supabase BTC candle snapshot read failure:",exception_text(e)[:160]);CANDLES_DEGRADED.set(True)
- prices=[]
- if raw:
-  med=statistics.median(p for _,p in raw)
-  prices=[(t,p) for t,p in raw if med*0.8<=p<=med*1.2]
  live=None
- if A is not None:live=positive_number(A.fresh_benchmark_btc) or ((A.fresh_benchmark/A.btcusd) if positive_number(A.fresh_benchmark) and positive_number(A.btcusd) else None)
- if live:prices.append((now,live))
+ if A is not None:live=positive_number(A.fresh_benchmark_btc)
+ prices=steady_readings(raw+([(now,live)] if live else []))  # the live price passes the same check
  if prices:
   prices.sort(key=lambda x:x[0])
   opening=positive_number(rows[-1]["close"]) if rows else None
   opening=opening or prices[0][1]
-  rows.append({"ts":day_key,"open":opening,"high":max([opening]+[p for _,p in prices]),"low":min([opening]+[p for _,p in prices]),"close":live or prices[-1][1],"volume":0.0,"source":"live P2P aggregate (BTC)"})
+  rows.append({"ts":day_key,"open":opening,"high":max([opening]+[p for _,p in prices]),"low":min([opening]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live P2P aggregate (BTC)"})
  return rows[-limit:]
 # Daily bars in another currency (Dec 8 2026): each stored combined price (USD)
 # x the currency rate saved with it, so the bars match the live price exactly.
@@ -1084,15 +1092,12 @@ async def daily_candles_fx(code,limit=10000):
   try:raw=await fx_aggregate_between(day_start.isoformat().replace("+00:00","Z"),(day_start+timedelta(days=1)).isoformat().replace("+00:00","Z"),code)
   except Exception as e:print("Supabase currency candle read failure:",exception_text(e)[:160]);CANDLES_DEGRADED.set(True);raw=[]
  else:raw=[]
- prices=[]
- if raw:
-  med=statistics.median(p for _,p in raw);prices=[(t,p) for t,p in raw if med*0.8<=p<=med*1.2]
  live=None
  if A is not None and positive_number(A.fresh_benchmark) and positive_number((A.fx or {}).get(code)):live=A.fresh_benchmark*A.fx[code]
- if live:prices.append((now,live))
+ prices=steady_readings(raw+([(now,live)] if live else []))
  if prices:
   prices.sort(key=lambda x:x[0]);o=opening or prices[0][1]
-  rows.append({"ts":day_key,"open":o,"high":max([o]+[p for _,p in prices]),"low":min([o]+[p for _,p in prices]),"close":live or prices[-1][1],"volume":0.0,"source":"live P2P aggregate ("+code+")"})
+  rows.append({"ts":day_key,"open":o,"high":max([o]+[p for _,p in prices]),"low":min([o]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live P2P aggregate ("+code+")"})
  return rows[-limit:]
 async def daily_candles(limit=10000):
  # History loads from the bundled Bisq archive at startup; only /candles waits
@@ -1154,12 +1159,11 @@ async def daily_candles(limit=10000):
   r,pv=rows[i],rows[i-1]
   if r.get("source")=="P2P aggregate" and pv.get("source")!="P2P aggregate" and positive_number(pv.get("close")):
    o=float(pv["close"]);rows[i]={**r,"open":o,"high":max(float(r["high"]),o),"low":min(float(r["low"]),o)}
- prices=[]
- # A bad aggregate snapshot can poison the day's OHLC (e.g. an API unit error).
- # For candle construction only, reject snapshot values outside a 20% median envelope
- # for that UTC day. This does not filter live source observations or benchmark votes.
+ # A bad aggregate snapshot can poison the day's OHLC (e.g. an API unit error), so bars use
+ # steady_readings(). This does not filter live source observations or benchmark votes.
+ raw=[]
  if snapshots:
-  raw=[];seen_sec=set()
+  seen_sec=set()
   for item in snapshots:
    try:
     stamp=datetime.fromisoformat(item["timestamp"].replace("Z","+00:00")).astimezone(timezone.utc)
@@ -1168,14 +1172,11 @@ async def daily_candles(limit=10000):
     if stamp>=day_start and math.isfinite(price) and price>0 and sec not in seen_sec:
      seen_sec.add(sec);raw.append((stamp,price))
    except Exception:continue
-  if raw:
-   med=statistics.median(p for _,p in raw)
-   prices.extend((stamp,p) for stamp,p in raw if med*0.8<=p<=med*1.2)
  # Include the current fresh four-source aggregate even if its latest poll has not
  # yet been committed to either snapshot store. Cached/fallback observations are
  # excluded so they can never extend the day's high/low wick.
  live_price=positive_number(A.fresh_benchmark) if A is not None else None
- if live_price:prices.append((now,live_price))
+ prices=steady_readings(raw+([(now,live_price)] if live_price else []))  # the live price passes the same check
  if prices:
   prices.sort(key=lambda item:item[0])
   previous_close=rows[-1]["close"] if rows else None
@@ -1183,7 +1184,7 @@ async def daily_candles(limit=10000):
   opening=positive_number(previous_close) or first_snapshot
   high=max([opening]+[p for _,p in prices])
   low=min([opening]+[p for _,p in prices])
-  closing=live_price or prices[-1][1]
+  closing=prices[-1][1]
   rows.append({"ts":day_key,"open":opening,"high":high,"low":low,"close":closing,"volume":0.0,"source":"live P2P aggregate"})
   last_up=P2P_LAST_UPSERT["at"]
   if s.supabase_url and s.supabase_service_role_key and not snap_read_failed and (last_up is None or (now-last_up).total_seconds()>=300):
@@ -1419,6 +1420,17 @@ class Eigenwallet(Adapter):
     failures.append(endpoint+": "+exception_text(e)[:200]);return None
   live,_=await race_first([(endpoint,(lambda ep=endpoint:attempt(ep))) for endpoint in endpoints],VENUE_FETCH_DEADLINE,failures)
   return live
+def requote_at(x,rate):
+ # A pushed XMR/BTC reading is converted with the current BTC/USD rate each time the price is worked
+ # out, not with the rate from when it arrived, so every source uses one rate and it is never older
+ # than the 30-minute limit. Without a rate the reading counts in BTC only. Native dollar readings are untouched.
+ ex=x.get("extra") or {};b=positive_number(ex.get("btc_per_xmr"))
+ if not (ex.get("persisted_by_ingest") and x.get("status")=="ok" and x.get("pair")=="XMR/USD" and ex.get("native_pair")=="XMR/BTC" and b):return x
+ usd=b*rate if rate else None
+ mids=[v["mid"] for v in (ex.get("dollar_books") or {}).values()] if x.get("provider")=="BasicSwap" else []
+ if mids:usd=basicswap_dollar_price(([usd] if usd else [])+mids)
+ if usd:return {**x,"last":float(usd),"extra":{**ex,"btc_usd_conversion":rate}}
+ return {**x,"pair":"XMR/BTC","last":b,"currency":"BTC","extra":{**ex,"btc_usd_conversion":None}}
 class Aggregator:
  def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
  async def refresh(self):
@@ -1474,6 +1486,7 @@ class Aggregator:
    except Exception as e:print("BTC/USD conversion reference failure:",repr(e))
   try:self.fx=await fx_rates()
   except Exception as e:print("Currency rate failure:",repr(e));self.fx={}
+  qs=[requote_at(x,self.btcusd) for x in qs]
   for x in qs:
    if x["pair"]=="XMR/BTC" and midpoint(x) and self.btcusd:
     x["mid_btc"]=midpoint(x);x["mid_usd"]=x["mid_btc"]*self.btcusd;x["pair_usd"]="XMR/USD"
@@ -1521,20 +1534,16 @@ class Aggregator:
   fresh_kept,_=split_outlier_venues(fresh_avg)
   self.fresh_benchmark=reference_price(fresh_kept.values())
   # XMR/BTC straight from each source's own BTC price (Haveno: its XMR/BTC book),
-  # with independent 5% BTC outlier rejection so an outlier in Haveno's XMR/BTC
-  # book cannot slip into benchmark_btc (and pure XMR/BTC mode survives without USD).
+  # with its own 5% check, whatever the USD side did: a source with no dollar price, or left
+  # out of the dollar price, still counts in BTC when its BTC price agrees with the others.
+  kept_btc,self.outliers_btc=split_outlier_venues(btc_by)
+  fresh_kept_btc,_=split_outlier_venues(fresh_btc_by)
+  for item in self.outliers_btc:print("Benchmark BTC outlier excluded:",item)
   if kept:
-   cand_btc={n:btc_by[n] for n in kept if n in btc_by}
-   cand_fresh_btc={n:fresh_btc_by[n] for n in fresh_kept if n in fresh_btc_by}
-   kept_btc,self.outliers_btc=split_outlier_venues(cand_btc)
-   fresh_kept_btc,_=split_outlier_venues(cand_fresh_btc)
-   for item in self.outliers_btc:print("Benchmark BTC outlier excluded:",item)
    self.contributors=[{"provider":name,"price":venue_avg[name],"price_btc":kept_btc.get(name),"native_pair":venue_native.get(name,"XMR/BTC"),"observations":len(venue_values[name]),"depth":venue_depth.get(name),"depth_known":venue_depth.get(name) is not None} for name in venue_values if name in kept]
+   self.contributors+=[{"provider":name,"price":None,"price_btc":kept_btc[name],"native_pair":venue_native.get(name,"XMR/BTC"),"observations":1,"depth":venue_depth.get(name),"depth_known":venue_depth.get(name) is not None} for name in btc_by if name in kept_btc and name not in kept]
   else:
-   kept_btc,btc_outliers=split_outlier_venues(btc_by)
-   self.outliers_btc=btc_outliers
-   if not self.outliers and btc_outliers:self.outliers=btc_outliers
-   fresh_kept_btc,_=split_outlier_venues(fresh_btc_by)
+   if not self.outliers and self.outliers_btc:self.outliers=self.outliers_btc
    self.contributors=[{"provider":name,"price":None,"price_btc":kept_btc[name],"native_pair":venue_native.get(name,"XMR/BTC"),"observations":1,"depth":venue_depth.get(name),"depth_known":venue_depth.get(name) is not None} for name in btc_by if name in kept_btc]
   kb=list(kept_btc.values());fb=list(fresh_kept_btc.values())
   self.benchmark_btc=reference_price(kb)
@@ -1558,8 +1567,7 @@ class Aggregator:
      url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
      headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
      payload={"source":"aggregate","pair":"XMR/USD" if self.fresh_benchmark else "XMR/BTC","price_usd_per_xmr":self.fresh_benchmark,"observed_at":now}
-     fb_val=self.fresh_benchmark_btc or ((self.fresh_benchmark/self.btcusd) if (self.fresh_benchmark and self.btcusd) else None)
-     if fb_val:payload.update(price_btc_per_xmr=fb_val)
+     if self.fresh_benchmark_btc:payload.update(price_btc_per_xmr=self.fresh_benchmark_btc)
      if self.btcusd:payload.update(btc_usd=self.btcusd)
      if self.fresh_benchmark and self.fx:payload.update(metadata={"fx":self.fx})
      response=await C.post(url,json=payload,headers=headers)
@@ -1632,8 +1640,8 @@ class Aggregator:
    try:stamp=datetime.fromisoformat(str(received).replace("Z","+00:00"))
    except Exception:continue
    if latest is None or stamp>latest:latest=stamp
-  price_btc=self.benchmark_btc or ((self.benchmark/self.btcusd) if self.benchmark and self.btcusd else None)
-  return {"timestamp":self.last,"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and offers <0.5 XMR on order books when >=2 larger remain); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 3% of each other (otherwise Haveno's); with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
+  price_btc=self.benchmark_btc  # never converted from dollars
+  return {"timestamp":self.last,"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and offers <0.5 XMR on order books when >=2 larger remain); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 3% of each other (otherwise Haveno's); with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
 async def backfill():
  # Fallback /history series from the Bisq trade-history candles (no exchange prices).
  try:
@@ -2490,7 +2498,7 @@ def _render_lite(q,candles,unit,rng):
  src_warn=f' <span class="warn-pill">{n_src} of {n_all} sources</span>' if 0<n_src<n_all else ""
  order=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"]
  all_contrib=sorted((b.get("venue_contributors") or []),key=lambda x:order.index(x.get("provider")) if x.get("provider") in order else 99)
- contrib=[v for v in all_contrib if positive_number(v.get("price_btc"))] if show_btc else all_contrib
+ contrib=[v for v in all_contrib if positive_number(v.get("price_btc"))] if show_btc else [v for v in all_contrib if positive_number(v.get("price"))]
  usd_only={v.get("provider"):v for v in all_contrib if not positive_number(v.get("price_btc"))}
  voted={x.get("provider") for x in contrib}
  q_by={str(x.get("provider")):x for x in quotes if isinstance(x,dict)}
@@ -2619,7 +2627,7 @@ details.dsec p{{margin:8px 0 4px;font-size:13.5px;color:#b5b5b5}}
 {liq_block}
 <h2>How it works</h2>
 <details class="dsec"><summary>How prices are read</summary><p>Each source's price is the midpoint between its best buy and best sell offer. Eigenwallet lists only sell offers, so its price is the average of its two lowest and tends to sit slightly above a midpoint. BasicSwap's price is found the same way when its buy side can't be used. Network fees, swap fees and deposits are not included. Very small offers and offers far from the rest are ignored.</p><table class="vtable"><tr><td><strong>Bisq</strong></td><td>XMR/BTC, converted to dollars.</td></tr><tr><td><strong>Eigenwallet</strong></td><td>XMR/BTC, converted to dollars.</td></tr><tr><td><strong>BasicSwap</strong></td><td>XMR/BTC, converted to dollars. Its USDT0 and USDC offers count too when there are enough of them, and its dollar price is the middle of those readings.</td></tr><tr><td><strong>RetoSwap</strong></td><td>Dollar offers directly: USD, USDT, USDC and DAI. Its XMR/BTC offers set its price in the BTC view and help set the BTC/USD rate.</td></tr><tr><td><strong>THORChain</strong></td><td>XMR/BTC from its pools, converted to dollars, once its XMR pool qualifies.</td></tr></table><p>Prices quoted in BTC are converted with a BTC/USD rate taken from RetoSwap's and Bisq's own offers, ignoring very small ones and any far from the rest. When only one of them is reporting, the rate comes from that one alone and affects every converted price. A rate older than 30 minutes is never used. Offers in dollar stablecoins count each coin as $1. The result can differ from exchange rates.</p><p>The BTC view is the average of the sources' own BTC prices, with no conversion. The <a href="https://github.com/chartxmr/chartxmr#how-the-reference-is-calculated" rel="noopener" target="_blank">exact rules</a> are published with the source code.</p></details>
-<details class="dsec"><summary>Chart history</summary><p>Daily bars from 2016 through November 30, 2026 come from Bisq's public trade history, converted to USD and smoothed, with days far out of line with their neighbours left out. December 1 and 2, 2026 have no bars. From December 3, 2026 onward, bars open at the previous close and follow the live price, using whichever sources were reporting at the time. These bars are recorded live, one day at a time. This site knows of no public archive of these offers, so this history could not be rebuilt later.</p></details>
+<details class="dsec"><summary>Chart history</summary><p>Daily bars from 2016 through November 30, 2026 come from Bisq's public trade history, converted to USD and smoothed, with days far out of line with their neighbours left out. December 1 and 2, 2026 have no bars. From December 3, 2026 onward, bars open at the previous close and follow the live price (a sudden jump of more than 20% counts only once it holds for several minutes), using whichever sources were reporting at the time. These bars are recorded live, one day at a time. This site knows of no public archive of these offers, so this history could not be rebuilt later.</p></details>
 <p class="muted" style="margin-top:24px">No ads, no tracking, no accounts, no JavaScript required. Contact: <a href="https://x.com/chartxmr" rel="noopener" target="_blank">@chartxmr on X</a> or <a href="mailto:@chartxmr">@chartxmr</a>. <a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a> (AGPL-3.0).</p>
 </main></body></html>"""
 async def _serve_lite(request:Request,unit:str,rng:str):
