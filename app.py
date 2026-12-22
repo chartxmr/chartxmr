@@ -965,7 +965,7 @@ async def btc_p2p_closed_days(day_start,opening):
   row=saved.get(dk) if saved else None
   if row and p2p_day_complete(row):
    bar={"open":float(row["open"]),"high":float(row["high"]),"low":float(row["low"]),"close":float(row["close"])}
-   out.append({"ts":dk,**bar,"volume":0.0,"source":"live P2P aggregate (BTC)"});opening=bar["close"]
+   out.append({"ts":dk,**bar,"volume":0.0,"source":"live decentralized aggregate (BTC)"});opening=bar["close"]
    d+=timedelta(days=1);continue
   if dk not in BTC_P2P_CACHE:
    try:raw=await aggregate_snapshots_between(d.isoformat().replace("+00:00","Z"),(d+timedelta(days=1)).isoformat().replace("+00:00","Z"),"price_btc_per_xmr")
@@ -975,7 +975,7 @@ async def btc_p2p_closed_days(day_start,opening):
   built=bar_from_prices(BTC_P2P_CACHE[dk],opening) if BTC_P2P_CACHE[dk] else None
   if built:
    bar,first,last,n,h=built
-   out.append({"ts":dk,**bar,"volume":0.0,"source":"live P2P aggregate (BTC)"});opening=bar["close"]
+   out.append({"ts":dk,**bar,"volume":0.0,"source":"live decentralized aggregate (BTC)"});opening=bar["close"]
    if P2P_BTC_READ_OK["ok"]:
     try:
      await p2p_btc_day_upsert(dk,bar,first,last,n,h)
@@ -1025,7 +1025,7 @@ async def daily_candles_btc(limit=10000):
   prices.sort(key=lambda x:x[0])
   opening=positive_number(rows[-1]["close"]) if rows else None
   opening=opening or prices[0][1]
-  rows.append({"ts":day_key,"open":opening,"high":max([opening]+[p for _,p in prices]),"low":min([opening]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live P2P aggregate (BTC)"})
+  rows.append({"ts":day_key,"open":opening,"high":max([opening]+[p for _,p in prices]),"low":min([opening]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live decentralized aggregate (BTC)"})
  return rows[-limit:]
 # Daily bars in another currency (Dec 8 2026): each stored combined price (USD)
 # x the currency rate saved with it, so the bars match the live price exactly.
@@ -1087,7 +1087,7 @@ async def daily_candles_fx(code,limit=10000):
      if FX_TABLE_OK["ok"]:
       try:await fx_day_upsert(code,dk,bar,first,last,n,h)
       except Exception as e:print("Supabase daily currency write failure:",exception_text(e)[:160])
-   if bar:rows.append({"ts":dk,**bar,"volume":0.0,"source":"live P2P aggregate ("+code+")"});opening=bar["close"]
+   if bar:rows.append({"ts":dk,**bar,"volume":0.0,"source":"live decentralized aggregate ("+code+")"});opening=bar["close"]
    d=end
   try:raw=await fx_aggregate_between(day_start.isoformat().replace("+00:00","Z"),(day_start+timedelta(days=1)).isoformat().replace("+00:00","Z"),code)
   except Exception as e:print("Supabase currency candle read failure:",exception_text(e)[:160]);CANDLES_DEGRADED.set(True);raw=[]
@@ -1097,7 +1097,7 @@ async def daily_candles_fx(code,limit=10000):
  prices=steady_readings(raw+([(now,live)] if live else []))
  if prices:
   prices.sort(key=lambda x:x[0]);o=opening or prices[0][1]
-  rows.append({"ts":day_key,"open":o,"high":max([o]+[p for _,p in prices]),"low":min([o]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live P2P aggregate ("+code+")"})
+  rows.append({"ts":day_key,"open":o,"high":max([o]+[p for _,p in prices]),"low":min([o]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live decentralized aggregate ("+code+")"})
  return rows[-limit:]
 async def daily_candles(limit=10000):
  # History loads from the bundled Bisq archive at startup; only /candles waits
@@ -1110,7 +1110,7 @@ async def daily_candles(limit=10000):
   try:await asyncio.wait_for(asyncio.shield(HIST_TASK),8)
   except Exception:pass
  # Closed bars before Dec 3 2026 come from Bisq's public trade history; closed
- # days from Dec 3 2026 onward and today's bar come from P2P aggregate snapshots.
+ # days from Dec 3 2026 onward and today's bar come from decentralized aggregate snapshots.
  now=datetime.now(timezone.utc)
  day_start=now.replace(hour=0,minute=0,second=0,microsecond=0)
  day_key=day_start.strftime("%Y-%m-%d")
@@ -1150,14 +1150,14 @@ async def daily_candles(limit=10000):
    p2p=await p2p_days_load(day_key)
    if not P2P_READ_OK["ok"]:CANDLES_DEGRADED.set(True)
    for k,row in p2p.items():
-    if k>=P2P_SHOW_FROM and p2p_day_complete(row):merged[k]={"ts":k,"open":float(row["open"]),"high":float(row["high"]),"low":float(row["low"]),"close":float(row["close"]),"volume":0.0,"source":"P2P aggregate"}
+    if k>=P2P_SHOW_FROM and p2p_day_complete(row):merged[k]={"ts":k,"open":float(row["open"]),"high":float(row["high"]),"low":float(row["low"]),"close":float(row["close"]),"volume":0.0,"source":"decentralized aggregate"}
   except Exception as e:print("P2P daily merge failure:",exception_text(e));CANDLES_DEGRADED.set(True)
  rows=[merged[k] for k in sorted(merged)]
  # Where a P2P day follows a history day, open it at the bar before it so the
  # chart stays continuous (history bars already open at the previous close).
  for i in range(1,len(rows)):
   r,pv=rows[i],rows[i-1]
-  if r.get("source")=="P2P aggregate" and pv.get("source")!="P2P aggregate" and positive_number(pv.get("close")):
+  if r.get("source")=="decentralized aggregate" and pv.get("source")!="decentralized aggregate" and positive_number(pv.get("close")):
    o=float(pv["close"]);rows[i]={**r,"open":o,"high":max(float(r["high"]),o),"low":min(float(r["low"]),o)}
  # A bad aggregate snapshot can poison the day's OHLC (e.g. an API unit error), so bars use
  # steady_readings(). This does not filter live source observations or benchmark votes.
@@ -1185,7 +1185,7 @@ async def daily_candles(limit=10000):
   high=max([opening]+[p for _,p in prices])
   low=min([opening]+[p for _,p in prices])
   closing=prices[-1][1]
-  rows.append({"ts":day_key,"open":opening,"high":high,"low":low,"close":closing,"volume":0.0,"source":"live P2P aggregate"})
+  rows.append({"ts":day_key,"open":opening,"high":high,"low":low,"close":closing,"volume":0.0,"source":"live decentralized aggregate"})
   last_up=P2P_LAST_UPSERT["at"]
   if s.supabase_url and s.supabase_service_role_key and not snap_read_failed and (last_up is None or (now-last_up).total_seconds()>=300):
    P2P_LAST_UPSERT["at"]=now
