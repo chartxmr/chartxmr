@@ -2350,7 +2350,9 @@ async def sources_history_endpoint():
 STATIC_DIR=Path(__file__).with_name("static")
 ICON_FILES={"/favicon.ico":("favicon.ico","image/x-icon"),"/favicon-16.png":("favicon-16.png","image/png"),"/favicon-32.png":("favicon-32.png","image/png"),"/favicon-48.png":("favicon-48.png","image/png"),
  "/apple-touch-icon.png":("apple-touch-icon.png","image/png"),"/apple-touch-icon-precomposed.png":("apple-touch-icon.png","image/png"),
- "/icon-192.png":("icon-192.png","image/png"),"/icon-512.png":("icon-512.png","image/png"),"/icon-maskable-512.png":("icon-maskable-512.png","image/png"),"/logo-mark.png":("logo-mark.png","image/png")}
+ "/icon-192.png":("icon-192.png","image/png"),"/icon-512.png":("icon-512.png","image/png"),"/icon-maskable-512.png":("icon-maskable-512.png","image/png"),"/logo-mark.png":("logo-mark.png","image/png"),
+ # Preview picture shown when a link to the site is shared.
+ "/link-card.png":("link-card.png","image/png")}
 def _icon_route(path,filename,media):
  async def serve():
   data=(STATIC_DIR/filename).read_bytes()

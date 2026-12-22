@@ -66,6 +66,7 @@ ALLOWED_PATHS: dict[str, float] = {
     "/icon-512.png": STATIC_TTL,
     "/icon-maskable-512.png": STATIC_TTL,
     "/logo-mark.png": STATIC_TTL,
+    "/link-card.png": STATIC_TTL,
     "/fonts/Geist-Variable.woff2": STATIC_TTL,
     "/fonts/GeistMono-Regular.woff2": STATIC_TTL,
     "/fonts/GeistMono-Medium.woff2": STATIC_TTL,
