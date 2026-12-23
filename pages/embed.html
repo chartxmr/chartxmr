@@ -11,21 +11,21 @@ header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 
 .mk{display:flex;align-items:center;gap:9px;flex:1 1 auto;min-width:0}.mk img{height:34px;width:auto;display:block}
 .pr{display:flex;align-items:baseline;gap:7px;font-size:12px}.pr b{font-size:21px;line-height:1.15;font-weight:680;letter-spacing:-.03em;color:#f4f4f5}
 .sm{font-size:12px;display:block}
-.tf{display:flex;gap:2px}.tf button{appearance:none;border:0;border-radius:999px;background:none;color:#a1a1aa;font:550 12.5px/1 inherit;font-family:inherit;height:32px;min-width:34px;padding:0 8px;cursor:pointer}
+.tf{display:flex;gap:2px}.tf button{appearance:none;border:0;border-radius:999px;background:none;color:#a1a1aa;font-family:inherit;font-weight:550;font-size:12.5px;line-height:1;height:32px;min-width:34px;padding:0 8px;cursor:pointer}
 .tf button[aria-pressed=true]{background:#28282f;color:#ff944d;font-weight:670}
 #c{flex:1 1 auto;min-height:0;position:relative}#m{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:6px 12px 9px;font-size:12px;color:#92929b}footer b{color:#ff944d;font-weight:620}
 @media(max-width:340px){.tf button{min-width:29px;padding:0 5px}}
 .no{pointer-events:auto;max-width:340px;padding:0 18px;text-align:center;line-height:1.55}.no a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}.no b{color:#f4f4f5;font-weight:600}[hidden]{display:none!important}
 </style></head><body>
-<header><a class="mk" href="https://www.chartxmr.com/" target="_blank" rel="noopener"><img src="/logo-mark.png?v=12" alt="ChartXMR" width="33" height="34"><span><span class="sm" id="pair">XMR / USD</span><span class="pr"><b id="p">—</b><span id="g"></span></span></span></a>
+<header><a class="mk" href="https://www.chartxmr.com/" target="_blank" rel="noopener"><img src="/logo-mark.png?v=12" alt="ChartXMR" width="33" height="34"><span><span class="sm"><span id="pair">XMR / USD</span><span id="age"></span></span><span class="pr"><b id="p">—</b><span id="g"></span></span></span></a>
 <div class="tf" role="group" aria-label="Time per bar"><button type="button" data-tf="1d">1D</button><button type="button" data-tf="1w">1W</button><button type="button" data-tf="1m">1M</button><button type="button" data-tf="3m">3M</button><button type="button" data-tf="1y">1Y</button></div></header>
 <div id="c"><div id="m">Loading…</div></div>
 <footer><a href="https://www.chartxmr.com/" target="_blank" rel="noopener">Price by <b>ChartXMR</b></a><span><a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">Reference only</a> · <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView</a></span></footer>
 <script src="/vendor/lightweight-charts-5.0.8.js"></script>
 <script>
 (()=>{const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),pick=(k,o)=>{const v=String(q.get(k)||'').toLowerCase();return o.includes(v)?v:o[0]};
-const unit=pick('unit',['usd','btc']),style=pick('style',['bars','candles']);let tf=pick('tf',['1m','1d','1w','3m','1y']),raw=[],live=null,first=true;
+const unit=pick('unit',['usd','btc']),style=pick('style',['bars','candles']);let tf=pick('tf',['1m','1d','1w','3m','1y']),raw=[],live=null,at=0,first=true;
 if(q.get('accept_terms')!=='yes'){$('m').innerHTML='<span class="no">To show this chart, the site owner must agree to the <a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> and add <b>accept_terms=yes</b> to the address. <a href="https://www.chartxmr.com/developers" target="_blank" rel="noopener">How to embed</a></span>';document.querySelector('.tf').hidden=true;return}
 const L=LightweightCharts,fmt=v=>unit==='btc'?v.toFixed(6):v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 $('pair').textContent='XMR / '+unit.toUpperCase();
@@ -36,10 +36,18 @@ function draw(){const m=new Map(),days=raw.slice();if(live){const t=Math.floor(D
   for(const x of days){const k=start(x.t),b=m.get(k);if(b){b.high=Math.max(b.high,x.h);b.low=Math.min(b.low,x.l);b.close=x.c}else m.set(k,{time:k,open:x.o,high:x.h,low:x.l,close:x.c})}
   const d=[...m.values()];s.setData(d);if(first&&d.length){chart.timeScale().setVisibleLogicalRange({from:Math.max(-1,d.length-Math.max(24,Math.round($('c').clientWidth/11))),to:d.length+1});first=false}
   document.querySelectorAll('.tf button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tf===tf)));
-  const a=d[d.length-1],z=d[d.length-2];$('p').textContent=live?(unit==='usd'?'$':'')+fmt(live):'—';const r=live&&z?(live/z.close-1)*100:null;$('g').textContent=r==null?'':(r>=0?'+':'')+r.toFixed(2)+'%';$('m').textContent=d.length?'':'Chart is not available right now.'}
+  const z=d[d.length-2];$('p').textContent=live?(unit==='usd'?'$':'')+fmt(live):'—';const r=live&&z?(live/z.close-1)*100:null;$('g').textContent=r==null?'':(r>=0?'+':'')+r.toFixed(2)+'%';$('m').textContent=d.length?'':asked?'Chart is not available right now.':'Loading…';age()}
+// A price older than 10 minutes is never shown.
+function age(){const s=at?Math.max(0,Math.round((Date.now()-at)/1000)):0;$('age').textContent=!live?'':' · '+(s<60?'under 1 min ago':Math.floor(s/60)+' min ago');return s}
 document.querySelector('.tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.tf;first=true;draw()});
 const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
-async function price(){const j=await get('/api/v1/price?accept_terms=yes');if(j){const v=+j[unit];live=v>0?v:null}else live=null;if(raw.length)draw()}
-async function candles(){const j=await get('/candles?unit='+unit);if(j&&Array.isArray(j.candles)&&j.candles.length)raw=j.candles.map(x=>({t:Math.floor(Date.parse(x.ts)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close})).filter(x=>x.t>0&&x.l>0);draw()}
-candles();price();setInterval(()=>{if(!document.hidden)price()},60000);setInterval(()=>{if(!document.hidden)candles()},600000)})();
+let asked=false,priceT=0,barsT=0;
+// The age comes from the server's clock, so a visitor's wrong clock never hides or ages a price.
+async function price(){priceT=Date.now();let j=null,t=0;try{const r=await fetch('/api/v1/price?accept_terms=yes');if(r.ok){j=await r.json();const d=Date.parse(r.headers.get('date'))||Date.now();t=Date.now()-Math.max(0,d+(+r.headers.get('age')||0)*1000-Date.parse(j.updated_at))}}catch(e){}const v=j&&+j[unit];
+  if(j&&!(v>0)){live=null;at=0}else if(v>0&&t>0){live=v;at=t}   // a failed request keeps the last price until it is 10 minutes old
+  if(at&&Date.now()-at>600000){live=null;at=0}draw()}
+async function candles(){barsT=Date.now();const j=await get('/candles?unit='+unit),n=j&&Array.isArray(j.candles)?j.candles.map(x=>({t:Math.floor(Date.parse(x.ts)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close})).filter(x=>x.t>0&&x.l>0):[];
+  if(n.length)raw=n;asked=true;draw()}
+function tick(){if(document.hidden)return;const n=Date.now();if(n-priceT>=30000)price();else age();if(n-barsT>=(raw.length?600000:30000))candles()}
+candles();price();setInterval(tick,5000);document.addEventListener('visibilitychange',tick)})();
 </script></body></html>

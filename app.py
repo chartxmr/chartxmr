@@ -2086,7 +2086,11 @@ def price_feed_body(a,now=None):
   "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or []) if ok else [],
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
   "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","terms":"https://www.chartxmr.com/api-terms"}
-@app.get(PRICE_FEED_PATH)
+@app.options(PRICE_FEED_PATH)
+async def price_feed_preflight():
+ # Browsers ask first when a site adds a header such as Content-Type to its request.
+ return Response(status_code=204,headers={"Access-Control-Allow-Methods":"GET, HEAD, OPTIONS","Access-Control-Allow-Headers":"*","Access-Control-Max-Age":"86400","Cache-Control":"public, max-age=86400"})
+@app.api_route(PRICE_FEED_PATH,methods=["GET","HEAD"])
 async def price_feed(request:Request):
  # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
  if request.query_params.get("accept_terms")!="yes":
@@ -2095,14 +2099,16 @@ async def price_feed(request:Request):
   if quotes_stale():
    async with REFRESH_LOCK:
     if quotes_stale():await A.refresh()
-  body=price_feed_body(A)
+ except Exception as e:print("Price feed refresh failure:",exception_text(e)[:160])  # the last reading is still used while it is current
+ try:body=price_feed_body(A)
  except Exception as e:
   print("Price feed failure:",exception_text(e)[:160]);return JSONResponse({"error":"unavailable"},status_code=503,headers={"Cache-Control":"no-store"})
- return JSONResponse(body,headers={"Cache-Control":"public, max-age=30, s-maxage=60, stale-while-revalidate=60"})
+ return JSONResponse(body,headers={"Cache-Control":"public, max-age=10, s-maxage=30, stale-while-revalidate=30"})
 @app.get("/embed",response_class=HTMLResponse)
 async def embed_page():
+ # No frame-ancestors rule at all: "*" would still refuse apps that load pages from their own scheme.
  html=(PAGES_DIR/"embed.html").read_text()
- return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'","frame-ancestors *"),"Cache-Control":"public, max-age=300"})
+ return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'; ",""),"Cache-Control":"public, max-age=300"})
 @app.get("/api-terms",response_class=HTMLResponse)
 async def api_terms():return _page("api-terms.html")
 @app.get("/developers",response_class=HTMLResponse)

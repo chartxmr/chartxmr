@@ -37,7 +37,7 @@ def test_only_the_feed_and_embed_are_open(monkeypatch):
     assert r.status_code == 200 and r.json()["usd"] == 400.12
     assert r.headers["access-control-allow-origin"] == "*" and r.headers["cross-origin-resource-policy"] == "cross-origin"
     e = c.get("/embed")
-    assert "x-frame-options" not in e.headers and "frame-ancestors *" in e.headers["content-security-policy"]
+    assert "x-frame-options" not in e.headers and "frame-ancestors" not in e.headers["content-security-policy"] and "default-src 'none'" in e.headers["content-security-policy"]
     assert "localStorage" not in e.text and "document.cookie" not in e.text
     for path in ("/", "/terms", "/developers", "/privacy", "/robots.txt"):
         h = c.get(path).headers
@@ -50,3 +50,23 @@ def test_terms_cover_the_feed():
     a = (app.PAGES_DIR / "api-terms.html").read_text()
     assert "accept_terms=yes" in a and "7. No liability" in a and "without warranty of any kind" in a
     assert "accept_terms" in (app.PAGES_DIR / "embed.html").read_text()
+
+
+def test_browser_checks_and_head_requests_work(monkeypatch):
+    monkeypatch.setattr(app, "A", agg(0, now=datetime.now(timezone.utc))); monkeypatch.setattr(app, "quotes_stale", lambda: False)
+    c = TestClient(app.app)
+    o = c.options("/api/v1/price?accept_terms=yes", headers={"Origin": "https://a.test", "Access-Control-Request-Method": "GET"})
+    assert o.status_code == 204 and o.headers["access-control-allow-origin"] == "*" and "GET" in o.headers["access-control-allow-methods"]
+    assert c.head("/api/v1/price?accept_terms=yes").status_code == 200
+
+
+def test_a_failed_refresh_still_serves_a_current_price(monkeypatch):
+    a = agg(60, now=datetime.now(timezone.utc))
+
+    async def boom():
+        raise RuntimeError("down")
+
+    a.refresh = boom
+    monkeypatch.setattr(app, "A", a); monkeypatch.setattr(app, "quotes_stale", lambda: True)
+    r = TestClient(app.app).get("/api/v1/price?accept_terms=yes")
+    assert r.status_code == 200 and r.json()["usd"] == 400.12
