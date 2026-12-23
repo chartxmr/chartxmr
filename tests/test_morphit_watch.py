@@ -26,6 +26,6 @@ def test_bad_input_never_raises():
 def test_adapter_off_by_default():
     import app
     assert app.s.morphit_enabled is False
-    a = app.Morphit(); a.at = 1e18; a.cache = {"usable": True, "usd": 405.0, "fixed_usd": 4}
+    a = app.Morphit(); a.at = 4e9; a.cache = {"usable": True, "usd": 405.0, "fixed_usd": 4}
     q = asyncio.run(a.fetch())
     assert q[0]["provider"] == "Morphit" and q[0]["pair"] == "XMR/USD" and q[0]["last"] == 405.0

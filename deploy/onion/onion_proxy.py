@@ -15,10 +15,12 @@ Security & DoS properties:
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import threading
 import time
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -129,11 +131,24 @@ def _key_lock(key: str) -> threading.Lock:
         return lock
 
 
+def _price_too_old(key: str, body: bytes) -> bool:
+    # The gateway never repeats a price whose own reading time is over 10 minutes old.
+    if not key.startswith("/api/v1/price"):
+        return False
+    try:
+        at = json.loads(body).get("updated_at")
+        if not at:
+            return False
+        return time.time() - datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp() > 600
+    except Exception:
+        return True
+
+
 def fetch_cached(key: str, ttl: float) -> tuple[int, dict[str, str], bytes]:
     now = time.monotonic()
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
-        if hit and hit[0] > now:
+        if hit and hit[0] > now and not _price_too_old(key, hit[3]):
             return hit[1], hit[2], hit[3]
 
     lock = _key_lock(key)
@@ -141,7 +156,7 @@ def fetch_cached(key: str, ttl: float) -> tuple[int, dict[str, str], bytes]:
         now = time.monotonic()
         with _CACHE_LOCK:
             hit = _CACHE.get(key)
-            if hit and hit[0] > now:
+            if hit and hit[0] > now and not _price_too_old(key, hit[3]):
                 return hit[1], hit[2], hit[3]
 
         assert _CLIENT is not None
@@ -150,7 +165,7 @@ def fetch_cached(key: str, ttl: float) -> tuple[int, dict[str, str], bytes]:
         except Exception:
             # Serve stale entry briefly if upstream had a transient hiccup.
             limit = float("inf") if ttl >= STATIC_TTL else 60.0 if key.startswith("/api/v1/price") else 600.0
-            if hit and time.monotonic() - hit[0] <= limit:
+            if hit and time.monotonic() - hit[0] <= limit and not _price_too_old(key, hit[3]):
                 return hit[1], hit[2], hit[3]
             body = b'{"detail":"Upstream temporarily unavailable"}'
             return 502, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}, body
@@ -174,6 +189,9 @@ def fetch_cached(key: str, ttl: float) -> tuple[int, dict[str, str], bytes]:
                 if len(_CACHE) > 64:
                     _CACHE.clear()
                 _CACHE[key] = (time.monotonic() + ttl, status, headers, body)
+        elif 200 <= status < 300:
+            with _CACHE_LOCK:
+                _CACHE.pop(key, None)  # a newer answer that may not be kept replaces the old copy
         return status, headers, body
 
 

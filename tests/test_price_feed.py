@@ -1,4 +1,5 @@
 """Public price feed and embed: the average only, never stale, and only those two addresses are open to other sites."""
+import asyncio
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -119,11 +120,26 @@ def test_newest_reading_comes_from_the_sources_in_the_price():
     q = [{"provider": "Eigenwallet", "status": "ok", "timestamp": now, "extra": {"served_from_supabase_cache": True, "supabase_observed_at": iso(40)}}]
     assert f(["Bisq", "Eigenwallet"], bridges, q, now) == iso(40)
     assert f([], bridges, q, now) is None
+    q = [{"provider": "THORChain", "status": "ok", "timestamp": now, "extra": {"read_at": iso(25)}}]
+    assert f(["THORChain"], {}, q, now) == iso(25)
 
 
 def test_a_price_near_the_limit_is_not_cached():
     assert app.price_feed_cache(app.price_feed_body(agg(560), NOW), NOW) == "no-store"
     assert "s-maxage=30" in app.price_feed_cache(app.price_feed_body(agg(60), NOW), NOW)
+    assert "s-maxage=30" in app.price_feed_cache(app.price_feed_body(agg(520), NOW), NOW)
+    assert app.price_feed_cache(app.price_feed_body(agg(521), NOW), NOW) == "no-store"
+
+
+def test_no_other_data_path_is_open_to_other_sites():
+    from starlette.requests import Request
+    from starlette.responses import Response
+
+    async def answer(_): return Response("{}", media_type="application/json")
+    for path in ("/quotes", "/candles", "/status.json", "/lite", "/sources/history", "/api/thorchain/xmr-pool"):
+        req = Request({"type": "http", "method": "GET", "path": path, "query_string": b"", "headers": [(b"host", b"www.chartxmr.com")], "scheme": "https", "server": ("www.chartxmr.com", 443)})
+        h = asyncio.run(app.security_headers(req, answer)).headers
+        assert "access-control-allow-origin" not in h and h["cross-origin-resource-policy"] == "same-origin" and h["x-frame-options"] == "DENY", path
 
 
 def test_old_address_sends_price_requests_to_the_real_one():

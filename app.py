@@ -727,11 +727,12 @@ def steady_readings(prices):
  return out
 def live_point(price,now,day_start):
  # The current price for today's bar, stamped with the time it was worked out and not with the time of
- # the request, so a newer saved price always wins. One from before today or over 10 minutes old is left out.
+ # the request, so a newer saved price always wins. Left out: a price from before today, or one whose newest
+ # reading is over 10 minutes old.
  p=positive_number(price)
- try:at=datetime.fromisoformat(A.last.replace("Z","+00:00"))
+ try:at,read=[datetime.fromisoformat(x.replace("Z","+00:00")) for x in (A.last,A.price_read_at)]
  except Exception:return []
- return [(at,p)] if p and at>=day_start and (now-at).total_seconds()<=BRIDGE_FRESHNESS_SECONDS else []
+ return [(at,p)] if p and at>=day_start and (now-min(at,read)).total_seconds()<=BRIDGE_FRESHNESS_SECONDS else []
 def bar_from_prices(prices,opening=None):
  # Same rule as today's bar, open = previous close.
  kept=steady_readings(prices)
@@ -1303,6 +1304,7 @@ class BasicSwap(Adapter):
   except Exception as e:return [quote(self.name,"XMR/BTC",currency="BTC",status="error",error=exception_text(e)[:200],extra={"excluded_from_average":True})]
 C4=None
 TARGET_TIMEOUT=httpx.Timeout(connect=5.0,read=8.0,write=8.0,pool=5.0)
+def read_at(seconds):return datetime.fromtimestamp(seconds,timezone.utc).isoformat()  # when a kept reading was really taken
 class ThorChain(Adapter):
  # Dec 19 2026: THORChain's XMR pool, read on the site's server (never the Pi). Adds nothing until the pool
  # is Available and holds at least THORCHAIN_MIN_XMR (100); then one XMR/BTC quote = pool RUNE-per-XMR / BTC pool
@@ -1319,7 +1321,7 @@ class ThorChain(Adapter):
   r=self.cache or {}
   b=positive_number(r.get("btc_per_xmr"))
   if not r.get("usable") or not b:return []
-  return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","pool_xmr":r.get("xmr_depth"),"price_basis":"pool ratio (RUNE per XMR ÷ RUNE per BTC)"})]
+  return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","read_at":read_at(self.at),"pool_xmr":r.get("xmr_depth"),"price_basis":"pool ratio (RUNE per XMR ÷ RUNE per BTC)"})]
 class Morphit(Adapter):
  # Dec 19 2026: Morphit's public order book (morphit_watch.py). Only live fixed-price XMR orders count ("market +N%"
  # orders follow Kraken/CoinGecko and are skipped); used only with MORPHIT_MIN_OFFERS (3) of them. Off by default.
@@ -1334,9 +1336,9 @@ class Morphit(Adapter):
    self.at=_t.time()
   r=self.cache or {}
   if not r.get("usable"):return []
-  if positive_number(r.get("usd")):return [quote(self.name,"XMR/USD",last=r["usd"],extra={"native_pair":"XMR/USD","fixed_offers":r.get("fixed_usd"),"price_basis":"median of fixed-price offers"})]
+  if positive_number(r.get("usd")):return [quote(self.name,"XMR/USD",last=r["usd"],extra={"native_pair":"XMR/USD","read_at":read_at(self.at),"fixed_offers":r.get("fixed_usd"),"price_basis":"median of fixed-price offers"})]
   b=r["btc_per_xmr"]
-  return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","fixed_offers":r.get("fixed_btc"),"price_basis":"median of fixed-price offers"})]
+  return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","read_at":read_at(self.at),"fixed_offers":r.get("fixed_btc"),"price_basis":"median of fixed-price offers"})]
 class Eigenwallet(Adapter):
  name="Eigenwallet"
  async def fetch(self):
@@ -1563,6 +1565,22 @@ class Aggregator:
    for x in qs:
     ex=x.get("extra") or {};b=positive_number(ex.get("btc_per_xmr")) or (midpoint(x) if x["pair"]=="XMR/BTC" else None)
     if b:x["spread_vs_benchmark_pct"]=100*(b/self.benchmark_btc-1)
+  # Exactly one row per venue in /quotes and the UI modal. A venue can publish
+  # two pairs (Haveno also quotes XMR/BTC) and a bridge quote can coexist with
+  # an adapter quote for one refresh; keep the best row: ok beats waiting/error,
+  # Pi bridge beats adapter, USD beats BTC. Benchmark math above already used
+  # every valid observation, so this only shapes what is displayed.
+  best={}
+  for x in qs:
+   ex=x.get("extra") or {}
+   score=(2 if x.get("status")=="ok" else 1 if x.get("status") in ("waiting","empty") else 0,
+          1 if ex.get("persisted_by_ingest") else 0,
+          1 if x.get("pair")=="XMR/USD" else 0,
+          1 if midpoint(x) else 0)
+   provider=str(x.get("provider") or "")
+   if provider not in best or score>best[provider][0]:best[provider]=(score,x)
+  self.quotes=[item[1] for item in best.values()];self.last=now
+  # Saving comes last: if it fails or is cut short, the price above and its time still match.
   import time as _t
   if (self.fresh_benchmark or self.fresh_benchmark_btc) and _t.time()-self.last_agg_write>=AGG_WRITE_EVERY:
    self.last_agg_write=_t.time()
@@ -1580,21 +1598,6 @@ class Aggregator:
      response=await C.post(url,json=payload,headers=headers)
      if response.status_code>=400:raise RuntimeError("HTTP "+str(response.status_code)+" "+response.text[:200])
     except Exception as e:print("Supabase aggregate snapshot write failure:",repr(e))
-  # Exactly one row per venue in /quotes and the UI modal. A venue can publish
-  # two pairs (Haveno also quotes XMR/BTC) and a bridge quote can coexist with
-  # an adapter quote for one refresh; keep the best row: ok beats waiting/error,
-  # Pi bridge beats adapter, USD beats BTC. Benchmark math above already used
-  # every valid observation, so this only shapes what is displayed.
-  best={}
-  for x in qs:
-   ex=x.get("extra") or {}
-   score=(2 if x.get("status")=="ok" else 1 if x.get("status") in ("waiting","empty") else 0,
-          1 if ex.get("persisted_by_ingest") else 0,
-          1 if x.get("pair")=="XMR/USD" else 0,
-          1 if midpoint(x) else 0)
-   provider=str(x.get("provider") or "")
-   if provider not in best or score>best[provider][0]:best[provider]=(score,x)
-  self.quotes=[item[1] for item in best.values()];self.last=now
  @staticmethod
  def _newest_reading(names,bridges,quotes,now):
   best=None
@@ -1602,7 +1605,7 @@ class Aggregator:
    if name in bridges:t=bridges[name].get("received_at")
    else:
     q=next((x for x in quotes if x.get("provider")==name and x.get("status")=="ok"),{});ex=q.get("extra") or {}
-    t=ex.get("supabase_observed_at") if ex.get("served_from_supabase_cache") else q.get("timestamp")
+    t=ex.get("supabase_observed_at") if ex.get("served_from_supabase_cache") else ex.get("read_at") or q.get("timestamp")
    try:t=min(datetime.fromisoformat(str(t).replace("Z","+00:00")),datetime.fromisoformat(now))
    except Exception:continue
    if best is None or t>best:best=t
@@ -1955,6 +1958,16 @@ async def refresh_after_ingest():
  except Exception as e:print("Post-ingest source hourly rollup skipped:",exception_text(e)[:160])
  try:await asyncio.wait_for(pool_daily_maintenance(now),8)
  except Exception as e:print("Post-ingest pool day skipped:",exception_text(e)[:160])
+REFRESH_RETRY={"at":0.0}
+async def refresh_if(needed,limit):
+ # One refresh at a time. After a failed or slow one, nobody tries again for 10 seconds.
+ import time as _t
+ go=lambda:_t.monotonic()>=REFRESH_RETRY["at"] and needed()
+ try:
+  if go():
+   async with REFRESH_LOCK:
+    if go():await asyncio.wait_for(A.refresh(),limit)
+ except Exception as e:REFRESH_RETRY["at"]=_t.monotonic()+10;print("Price refresh failure:",exception_text(e)[:160])
 def quotes_stale():
  if A is None or A.last is None:return True
  try:age=(datetime.now(timezone.utc)-datetime.fromisoformat(A.last)).total_seconds()
@@ -2106,7 +2119,6 @@ def price_feed_body(a,now=None):
   "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or [] if positive_number(c.get(key))) if ok else [],
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
   "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","terms":"https://www.chartxmr.com/api-terms"}
-PRICE_FEED_RETRY={"at":0.0}  # after a failed refresh, wait 10 s before the feed tries again
 def price_feed_cache(body,now=None):
  # Near the 10-minute limit the answer is not cached, so a cached price is never older than that.
  if body["updated_at"]:
@@ -2122,13 +2134,7 @@ async def price_feed(request:Request):
  # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
  if set(request.query_params.getlist("accept_terms"))!={"yes"}:
   return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300"})
- import time as _t
- try:
-  if quotes_stale() and _t.time()>=PRICE_FEED_RETRY["at"]:
-   async with REFRESH_LOCK:
-    if quotes_stale():await A.refresh()
- except Exception as e:  # the last price is still used while its readings are current
-  PRICE_FEED_RETRY["at"]=_t.time()+10;print("Price feed refresh failure:",exception_text(e)[:160])
+ await refresh_if(quotes_stale,12)  # if it fails, the last price is still used while its readings are current
  try:body=price_feed_body(A)
  except Exception as e:
   print("Price feed failure:",exception_text(e)[:160]);return JSONResponse({"error":"unavailable"},status_code=503,headers={"Cache-Control":"no-store"})
@@ -2455,11 +2461,7 @@ CANDLES_MEMO={};CANDLES_MEMO_TTL=20.0;CANDLES_MEMO_LOCK=asyncio.Lock()
 async def current_price_first():
  # Before today's bar is built, get the current price if this server's own is old (it may have been idle) or
  # from before midnight UTC. If that fails, the bar uses the newest saved prices.
- try:
-  if quotes_stale() or A.last[:10]!=ts()[:10]:
-   async with REFRESH_LOCK:
-    if quotes_stale() or A.last[:10]!=ts()[:10]:await asyncio.wait_for(A.refresh(),8)
- except Exception as e:print("Chart price refresh failure:",exception_text(e)[:160])
+ await refresh_if(lambda:quotes_stale() or A.last[:10]!=ts()[:10],8)
 async def _candles_for(unit,code):
  import time as _t
  hit=CANDLES_MEMO.get(unit)
@@ -2483,12 +2485,12 @@ async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("
   body={"notice":DATA_NOTICE,"timeframe":"1D","unit":unit,"count":len(data),"candles":data}
   if degraded or not data:return JSONResponse(body,headers={"Cache-Control":"no-store"})
   return body
- data,degraded=await _candles_for(unit,None);data=data[-limit:]
+ full,degraded=await _candles_for(unit,None);data=full[-limit:]
  CANDLES_DEGRADED.set(degraded)
  body={"notice":DATA_NOTICE,"timeframe":"1D","unit":unit,"count":len(data),"candles":data}
  # A response without the 2016+ history (failed download) must not be cached.
  # Nor one built while Supabase was unreachable (recent days would be missing).
- if len(data)<100 or CANDLES_DEGRADED.get():return JSONResponse(body,headers={"Cache-Control":"no-store"})
+ if len(full)<100 or CANDLES_DEGRADED.get():return JSONResponse(body,headers={"Cache-Control":"no-store"})
  return JSONResponse(body)  # plain values already; skipping the framework's re-check saves most of the CPU time
 @app.get("/pool/history")
 async def pool_history_endpoint():

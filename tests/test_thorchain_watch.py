@@ -80,7 +80,7 @@ def test_fetch_price_below_ten_xmr_not_used():
 
 def test_app_adapter_adds_quote_only_when_usable():
     import app
-    a = app.ThorChain(); a.at = 1e18
+    a = app.ThorChain(); a.at = 4e9
     a.cache = {"usable": False}
     assert asyncio.run(a.fetch()) == []
     a.cache = {"usable": True, "btc_per_xmr": 0.0081, "xmr_depth": 12}
