@@ -58,7 +58,7 @@ def site(monkeypatch):
         names = sorted(c["provider"] for c in a.contributors if c["price"])
         body = app.price_feed_body(a)
         # The site may show one source; the price API never does.
-        assert (body["usd"] is None) == (len(names) < 2) and len(body["sources"]) != 1
+        assert len(body["sources"]) != 1 and (len(names) >= 2 or body["usd"] is None)
         return a.benchmark and round(a.benchmark, 2), a.benchmark_btc, names
     a = app.Aggregator(); a.adapters = []
     return a, price
@@ -110,3 +110,7 @@ def test_the_price_api_needs_two_sources(site):
     assert price(a, Eigenwallet=.00805)[0] == 386.4  # shown on the site
     body = app.price_feed_body(a)
     assert body["usd"] is None and body["btc"] is None and body["sources"] == [] and body["updated_at"] is None
+    a.agreed.clear()  # nothing on record and the two disagree: the API gives no price
+    price(a, Bisq=.008, Eigenwallet=.0048)
+    assert app.price_feed_body(a)["usd"] is None and app.price_feed_body(a)["btc"] is None
+    assert price(a, Bisq=.008, BasicSwap=.0077)[0] and app.price_feed_body(a)["usd"] == 376.8

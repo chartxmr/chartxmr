@@ -31,7 +31,7 @@
 <tr><td><code>sources</code></td><td>Markets in the current dollar average (in the bitcoin average when <code>usd</code> is <code>null</code>)</td></tr>
 <tr><td><code>updated_at</code></td><td>Time of the newest reading used in the price (UTC), or <code>null</code></td></tr>
 </tbody></table>
-<p>A price always comes from at least two sources. It is <code>null</code> when fewer than two can be used or there is no current reading, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. Without <code>accept_terms=yes</code> the response is an error and contains no price. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
+<p>A price always comes from at least two sources that agree within about 5%. Otherwise, or when there is no current reading, it is <code>null</code>, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. Without <code>accept_terms=yes</code> the response is an error and contains no price. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
 <pre class="w" id="live" aria-live="polite" hidden><code></code></pre>
 
 <h3>How often it updates</h3>

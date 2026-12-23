@@ -2160,10 +2160,13 @@ def price_feed_body(a,now=None):
  now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"]
  try:at=datetime.fromisoformat(str(p.get("price_read_at")).replace("Z","+00:00"))
  except Exception:at=None
- # At least two sources behind every price here (Dec 22 2026). The site itself still shows a single source that passes its check.
- count=lambda key:sum(1 for c in b.get("venue_contributors") or [] if positive_number(c.get(key)))
- usd=positive_number(b.get("price")) if count("price")>=2 else None
- btc=positive_number(b.get("price_btc")) if count("price_btc")>=2 else None
+ # At least two sources that agree behind every price here (Dec 22 2026). The site itself still shows a single source
+ # that passes its check. Two alone must be within the 5% check of each other, also when no agreed price is on record.
+ def backed(key):
+  v=[x for x in (positive_number(c.get(key)) for c in b.get("venue_contributors") or []) if x]
+  return len(v)>=3 or (len(v)==2 and min(v)/max(v)>=1-OUTLIER_MAX_DEVIATION-1e-9)
+ usd=positive_number(b.get("price")) if backed("price") else None
+ btc=positive_number(b.get("price_btc")) if backed("price_btc") else None
  ok=bool(at and -30<=(now-at).total_seconds()<=BRIDGE_FRESHNESS_SECONDS and (usd or btc))
  # Sources of the dollar price; of the bitcoin price when there is no dollar price.
  key="price" if usd else "price_btc"
