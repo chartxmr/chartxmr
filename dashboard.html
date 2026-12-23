@@ -1524,8 +1524,8 @@ const DEPTH_COL={Bisq:'#4f73b8',Haveno:'#7864ad',BasicSwap:'#2a8073',Eigenwallet
 // Dec 18 2026: sources whose own network has announced a trading halt. Shown as "paused" instead of "waiting" in the price dropdown, only while that source has no reading; a reading always wins, so a stale entry here shows nothing wrong. Haveno (RetoSwap) halted Dec 18 2026 pending a fix release; remove once it reports again.
 const PAUSED_SOURCES=["Haveno"];
 // Dec 20 2026: a paused source shows its own status word; the label and note only show while it has no reading, so they clear themselves once data returns.
-const PAUSE_LABEL={Haveno:"Trading halted",Eigenwallet:"Maintenance"};
-const PAUSE_NOTES={Haveno:"RetoSwap halted trading after its network reported a protocol issue. It returns to the price when trading resumes.",Eigenwallet:"Eigenwallet's maker list is down for scheduled maintenance. It returns to the price automatically when it is back."};
+const PAUSE_LABEL={Haveno:"Paused",Eigenwallet:"Maintenance"};
+const PAUSE_NOTES={Haveno:"RetoSwap is temporarily paused on ChartXMR. It returns to the price when its current offers can be read again.",Eigenwallet:"Eigenwallet's maker list is down for scheduled maintenance. It returns to the price automatically when it is back."};
 const DEPTH_ORDER=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"];  // Dec 19 2026: alphabetical
 function fmtUsd(v){v=Number(v);return Number.isFinite(v)?'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'}
 // Dec 14:
@@ -1690,7 +1690,7 @@ function renderSrcMenu(q){
     const p=v?(showBtc?Number(v.price_btc):Number(v.price)):NaN;
     if(p>0)return `<div class="srow"><span>${esc(SRCN(n))}</span><span class="num">${esc(showBtc?p.toFixed(6)+" BTC":fmt(p))}</span></div>`;
     if(left.has(n))return `<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">Outlier</span></div>`;
-    return anyIn?`<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">${isPaused(n)?(PAUSE_LABEL[n]||"Trading halted"):"Waiting"}</span></div>`:"";}).sort((a,b)=>a.includes("srow out")-b.includes("srow out")).join("");
+    return anyIn?`<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">${isPaused(n)?(PAUSE_LABEL[n]||"Paused"):"Waiting"}</span></div>`:"";}).sort((a,b)=>a.includes("srow out")-b.includes("srow out")).join("");
   const notes=order.filter(n=>anyIn&&!by[n]&&!left.has(n)&&isPaused(n)&&PAUSE_NOTES[n]).map(n=>`<div class="snote">${esc(PAUSE_NOTES[n])}</div>`).join("");
   // Dec 19 2026: THORChain listed as "coming soon" until its pool qualifies; then the row above shows its price.
   const soon=rows&&!order.includes("THORChain")?`<div class="srow out"><span>THORChain</span><span class="num st">Coming soon</span></div>`:"";
