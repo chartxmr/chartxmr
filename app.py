@@ -5,6 +5,7 @@ from bisect import bisect_left,bisect_right
 from datetime import datetime,timezone,timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import parse_qsl,urlencode
 import httpx, aiosqlite, secrets, hashlib, re
 # Every outbound request identifies the site, so a venue operator can tell what
 # the traffic is and how to reach us. Set SITE_URL when the domain changes.
@@ -133,7 +134,7 @@ def split_outlier_venues(prices):
   if deviation<=OUTLIER_MAX_DEVIATION:kept[name]=price
   else:dropped.append({"provider":name,"price":price,"median":med,"deviation_pct":round(100*deviation,2)})
  return kept,dropped
-# Dec 22 2026 (approved by the maintainer): with fewer than three sources a median can't show which one is wrong,
+# Dec 22 2026: with fewer than three sources a median can't show which one is wrong,
 # so the last price that two or more sources agreed on is the check.
 #   Two sources up to 5% apart: both count. Further apart: only the one closer to the last agreed price.
 #   One source: counts only within 10% of the last agreed price. Otherwise there is no price until a second returns.
@@ -2089,6 +2090,33 @@ async def old_host_redirect(request,call_next):
   q=("?"+request.url.query) if request.url.query else ""
   return RedirectResponse("https://www.chartxmr.com"+request.url.path+q,status_code=308)
  return await call_next(request)
+# One address per page (Dec 22 2026). Anything extra after "?" would skip the CDN's saved copy and make the server build
+# and send the page again. Such a request is sent to the plain address, which the CDN already holds.
+CANDLES_QUERIES={"limit=10000","limit=10000&unit=usd","limit=10000&unit=btc","unit=usd","unit=btc"}
+EMBED_OPTIONS={"unit":("usd","btc"),"tf":("1d","1w","1m","3m","1y"),"style":("bars","candles")}
+STATIC_SUFFIXES=(".png",".ico",".css",".js",".woff2",".svg",".webmanifest")
+def clean_query(path,query):
+ """The query this path should have. The same string comes back when nothing needs to change."""
+ if not query or path==PRICE_FEED_PATH:return query  # the price answer is tiny and comes from memory
+ if path=="/candles":
+  if query in CANDLES_QUERIES:return query
+  return "limit=10000"+("&unit=btc" if any(k=="unit" and v.lower()=="btc" for k,v in parse_qsl(query)) else "")
+ if path=="/embed":
+  given=parse_qsl(query,keep_blank_values=True);keep=[]
+  for k,v in given:
+   if k in EMBED_OPTIONS and v.lower() in EMBED_OPTIONS[k] and k not in dict(keep):keep.append((k,v))
+   # Every accept_terms given must be yes, as on the page itself.
+   elif k=="accept_terms" and k not in dict(keep):keep.append((k,"yes" if all(b=="yes" for a,b in given if a==k) else "no"))
+  return query if keep==given else urlencode(keep)
+ if path.endswith(STATIC_SUFFIXES) and re.fullmatch(r"v=\d{1,2}",query):return query
+ return ""
+@app.middleware("http")
+async def one_address_per_page(request,call_next):
+ path,q=request.url.path,request.url.query
+ if q and request.method in ("GET","HEAD") and path in PLAIN_PATHS:  # only this site's own pages, so it can never redirect elsewhere
+  c=clean_query(path,q)
+  if c!=q:return RedirectResponse(path+("?"+c if c else ""),status_code=308)
+ return await call_next(request)
 @app.middleware("http")
 async def security_headers(request,call_next):
  resp=await call_next(request)
@@ -3071,3 +3099,5 @@ async def terms():return _page("terms.html")
 async def privacy():return _page("privacy.html")
 @app.get("/pages.css",include_in_schema=False)
 async def pages_css():return Response(content=(PAGES_DIR/"pages.css").read_text(),media_type="text/css",headers={"Cache-Control":"public, max-age=86400"})
+# Every fixed address on the site, for one_address_per_page().
+PLAIN_PATHS={r.path for r in app.routes if "GET" in (getattr(r,"methods",None) or ()) and "{" not in r.path and not r.path.startswith("/lite")}

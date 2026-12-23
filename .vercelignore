@@ -9,5 +9,6 @@ supabase/
 .github/
 .env.example
 .gitignore
+requirements.in
 LICENSE
 LICENSES/

@@ -1,9 +1,29 @@
+# Exact versions of everything the site runs on, so a deploy never picks up a new release by itself:
+# neither a broken one (opentelemetry-api 1.46.0 took the site down) nor a poisoned one.
+# To update on purpose: edit requirements.in, run "uv pip compile requirements.in --python-version 3.12 -o requirements.txt"
+# (keep this note), run the tests, then push.
+aiosqlite==0.22.1
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+certifi==2026.11.20
+click==8.5.1
 fastapi==0.165.1
-# opentelemetry-api 1.46.0 (released 2026-12-04 ~17:16 UTC) made _logs.get_logger's
-# arguments keyword-only; FastAPI 0.165.1 calls it positionally, so every request
-# raised TypeError. Keep below 1.46 until FastAPI adapts.
-opentelemetry-api>=1.44.0,<1.46
-uvicorn[standard]>=0.27
-httpx>=0.27
-pydantic-settings>=2.2
-aiosqlite>=0.20
+h11==0.16.0
+httpcore==1.0.9
+httptools==0.9.0
+httpx==0.29.0
+idna==3.22
+opentelemetry-api==1.45.3
+pydantic==2.14.4
+pydantic-core==2.50.5
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+pyyaml==6.0.5
+starlette==1.11.2
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+uvicorn==0.58.0
+uvloop==0.24.0
+watchfiles==1.3.0
+websockets==17.4

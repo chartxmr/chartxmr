@@ -117,7 +117,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `static/`: icons, bundled TradingView Lightweight Charts (SHA-256 verified), and bundled pre-launch Bisq daily history (`bisq-history.json`).
 - `deploy/backup-candles.py`: saves a daily copy of the site's own candles from the public `/candles` address (no key needed; `--install` runs it every day).
 - `supabase/`: SQL for the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
-- `vercel.json`, `api/index.py`: Vercel entry point.
+- `vercel.json`, `api/index.py`: Vercel entry point and the edge rule that refuses break-in probes.
 - `tests/`: price-math tests. Run `python3 -m pytest -q` (after `pip install -r requirements.txt pytest`) before changing any price rule.
 - `AGENTS.md`: working rules for people and coding tools changing this code.
 - `CONTRIBUTING.md`, `SECURITY.md`, `TRADEMARKS.md`, `THIRD_PARTY_NOTICES.md`: contributing, reporting a security problem, name and logo, third-party licenses.
@@ -142,7 +142,9 @@ Cloud (Vercel environment): `BASICSWAP_INGEST_KEY` (long random secret), `SUPABA
 
 Pi: `INGEST_URL` and the same `BASICSWAP_INGEST_KEY`, plus `HAVENO_GRPC` / `HAVENO_API_PASSWORD` for the Haveno daemon and `POLL_INTERVAL_SECONDS`. Keep keys in root-only environment files, never in the repository. Never expose the local BasicSwap or Haveno API ports publicly. More detail is in [BASICSWAP_PUSHER.md](BASICSWAP_PUSHER.md) and the scripts in `deploy/`.
 
-`requirements.txt` pins `fastapi==0.165.1` and `opentelemetry-api<1.46`. Newer opentelemetry broke every request on Dec 4, 2026, so keep the pin until FastAPI adapts.
+`requirements.txt` holds the exact version of every package, so a deploy never picks up a new release by itself. The packages needed directly, and why `opentelemetry-api` stays below 1.46, are in `requirements.in`.
+
+**Floods.** Every page has one address. A made-up query (`/candles?x=1`) is redirected to the plain one, which the CDN already holds, so it can't make the server build and send the page again (`clean_query()` in `app.py`). `vercel.json` refuses common break-in probes such as `/wp-admin` and `/.env` before they reach the server. A rate limit per IP address is set in the Vercel dashboard.
 
 ## Running your own copy
 You can run a modified copy under the license below. Before you publish it:
