@@ -48,5 +48,5 @@ def test_terms_cover_the_feed():
     t = (app.PAGES_DIR / "terms.html").read_text()
     assert "/api-terms" in t and "/api/v1/price" in t and "/embed" in t
     a = (app.PAGES_DIR / "api-terms.html").read_text()
-    assert "accept_terms=yes" in a and "No liability and no claims" in a
+    assert "accept_terms=yes" in a and "7. No liability" in a and "without warranty of any kind" in a
     assert "accept_terms" in (app.PAGES_DIR / "embed.html").read_text()
