@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
+<link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
+<title>API Terms · ChartXMR</title>
+<link rel="stylesheet" href="/pages.css?v=8"></head><body><main>
+<nav><a href="/">← Chart</a><span><a href="/developers">API</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></span></nav>
+<h1>API Terms</h1>
+<p class="muted">Effective December 22, 2026</p>
+<p class="lede">These terms cover the ChartXMR price API and embeddable chart (the "API"). You must agree to all of them before you use it. If you do not agree to every part, do not use it.</p>
+
+<h2>1. How you agree</h2>
+<p>The API gives a price or a chart only to requests that include <code>accept_terms=yes</code>. By sending a request with it, or by placing it in a website or application, you confirm that you have read these terms, that you agree to all of them, and that you are at least 18 and allowed to agree for yourself and for any person or organization you act for. Each request accepts the terms published at that time. Removing the requirement, or getting the price or chart another way to avoid agreeing, is not permitted.</p>
+
+<p>The API is offered from the United States. You may use it only where doing so is lawful. If you or your users are somewhere else, you are responsible for following the laws there.</p>
+
+<h2>2. What it is</h2>
+<p>A free community tool. The price is an indicative reference figure: an average of open offers on decentralized markets, worked out automatically. That is the only thing ChartXMR says it is.</p>
+<p>ChartXMR does <strong>not</strong> claim, promise or guarantee that the price:</p>
+<ul>
+<li>is accurate, complete or current;</li>
+<li>is a price anyone can trade at, or that anyone has agreed to;</li>
+<li>matches the price on any swap service, exchange, wallet or market; or</li>
+<li>is suitable for any decision or use.</li>
+</ul>
+<p>It is not a quote, an offer, a price oracle, a benchmark, an index or financial advice. It may be wrong, delayed, incomplete, manipulated or unavailable at any time.</p>
+
+<h2>3. Verify it yourself</h2>
+<p>The source code and price method are public at <a href="https://github.com/chartxmr/chartxmr" rel="noopener">github.com/chartxmr/chartxmr</a>. Before using the API you must check for yourself that it is suitable for your purpose, and keep checking while you use it. You rely on your own checks, not on anything ChartXMR says. If you have not verified it, do not use it.</p>
+
+<h2>4. What you must do</h2>
+<ul>
+<li>Use it only lawfully, and follow every law that applies to you, your users and your website or application.</li>
+<li>Credit "Price by ChartXMR" next to the price, with a working link to www.chartxmr.com, and leave the links and notices in the embedded chart in place.</li>
+<li>Tell your users it is a reference price that can differ from the price they will actually get, and that it may be wrong, delayed or unavailable.</li>
+<li>Not show a price as current when its <code>updated_at</code> time is more than 10 minutes old, and handle an empty or missing price.</li>
+<li>Request the price no more than once a minute from each server or device.</li>
+<li>Stop using it promptly if the operator asks you to.</li>
+</ul>
+
+<h2>5. What you must not do</h2>
+<ul>
+<li>Use it to set, execute, trigger or settle a trade, swap, loan, liquidation, contract, wager or payment, or in any automated trading or pricing system.</li>
+<li>Show it as an executable or guaranteed price, or as a quote, oracle, benchmark or index.</li>
+<li>Alter the figure and still present it as ChartXMR's. Rounding it, or converting it to another currency if you say so, is fine.</li>
+<li>Suggest that ChartXMR endorses, sponsors or is a partner of your website or application.</li>
+<li>Use it on a website or application that is unlawful, deceptive or fraudulent.</li>
+<li>Sell or charge for access to the price or chart itself. An application that also has paid features may show it.</li>
+<li>Build a stored history or a competing data feed from it.</li>
+</ul>
+<p>These terms do not cover any single source's prices or offers, the chart's stored history as data, or any other address on this site. You may credit ChartXMR by name and show the logo as it appears inside the embedded chart, for this purpose only.</p>
+
+<h2>6. No warranty</h2>
+<p>The API is provided <strong>"as is" and "as available"</strong>, with all faults and without any warranty, express or implied, including accuracy, merchantability, fitness for a particular purpose, non-infringement and availability. There is no support, uptime commitment or service level. It may change, be limited, be blocked for anyone or be withdrawn at any time without notice, so do not build anything that depends on it.</p>
+
+<h2>7. No liability and no claims</h2>
+<p><strong>You use the API entirely at your own risk. To the fullest extent the law allows, the operator and contributors of ChartXMR are not liable to you or anyone else for anything arising from it, and you agree not to bring any claim against them over it.</strong></p>
+<p>This includes any trading or other activity connected in any way with the price or the chart, any decision made from them, any difference between the price and what someone paid or received anywhere else, any wrong, late or missing figure, any outage, any lost money, profit, data or digital assets, and any direct, indirect, incidental, special, consequential or punitive loss, whether in contract, tort (including negligence) or otherwise, and even if the loss could have been foreseen. It applies the same way when the price or chart is seen through another website, wallet, application or data service.</p>
+<p>The API is free. You pay nothing for it, and nothing is owed to you under these terms. You give up any claim described above, to the fullest extent the law allows. If the law does not allow a liability to be excluded, it is limited to the lowest amount the law allows, and any claim must be brought within one year after it arises where the law allows that limit.</p>
+
+<h2>8. Your users and claims by others</h2>
+<p>The operator has no relationship with, and owes no duty to, the users of your website or application, and you may not promise them anything on its behalf. Your own terms must tell them that the price is reference only and that they have no claim against ChartXMR over it. You are solely responsible for your website or application and for what you tell its users. If someone else makes a claim against the operator or contributors because of how you used the API or broke these terms, you agree to cover the loss and reasonable costs, to the extent the law allows.</p>
+
+<h2>9. General</h2>
+<p>The site's <a href="/terms">Terms of Use</a> also apply. If the two differ about the API, these API Terms apply. They are governed by the laws of the State of Michigan, United States, and any dispute may be brought only in the state or federal courts located in Michigan, unless the law where you live requires otherwise. Permission to use the API ends automatically if you break these terms. Sections 6 to 9 continue after you stop using it. If part of these terms cannot be enforced, the rest remains in effect. Not enforcing a term is not a waiver of it. These terms may change at any time, and the date above shows when they last did.</p>
+<p>Questions: <a href="mailto:@chartxmr">@chartxmr</a> or <a href="https://x.com/chartxmr" rel="noopener">@chartxmr</a></p>
+<p class="muted" style="margin-top:28px">© 2026 ChartXMR</p>
+</main></body></html>

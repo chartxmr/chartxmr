@@ -61,3 +61,5 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--og);outline-offset
 @media(max-width:420px){main{padding-left:14px;padding-right:14px}nav{gap:8px}nav a,main nav a{padding:4px 8px;margin:0 -8px}nav span a,main nav span a{margin:0}}
 @media(prefers-reduced-motion:reduce){nav a,main p a,main li a{transition:none}}
 
+
+p code,li code,td code{overflow-wrap:anywhere}pre.w code{white-space:pre-wrap;overflow-wrap:anywhere}

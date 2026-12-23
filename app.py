@@ -2072,9 +2072,9 @@ async def vendor_chart_library():
  body=await chart_library()
  return Response(content=body,media_type="application/javascript; charset=utf-8",headers={"Cache-Control":"public, max-age=31536000, s-maxage=31536000, immutable"})
 # Public price feed: the averaged price only, never a source's own price or offers. What it may be
-# used for is in pages/developers.html and section 6 of the Terms.
+# used for is in pages/developers.html and pages/api-terms.html.
 PRICE_FEED_PATH="/api/v1/price"
-PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. Using it means you agree to the terms linked here."
+PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
 def price_feed_body(a,now=None):
  now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"];at=None
  for v in (p.get("bridge_latest"),p.get("timestamp")):
@@ -2085,9 +2085,12 @@ def price_feed_body(a,now=None):
  return {"asset":"XMR","usd":round(usd,2) if ok and usd else None,"btc":round(btc,8) if ok and btc else None,
   "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or []) if ok else [],
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
-  "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","terms":"https://www.chartxmr.com/terms#price-feed"}
+  "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","terms":"https://www.chartxmr.com/api-terms"}
 @app.get(PRICE_FEED_PATH)
-async def price_feed():
+async def price_feed(request:Request):
+ # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
+ if request.query_params.get("accept_terms")!="yes":
+  return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300"})
  try:
   if quotes_stale():
    async with REFRESH_LOCK:
@@ -2100,6 +2103,8 @@ async def price_feed():
 async def embed_page():
  html=(PAGES_DIR/"embed.html").read_text()
  return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'","frame-ancestors *"),"Cache-Control":"public, max-age=300"})
+@app.get("/api-terms",response_class=HTMLResponse)
+async def api_terms():return _page("api-terms.html")
 @app.get("/developers",response_class=HTMLResponse)
 async def developers_page():return _page("developers.html")
 @app.get("/quotes")
@@ -2695,7 +2700,7 @@ def _render_lite(q,candles,unit,rng):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>ChartXMR · Decentralized Monero price (No-JS)</title>
-<link rel="stylesheet" href="/pages.css?v=7">
+<link rel="stylesheet" href="/pages.css?v=8">
 <style>
 .top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
 .big-p{{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.04em;color:var(--t-1,#f4f4f5);font-variant-numeric:tabular-nums;line-height:1.08}}

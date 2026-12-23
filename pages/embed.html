@@ -16,15 +16,17 @@ header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 
 #c{flex:1 1 auto;min-height:0;position:relative}#m{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:6px 12px 9px;font-size:12px;color:#92929b}footer b{color:#ff944d;font-weight:620}
 @media(max-width:340px){.tf button{min-width:29px;padding:0 5px}}
+.no{pointer-events:auto;max-width:340px;padding:0 18px;text-align:center;line-height:1.55}.no a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}.no b{color:#f4f4f5;font-weight:600}[hidden]{display:none!important}
 </style></head><body>
 <header><a class="mk" href="https://www.chartxmr.com/" target="_blank" rel="noopener"><img src="/logo-mark.png?v=12" alt="ChartXMR" width="33" height="34"><span><span class="sm" id="pair">XMR / USD</span><span class="pr"><b id="p">—</b><span id="g"></span></span></span></a>
 <div class="tf" role="group" aria-label="Time per bar"><button type="button" data-tf="1d">1D</button><button type="button" data-tf="1w">1W</button><button type="button" data-tf="1m">1M</button><button type="button" data-tf="3m">3M</button><button type="button" data-tf="1y">1Y</button></div></header>
 <div id="c"><div id="m">Loading…</div></div>
-<footer><a href="https://www.chartxmr.com/" target="_blank" rel="noopener">Price by <b>ChartXMR</b></a><span><a href="https://www.chartxmr.com/terms#price-feed" target="_blank" rel="noopener">Reference only</a> · <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView</a></span></footer>
+<footer><a href="https://www.chartxmr.com/" target="_blank" rel="noopener">Price by <b>ChartXMR</b></a><span><a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">Reference only</a> · <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView</a></span></footer>
 <script src="/vendor/lightweight-charts-5.0.8.js"></script>
 <script>
 (()=>{const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),pick=(k,o)=>{const v=String(q.get(k)||'').toLowerCase();return o.includes(v)?v:o[0]};
 const unit=pick('unit',['usd','btc']),style=pick('style',['bars','candles']);let tf=pick('tf',['1m','1d','1w','3m','1y']),raw=[],live=null,first=true;
+if(q.get('accept_terms')!=='yes'){$('m').innerHTML='<span class="no">To show this chart, the site owner must agree to the <a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> and add <b>accept_terms=yes</b> to the address. <a href="https://www.chartxmr.com/developers" target="_blank" rel="noopener">How to embed</a></span>';document.querySelector('.tf').hidden=true;return}
 const L=LightweightCharts,fmt=v=>unit==='btc'?v.toFixed(6):v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 $('pair').textContent='XMR / '+unit.toUpperCase();
 const chart=L.createChart($('c'),{autoSize:true,layout:{background:{color:'#050505'},textColor:'#8b8b93',fontFamily:'"Geist",system-ui,sans-serif',attributionLogo:false},grid:{vertLines:{visible:false},horzLines:{visible:false}},rightPriceScale:{mode:L.PriceScaleMode.Logarithmic,borderVisible:false,scaleMargins:{top:.08,bottom:.06}},timeScale:{borderVisible:false,rightOffset:2},crosshair:{mode:L.CrosshairMode.Normal},handleScroll:{mouseWheel:false,vertTouchDrag:false},handleScale:{mouseWheel:false}});
@@ -37,7 +39,7 @@ function draw(){const m=new Map(),days=raw.slice();if(live){const t=Math.floor(D
   const a=d[d.length-1],z=d[d.length-2];$('p').textContent=live?(unit==='usd'?'$':'')+fmt(live):'—';const r=live&&z?(live/z.close-1)*100:null;$('g').textContent=r==null?'':(r>=0?'+':'')+r.toFixed(2)+'%';$('m').textContent=d.length?'':'Chart is not available right now.'}
 document.querySelector('.tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.tf;first=true;draw()});
 const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
-async function price(){const j=await get('/api/v1/price');if(j){const v=+j[unit];live=v>0?v:null}else live=null;if(raw.length)draw()}
+async function price(){const j=await get('/api/v1/price?accept_terms=yes');if(j){const v=+j[unit];live=v>0?v:null}else live=null;if(raw.length)draw()}
 async function candles(){const j=await get('/candles?unit='+unit);if(j&&Array.isArray(j.candles)&&j.candles.length)raw=j.candles.map(x=>({t:Math.floor(Date.parse(x.ts)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close})).filter(x=>x.t>0&&x.l>0);draw()}
 candles();price();setInterval(()=>{if(!document.hidden)price()},60000);setInterval(()=>{if(!document.hidden)candles()},600000)})();
 </script></body></html>

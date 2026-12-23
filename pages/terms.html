@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>Terms of Use · ChartXMR</title>
-<link rel="stylesheet" href="/pages.css?v=7"></head><body><main>
+<link rel="stylesheet" href="/pages.css?v=8"></head><body><main>
 <nav><a href="/">← Chart</a><span><a href="/terms" aria-current="page">Terms</a><a href="/privacy">Privacy</a></span></nav>
 <h1>Terms of Use</h1>
 <p class="muted">Effective December 22, 2026</p>
@@ -36,7 +36,7 @@
 <p>The Service is not affiliated with, endorsed by or sponsored by the Monero Project or any venue, protocol or data source it references, including Bisq, Haveno, RetoSwap, BasicSwap, Eigenwallet, THORChain or UnstoppableSwap. Names, and the Monero symbol, are used only to identify the asset and sources described. Including a venue is not a recommendation of it, and the Service is not responsible for the conduct, availability, security or terms of any third party.</p>
 
 <h2>6. Use of the data and the source code</h2>
-<p>The Service is for viewing as a personal reference. Its data endpoints (such as <code>/quotes</code> and <code>/candles</code>) exist to run this site's chart and are not offered as a data feed. The one exception is the <a href="#price-feed">price feed and embeddable chart</a> described below. The Service does not license or grant any rights in the data it displays, which comes from the third-party sources named on the chart; anyone who wants that data should obtain it from those sources directly, under their terms. Except as allowed for the price feed and embeddable chart, when using the Service you agree not to:</p>
+<p>The Service is for viewing as a personal reference. Its data endpoints (such as <code>/quotes</code> and <code>/candles</code>) exist to run this site's chart and are not offered as a data feed. The one exception is the <a href="/api-terms">price API and embeddable chart</a>, which have their own terms. The Service does not license or grant any rights in the data it displays, which comes from the third-party sources named on the chart; anyone who wants that data should obtain it from those sources directly, under their terms. Except as the API Terms allow, when using the Service you agree not to:</p>
 <ul>
 <li>present its data as executable prices, as a guarantee, or as endorsed by the Service;</li>
 <li>use the Service, its data endpoints, or the prices and charts it calculates as a source for another website, app, bot, chart, feed or service, or republish, redistribute or resell them, without written permission;</li>
@@ -45,32 +45,12 @@
 <li>make requests at a volume or frequency that degrades the Service for others; or</li>
 <li>attempt to interfere with, manipulate, inject data into or gain unauthorized access to the Service or its infrastructure.</li>
 </ul>
-<h3 id="price-feed">Price feed and embeddable chart</h3>
-<p>Websites and applications may show the averaged price from <code>/api/v1/price</code> and may embed the chart from <code>/embed</code>, free of charge and without asking first, if they follow these terms. This permission covers only those two addresses. It does not cover any single source's prices or offers, the chart's stored history as data, or any other part of the Service. By requesting the price or embedding the chart you accept these terms, for yourself and for any person or organization you act for.</p>
-<p>How to use them is explained at <a href="/developers">chartxmr.com/developers</a>. If you use either one, you must:</p>
-<ul>
-<li>credit ChartXMR next to the price with a working link to www.chartxmr.com, and leave the links and notices in the embedded chart in place;</li>
-<li>make clear to your users that the figure is an indicative reference price averaged from open offers on decentralized markets, that it can differ from the price they will actually get, and that it may be wrong, delayed or unavailable;</li>
-<li>not show a figure as current when its <code>updated_at</code> time is more than 10 minutes old, and handle an empty or missing price;</li>
-<li>request the price feed no more than once a minute from each server or device;</li>
-<li>stop using either one promptly if the operator asks you to; and</li>
-<li>follow the laws that apply to your own website or application.</li>
-</ul>
-<p>You must not:</p>
-<ul>
-<li>use the price to set, execute or settle a trade, swap, loan, liquidation, contract, wager or payment, or as a price oracle, benchmark or index;</li>
-<li>show it as an executable price, a guaranteed price or a quote;</li>
-<li>alter the figure and still present it as ChartXMR's (rounding it, or converting it to another currency if you say so, is fine), or suggest that ChartXMR endorses, sponsors or is a partner of your website or application;</li>
-<li>sell or charge for access to the price or the chart itself (an application that also has paid features may show it);</li>
-<li>build a stored history or a competing data feed from it; or</li>
-<li>use either one on a website or application that is unlawful, deceptive or fraudulent.</li>
-</ul>
-<p>Crediting ChartXMR by name, and showing the logo as it appears inside the embedded chart, is allowed for this purpose only.</p>
-<p>The price feed and embeddable chart are provided "as is" and "as available", with no support, uptime commitment or service level. They may change, be limited, be blocked for any user or be withdrawn at any time without notice, so do not build anything that depends on them being available. The operator has no relationship with, and owes no duty to, the users of your website or application, and you may not promise them anything on its behalf. You are solely responsible for your website or application, for what you tell its users, and for any loss they suffer. Sections 3, 7, 8 and 9 apply in full, including the promise in section 9 to cover claims that come from your use.</p>
+<h3 id="price-feed">Price API and embeddable chart</h3>
+<p>Other websites and applications may show the averaged price from <code>/api/v1/price</code> and embed the chart from <code>/embed</code>, free of charge, only after agreeing to the separate <a href="/api-terms">API Terms</a>. Without that agreement there is no permission to use either one.</p>
 <p><strong>Source code.</strong> The Service's source code is published at <a href="https://github.com/chartxmr/chartxmr" rel="noopener">github.com/chartxmr/chartxmr</a> under the GNU Affero General Public License, version 3. You may use, study, change, share and run that code under that license, and nothing in these terms limits the rights it gives. Third-party components in the repository keep their own licenses.</p>
 <p>Anyone who uses, changes, shares or runs the code is responsible for following its license and the laws that apply to them. A copy run by someone else is not part of the Service. The operator does not run, review or endorse it, and these terms and the Privacy Policy do not describe it. To the fullest extent permitted by law, the creator, operator and contributors are not liable for anything another person does with the code, or for any loss, damage or claim that comes from copying, changing, running, sharing or selling it. Contributions to the code are made on GitHub, under the contribution rules published in the repository.</p>
 <p><strong>Name and logo.</strong> The license does not cover the ChartXMR name or logo. They identify the Service and may not be used for another site, app or service, or in a way that suggests a connection to it, without written permission.</p>
-<p><strong>Data.</strong> The license does not cover data recorded by the running Service that is not in the repository: the reference prices it calculates, and its stored history of those prices and of each source's readings, as selected, arranged and recorded by the Service. To the extent the law protects that compilation, it belongs to the operator, and these terms give no right to copy or reuse it beyond what is allowed for the price feed and embeddable chart. This does not claim ownership of the underlying third-party data, which anyone may obtain from its sources directly. Sharing links to the Service, or screenshots of it for personal or social posts, is permitted.</p>
+<p><strong>Data.</strong> The license does not cover data recorded by the running Service that is not in the repository: the reference prices it calculates, and its stored history of those prices and of each source's readings, as selected, arranged and recorded by the Service. To the extent the law protects that compilation, it belongs to the operator, and these terms give no right to copy or reuse it beyond what the API Terms allow. This does not claim ownership of the underlying third-party data, which anyone may obtain from its sources directly. Sharing links to the Service, or screenshots of it for personal or social posts, is permitted.</p>
 <p>The operator may ask anyone who breaks this section to stop, and may take any action the law allows, including requests to hosting providers and legal claims.</p>
 <p>No uptime, latency or continuity is promised, and access may be limited or blocked to protect the Service.</p>
 
@@ -79,7 +59,7 @@
 
 <h2>8. Limitation of liability</h2>
 <p>To the fullest extent permitted by law, the operators and contributors of the Service will not be liable for any loss or damage of any kind arising out of or related to the Service or its data, including trading or investment losses, lost profits, lost data, or indirect, incidental, special, consequential or punitive damages, whether in contract, tort or otherwise, and even if advised of the possibility of such loss. This includes any loss arising from reliance on any price or figure shown, or from the Service being unavailable.</p>
-<p>Because the Service is provided free of charge, if any liability cannot be excluded, it is limited to the greatest extent permitted by law, and to a total of 50 US dollars for all claims together. To the extent the law allows, any claim must be brought within one year after it arises. Nothing in these terms excludes or limits liability that cannot be excluded or limited under applicable law.</p>
+<p>Because the Service is provided free of charge, if any liability cannot be excluded, it is limited to the lowest amount the law allows. To the extent the law allows, any claim must be brought within one year after it arises. Nothing in these terms excludes or limits liability that cannot be excluded or limited under applicable law.</p>
 
 <h2>9. Your responsibility</h2>
 <p>You use the Service at your own risk. You agree to indemnify and hold harmless the operators and contributors of the Service from any claim, loss or expense arising from your use of the Service or its data, or from your breach of these terms, to the extent permitted by law.</p>

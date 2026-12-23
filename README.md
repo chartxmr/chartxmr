@@ -13,19 +13,21 @@ No ads, no tracking, no accounts, and nothing loaded from other sites. [`/lite`]
 ## Use it on your site
 Free for any website, wallet or app, with no key and no sign-up. Full documentation: [chartxmr.com/developers](https://www.chartxmr.com/developers).
 
+Both need `accept_terms=yes`, which means you have read and agree to all of the [API Terms](https://www.chartxmr.com/api-terms).
+
 **Price API** (USD and BTC, the averaged price only):
 
 ```sh
-curl https://www.chartxmr.com/api/v1/price
+curl "https://www.chartxmr.com/api/v1/price?accept_terms=yes"
 ```
 
 **Embeddable chart:**
 
 ```html
-<iframe src="https://www.chartxmr.com/embed" title="Monero price chart by ChartXMR" width="100%" height="420" style="border:0" loading="lazy"></iframe>
+<iframe src="https://www.chartxmr.com/embed?accept_terms=yes" title="Monero price chart by ChartXMR" width="100%" height="420" style="border:0" loading="lazy"></iframe>
 ```
 
-It is a reference price, not one anyone has agreed to trade at. Credit ChartXMR with a link, and don't settle trades, swaps, loans or payments on it. See [Terms, section 6](https://www.chartxmr.com/terms#price-feed).
+It is a reference price, not one anyone has agreed to trade at. Credit ChartXMR with a link, and don't settle trades, swaps, loans or payments on it. ChartXMR is not liable for how it is used.
 
 This project is built with the help of AI coding tools. The maintainer directs the work and decides what is published, and the price rules are covered by automated tests.
 
@@ -132,7 +134,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/terms`, `/privacy`
 - `POST /api/ingest/{basicswap,eigenwallet,haveno,bisq}`: authenticated Pi ingest (aliases `/api/<venue>/ingest`)
 
-`/api/v1/price` and `/embed` are open to other sites and apps under Terms §6. The other read endpoints exist to run this site's chart and are not offered as a public data feed.
+`/api/v1/price` and `/embed` are open to other sites and apps under the API Terms. The other read endpoints exist to run this site's chart and are not offered as a public data feed.
 
 ## Configuration
 Cloud (Vercel environment): `BASICSWAP_INGEST_KEY` (long random secret), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, and optional `ONION_URL` (emits `Onion-Location` on HTML pages for Tor Browser). See [.env.example](.env.example).

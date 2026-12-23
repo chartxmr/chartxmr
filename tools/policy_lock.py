@@ -8,7 +8,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = ROOT / "tests" / "policy_lock.json"
-PAGES = ("terms.html", "privacy.html")
+PAGES = ("terms.html", "privacy.html", "api-terms.html")
 DATE_RE = re.compile(r'<p class="muted">Effective ([A-Z][a-z]+ \d{1,2}, \d{4})</p>')
 
 def read(name):

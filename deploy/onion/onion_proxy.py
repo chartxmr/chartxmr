@@ -53,6 +53,7 @@ ALLOWED_PATHS: dict[str, float] = {
     "/status.json": 30.0,
     "/terms": PAGE_TTL,
     "/developers": PAGE_TTL,
+    "/api-terms": PAGE_TTL,
     "/embed": PAGE_TTL,
     "/api/v1/price": 15.0,
     "/privacy": PAGE_TTL,
@@ -106,6 +107,8 @@ def canonical_target(raw_target: str) -> tuple[str, float] | None:
         unit = (qs.get("unit") or ["usd"])[0].lower()
         unit = unit if unit in ("usd", "btc", "eur", "gbp", "cad", "aud", "chf", "jpy") else "usd"
         return f"/candles?limit=10000&unit={unit}", ttl
+    if path in ("/api/v1/price", "/embed") and qs.get("accept_terms") == ["yes"]:
+        return f"{path}?accept_terms=yes", ttl
     if path == "/history":
         pair = (qs.get("pair") or ["XMR/USD"])[0].upper()
         if pair not in ("XMR/USD", "XMR/BTC"):
