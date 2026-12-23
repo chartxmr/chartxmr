@@ -12,7 +12,8 @@ Attribution notice (from the library's NOTICE file):
 
 The site links to https://www.tradingview.com/ from About ("Charts by TradingView
 Lightweight Charts™"), as the library's license asks. The chart's own attribution logo
-stays off (attributionLogo: false); the About line is the attribution.
+stays off (attributionLogo: false); the About line is the attribution. In the
+embeddable chart (`pages/embed.html`) the same line opens from "Reference only".
 
 ## Geist and Geist Mono
 

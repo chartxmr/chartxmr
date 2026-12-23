@@ -70,3 +70,8 @@ def test_a_failed_refresh_still_serves_a_current_price(monkeypatch):
     monkeypatch.setattr(app, "A", a); monkeypatch.setattr(app, "quotes_stale", lambda: True)
     r = TestClient(app.app).get("/api/v1/price?accept_terms=yes")
     assert r.status_code == 200 and r.json()["usd"] == 400.12
+
+
+def test_embed_keeps_the_chart_library_credit():
+    e = (app.PAGES_DIR / "embed.html").read_text()
+    assert "https://www.tradingview.com/" in e and "TradingView Lightweight Charts" in e
