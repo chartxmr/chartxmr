@@ -15,6 +15,7 @@ Required environment:
 
 Optional environment:
   BASICSWAP_URL           Local BasicSwap offers endpoint (default http://127.0.0.1:12700/json/offers)
+  BASICSWAP_ENABLED       Set to 0/false to skip BasicSwap, e.g. on a machine that only runs RetoSwap (default true)
   EIGENWALLET_URL         Eigenwallet maker registry (default https://api.eigenwallet.org/api/list)
   EIGENWALLET_ENABLED     Set to 0/false to skip the Eigenwallet poll (default true)
   HAVENO_ENABLED          Set to 0/false to skip Haveno (default true)
@@ -79,6 +80,7 @@ def _enabled(name: str) -> bool:
 INGEST_URL = _env("INGEST_URL") or _env("XMR_INGEST_URL")
 INGEST_KEY = _env("BASICSWAP_INGEST_KEY") or _env("XMR_INGEST_KEY")
 BASICSWAP_URL = _env("BASICSWAP_URL", DEFAULT_BASICSWAP_URL) or DEFAULT_BASICSWAP_URL
+BASICSWAP_ENABLED = _enabled("BASICSWAP_ENABLED")
 EIGENWALLET_URL = _env("EIGENWALLET_URL", DEFAULT_EIGENWALLET_URL) or DEFAULT_EIGENWALLET_URL
 EIGENWALLET_ENABLED = _enabled("EIGENWALLET_ENABLED")
 HAVENO_ENABLED = _enabled("HAVENO_ENABLED")
@@ -1279,7 +1281,7 @@ def main() -> int:
     haveno_endpoint = ingest_endpoint(INGEST_URL, HAVENO_INGEST_PATH)
     bisq_endpoint = ingest_endpoint(INGEST_URL, BISQ_INGEST_PATH)
     log(
-        f"starting pusher: local={BASICSWAP_URL} -> {basicswap_endpoint}; "
+        f"starting pusher: local={BASICSWAP_URL if BASICSWAP_ENABLED else 'disabled'} -> {basicswap_endpoint}; "
         f"eigenwallet={EIGENWALLET_URL if EIGENWALLET_ENABLED else 'disabled'} -> {eigenwallet_endpoint}; "
         f"haveno={('local client ' + HAVENO_GRPC) if HAVENO_ENABLED and HAVENO_GRPC else ('not configured' if HAVENO_ENABLED else 'disabled')} -> {haveno_endpoint}; "
         f"bisq={BISQ_URL if BISQ_ENABLED else 'disabled'} -> {bisq_endpoint}; "
@@ -1317,13 +1319,18 @@ def main() -> int:
                 bs_last["at"] = now
                 push_once(client, basicswap_endpoint)
 
-            tasks = [("BasicSwap", _basicswap_gated)]
+            tasks = []
+            if BASICSWAP_ENABLED:
+                tasks.append(("BasicSwap", _basicswap_gated))
             if EIGENWALLET_ENABLED:
                 tasks.append(("Eigenwallet", lambda: push_eigenwallet_once(client, eigenwallet_endpoint)))
             if HAVENO_ENABLED:
                 tasks.append(("Haveno", lambda: push_haveno_once(client, haveno_endpoint)))
             if BISQ_ENABLED:
                 tasks.append(("Bisq", lambda: push_bisq_once(client, bisq_endpoint)))
+            if not tasks:
+                log("configuration error: every source is disabled")
+                return 2
             slot = POLL_INTERVAL_SECONDS / len(tasks)
             while True:
                 for name, run in tasks:

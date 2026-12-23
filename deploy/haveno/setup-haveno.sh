@@ -167,7 +167,14 @@ printf '[Service]\nEnvironmentFile=%s\n' "$SECRET_FILE" \
 
 sudo systemctl daemon-reload
 sudo systemctl enable --now haveno-reference
-sudo systemctl restart basicswap-pusher
+# The sender may run on another machine, or as haveno-pusher (setup-sender.sh).
+if systemctl cat basicswap-pusher.service >/dev/null 2>&1; then
+  sudo systemctl restart basicswap-pusher
+elif systemctl cat haveno-pusher.service >/dev/null 2>&1; then
+  sudo systemctl restart haveno-pusher
+else
+  echo "No price sender on this machine yet: run deploy/haveno/setup-sender.sh"
+fi
 
 cat <<DONE
 
