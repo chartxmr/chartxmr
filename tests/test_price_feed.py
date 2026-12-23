@@ -35,7 +35,7 @@ def test_only_the_feed_and_embed_are_open(monkeypatch):
     e = c.get("/embed")
     assert "x-frame-options" not in e.headers and "frame-ancestors *" in e.headers["content-security-policy"]
     assert "localStorage" not in e.text and "document.cookie" not in e.text
-    for path in ("/", "/terms", "/use", "/privacy", "/robots.txt"):
+    for path in ("/", "/terms", "/developers", "/privacy", "/robots.txt"):
         h = c.get(path).headers
         assert h["x-frame-options"] == "DENY" and "access-control-allow-origin" not in h, path
 

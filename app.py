@@ -2072,7 +2072,7 @@ async def vendor_chart_library():
  body=await chart_library()
  return Response(content=body,media_type="application/javascript; charset=utf-8",headers={"Cache-Control":"public, max-age=31536000, s-maxage=31536000, immutable"})
 # Public price feed: the averaged price only, never a source's own price or offers. What it may be
-# used for is in pages/use.html and section 6 of the Terms.
+# used for is in pages/developers.html and section 6 of the Terms.
 PRICE_FEED_PATH="/api/v1/price"
 PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments."
 def price_feed_body(a,now=None):
@@ -2100,8 +2100,8 @@ async def price_feed():
 async def embed_page():
  html=(PAGES_DIR/"embed.html").read_text()
  return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'","frame-ancestors *"),"Cache-Control":"public, max-age=300"})
-@app.get("/use",response_class=HTMLResponse)
-async def use_page():return _page("use.html")
+@app.get("/developers",response_class=HTMLResponse)
+async def developers_page():return _page("developers.html")
 @app.get("/quotes")
 async def quotes():
  # Serverless hosts (Vercel) can freeze the background poll between requests, so
@@ -2406,7 +2406,7 @@ async def health():
  stale=age is None or age>300
  body={"status":"stale" if stale else "ok","data_age_seconds":round(age) if age is not None else None,"last_poll":A.last if A else None,"chart_library_sha256":LWC_CACHE["sha256"]}
  return JSONResponse(body,status_code=503 if stale else 200)
-DATA_NOTICE="Runs this site's chart only. Not a data feed: use by other sites, apps or bots requires written permission. For the price feed and embeddable chart see https://www.chartxmr.com/use. No rights are granted in the data, which comes from third-party sources. Indicative reference only, not an executable price. See https://www.chartxmr.com/terms"
+DATA_NOTICE="Runs this site's chart only. Not a data feed: use by other sites, apps or bots requires written permission. For the price feed and embeddable chart see https://www.chartxmr.com/developers. No rights are granted in the data, which comes from third-party sources. Indicative reference only, not an executable price. See https://www.chartxmr.com/terms"
 # Short in-memory copy of each unit's full candle list. The CDN caches /candles by
 # exact URL, so changing ?limit= or adding junk to the query skips it; without this
 # every such request re-read today's snapshots from Supabase. Degraded builds are
@@ -2761,7 +2761,7 @@ details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
 @media(max-width:420px){{.bar-nav{{gap:5px}}.pill{{padding:0 8px;min-height:32px;font-size:12px}}.vtable td,.vtable th{{padding:9px 10px}}details.dsec{{padding:0 11px}}}}
 @media(prefers-reduced-motion:reduce){{.pill,details.dsec,details.dsec summary::after{{transition:none}}.pill:active{{transform:none}}}}
 </style></head><body><main>
-<nav><a href="/">← Interactive chart</a><span><a href="/lite" aria-current="page">No-JS view</a>{onion_nav}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://x.com/chartxmr" rel="noopener" target="_blank">Contact</a></span><span>© 2026 ChartXMR</span></nav>
+<nav><a href="/">← Interactive chart</a><span><a href="/lite" aria-current="page">No-JS view</a>{onion_nav}<a href="/developers">API</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://x.com/chartxmr" rel="noopener" target="_blank">Contact</a></span><span>© 2026 ChartXMR</span></nav>
 <div class="top-price">
   <div><span class="big-p{" dim" if delayed else ""}">{headline_html}</span><span class="sub-p">{esc(secondary)}</span></div>
   <div class="status"><span class="status-pill {st_cls}"><span class="dot"></span><span>{esc(status_txt)}</span></span>{src_warn}</div>

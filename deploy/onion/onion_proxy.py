@@ -52,7 +52,7 @@ ALLOWED_PATHS: dict[str, float] = {
     "/health": 15.0,
     "/status.json": 30.0,
     "/terms": PAGE_TTL,
-    "/use": PAGE_TTL,
+    "/developers": PAGE_TTL,
     "/embed": PAGE_TTL,
     "/api/v1/price": 15.0,
     "/privacy": PAGE_TTL,

@@ -10,6 +10,23 @@ ChartXMR takes no prices directly from centralized exchanges. The offers it read
 
 No ads, no tracking, no accounts, and nothing loaded from other sites. [`/lite`](https://www.chartxmr.com/lite) works without JavaScript, for Tor Browser's Safest setting. The site is paid for by its maintainer and optional donations.
 
+## Use it on your site
+Free for any website, wallet or app, with no key and no sign-up. Full documentation: [chartxmr.com/developers](https://www.chartxmr.com/developers).
+
+**Price API** (USD and BTC, the averaged price only):
+
+```sh
+curl https://www.chartxmr.com/api/v1/price
+```
+
+**Embeddable chart:**
+
+```html
+<iframe src="https://www.chartxmr.com/embed" title="Monero price chart by ChartXMR" width="100%" height="420" style="border:0" loading="lazy"></iframe>
+```
+
+It is a reference price, not one anyone has agreed to trade at. Credit ChartXMR with a link, and don't settle trades, swaps, loans or payments on it. See [Terms, section 6](https://www.chartxmr.com/terms#price-feed).
+
 This project is built with the help of AI coding tools. The maintainer directs the work and decides what is published, and the price rules are covered by automated tests.
 
 ## Scope
@@ -110,7 +127,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/health`: process and polling metadata
 - `/api/v1/price`: public price feed, the averaged price only (USD, BTC, source names, time)
 - `/embed` (`?unit=usd|btc&tf=1d|1w|1m|3m|1y&style=bars|candles`): chart that other sites may embed
-- `/use`: how to use either one, and what the price is and isn't
+- `/developers`: how to use either one, and what the price is and isn't
 - `/pool/history`: Offer pool total per source for each closed UTC day
 - `/terms`, `/privacy`
 - `POST /api/ingest/{basicswap,eigenwallet,haveno,bisq}`: authenticated Pi ingest (aliases `/api/<venue>/ingest`)

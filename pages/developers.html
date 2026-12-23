@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
+<link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
+<title>API and embed · ChartXMR</title>
+<meta name="description" content="A free, open source Monero reference price averaged from decentralized markets. JSON API and embeddable chart. No key and no sign-up.">
+<link rel="stylesheet" href="/pages.css?v=7"></head><body><main>
+<nav><a href="/">← Chart</a><span><a href="/developers" aria-current="page">API</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></span></nav>
+<h1>API and embed</h1>
+<p class="lede">A Monero reference price averaged from decentralized markets, for any website, wallet or app. Free and open source, with no key and no sign-up.</p>
+
+<h2>Price API</h2>
+<pre><code>GET https://www.chartxmr.com/api/v1/price</code></pre>
+<p>Example response:</p>
+<pre><code>{
+  "asset": "XMR",
+  "usd": 400.12,
+  "btc": 0.00451234,
+  "sources": ["BasicSwap", "Bisq", "Eigenwallet"],
+  "updated_at": "2026-12-22T18:00:00Z",
+  "notice": "…",
+  "credit": "…",
+  "terms": "…"
+}</code></pre>
+<table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>usd</code></td><td>Average price of 1 XMR in US dollars, or <code>null</code></td></tr>
+<tr><td><code>btc</code></td><td>Average price of 1 XMR in bitcoin, or <code>null</code></td></tr>
+<tr><td><code>sources</code></td><td>Markets in the average right now</td></tr>
+<tr><td><code>updated_at</code></td><td>Time of the newest reading (UTC), or <code>null</code></td></tr>
+</tbody></table>
+<p>A price is <code>null</code> when there is no current reading, so handle that case. Requests from a browser are allowed from any site. Please send no more than one every 15 seconds. <a href="/api/v1/price">Open the live response</a></p>
+
+<h3>JavaScript</h3>
+<pre><code>const r = await fetch("https://www.chartxmr.com/api/v1/price");
+const { usd, updated_at } = await r.json();</code></pre>
+<h3>Python</h3>
+<pre><code>import requests
+p = requests.get("https://www.chartxmr.com/api/v1/price", timeout=10).json()
+print(p["usd"], p["updated_at"])</code></pre>
+
+<h2>Embeddable chart</h2>
+<pre><code>&lt;iframe src="https://www.chartxmr.com/embed"
+  title="Monero price chart by ChartXMR"
+  width="100%" height="420"
+  style="border:0" loading="lazy"&gt;&lt;/iframe&gt;</code></pre>
+<table><thead><tr><th>Option</th><th>Values</th></tr></thead><tbody>
+<tr><td><code>unit</code></td><td><code>usd</code> (default), <code>btc</code></td></tr>
+<tr><td><code>tf</code></td><td><code>1d</code>, <code>1w</code>, <code>1m</code> (default), <code>3m</code>, <code>1y</code></td></tr>
+<tr><td><code>style</code></td><td><code>bars</code> (default), <code>candles</code></td></tr>
+</tbody></table>
+<p>For example: <code>/embed?unit=btc&amp;tf=1w&amp;style=candles</code>. The chart sets no cookies and loads nothing from other sites. <a href="/embed">Open the chart</a></p>
+
+<h2>What the price is</h2>
+<ul>
+<li>An average of open offers on the decentralized markets listed in <code>sources</code>. Each one counts equally.</li>
+<li>A reference for people to read. It is often higher than exchange prices and isn't meant to match them.</li>
+</ul>
+
+<h2>What the price isn't</h2>
+<ul>
+<li>A price anyone has agreed to trade at. Your users may get a different one.</li>
+<li>A price to execute or settle a trade, swap, loan, contract or payment.</li>
+<li>Guaranteed. It can be wrong or late, sources can drop out, and at times there may be no price.</li>
+</ul>
+
+<h2>Requirements</h2>
+<ul>
+<li>Credit "Price by ChartXMR" next to the price, linked to www.chartxmr.com. The embedded chart already includes this.</li>
+<li>Tell your users it is a reference price, not a quote.</li>
+<li>Don't show it as current when <code>updated_at</code> is more than 10 minutes old.</li>
+<li>Don't suggest that ChartXMR endorses or partners with you.</li>
+</ul>
+<p>There is no uptime commitment, and either one can change or stop at any time. Using them means you agree to the <a href="/terms#price-feed">Terms</a>.</p>
+
+<h2>Source code and contact</h2>
+<p>The code and the full price method are on <a href="https://github.com/chartxmr/chartxmr" rel="noopener">GitHub</a>. Questions: <a href="https://x.com/chartxmr" rel="noopener">@chartxmr</a> or <a href="mailto:@chartxmr">@chartxmr</a></p>
+<p class="muted" style="margin-top:28px">© 2026 ChartXMR</p>
+</main></body></html>
