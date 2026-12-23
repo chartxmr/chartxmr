@@ -2451,7 +2451,7 @@ async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("
  # A response without the 2016+ history (failed download) must not be cached.
  # Nor one built while Supabase was unreachable (recent days would be missing).
  if len(data)<100 or CANDLES_DEGRADED.get():return JSONResponse(body,headers={"Cache-Control":"no-store"})
- return body
+ return JSONResponse(body)  # plain values already; skipping the framework's re-check saves most of the CPU time
 @app.get("/pool/history")
 async def pool_history_endpoint():
  try:days=await pool_history()
@@ -2952,7 +2952,7 @@ async def thorchain_xmr_pool():
 @app.get("/status.json")
 async def status_json():
  q,cov=await _status_data()
- return JSONResponse(status_payload(q,cov),headers={"Cache-Control":"public, max-age=0, s-maxage=15, stale-while-revalidate=60"})
+ return JSONResponse(status_payload(q,cov),headers={"Cache-Control":"public, max-age=0, s-maxage=30, stale-while-revalidate=60"})
 # Public information pages: methodology (how every number is made, and why the
 # project exists), terms (reference only, no guarantee, no liability) and privacy.
 # Google Search Console ownership file. Keep it: removing it unverifies the site.
