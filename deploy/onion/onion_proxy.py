@@ -48,6 +48,7 @@ ALLOWED_PATHS: dict[str, float] = {
     "/candles": 60.0,
     "/history": 45.0,
     "/sources/history": 300.0,
+    "/pool/history": 300.0,
     "/health": 15.0,
     "/status.json": 30.0,
     "/terms": PAGE_TTL,

@@ -1659,13 +1659,20 @@ SNAPSHOT_RETENTION_DAYS=14
 PRUNE_EVERY_SECONDS=3600.0
 _last_prune=0.0
 SUPABASE_RETENTION_DAYS=14
+# Offer pool history: one permanent row per closed UTC day in xmr_quote_snapshots under its own
+# source name, which no price, chart or Status query reads and pruning skips. Each day is read at
+# eight set times; a source's figure is the median of the times it was reporting, so an hour of
+# lost connection does not look like offers leaving. Display only: nothing here feeds the price.
+POOL_SOURCE="pool day";POOL_HOURS=(1,4,7,10,13,16,19,22);POOL_FROM="2026-12-11"
+POOL_MIN_SAMPLES=3;POOL_DAYS_PER_RUN=1
+POOL_STATE={"done":None,"retry_at":0.0,"empty":set()};POOL_CACHE={"at":0.0,"days":None}
 async def supabase_prune_snapshots():
  # Dec 2 2026: once a day, delete raw readings older than 14
  # days. Daily candles live in xmr_daily_candles and are never touched here.
  if not _sb_ready():return
  cutoff=(datetime.now(timezone.utc)-timedelta(days=SUPABASE_RETENTION_DAYS)).isoformat().replace("+00:00","Z")
  try:
-  r=await C.delete(s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots",headers=_sb_headers({"Prefer":"return=minimal"}),params={"observed_at":"lt."+cutoff})
+  r=await C.delete(s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots",headers=_sb_headers({"Prefer":"return=minimal"}),params={"observed_at":"lt."+cutoff,"source":"neq."+POOL_SOURCE})
   if r.status_code>=400:print("Supabase prune failure: HTTP",r.status_code,r.text[:160])
  except Exception as e:print("Supabase prune failure:",exception_text(e)[:160])
 async def prune_old_snapshots():
@@ -1850,6 +1857,66 @@ async def source_history():
  body=source_history_body(rows)
  SRC_HIST_CACHE.update(at=_t.time(),body=body,rows=rows)
  return body
+def pool_totals(rows):
+ # rows: newest reading per source at one moment. Same rules as the live Offer pool: only sources
+ # that would be in the price, offers within DEPTH_MAX_PCT of the midpoint, buy and sell together.
+ seen={}
+ for it in rows:
+  src=it.get("source")
+  if src not in SRC_NAMES or src in seen or (src=="Bisq" and it.get("feed")!=BISQ_NODE_FEED):continue
+  usd=positive_number(it.get("price_usd_per_xmr"));btc=positive_number(it.get("price_btc_per_xmr"));rate=positive_number(it.get("btc_usd"))
+  price=usd or (btc*rate if btc and btc<1 and rate else None);liq=clean_liquidity(it.get("liquidity"))
+  if price and liq:seen[src]=(float(price),liq)
+ kept,_=split_outlier_venues({k:v[0] for k,v in seen.items()})
+ view=depth_view([{"provider":k,"price":p} for k,p in kept.items()],[{"provider":k,"extra":{"liquidity":seen[k][1]}} for k in kept],reference_price(kept.values()))
+ return {k:round(sum(v["bid"])+sum(v["ask"]),2) for k,v in view["venues"].items()} if view else {}
+def pool_day(samples):
+ used=[x for x in samples if x]
+ if len(used)<POOL_MIN_SAMPLES:return None
+ out={}
+ for name in SRC_NAMES:
+  vals=[x[name] for x in used if name in x]
+  if len(vals)>=2:out[name]=round(statistics.median(vals),2)
+ return out or None
+async def pool_days_load():
+ out={};url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
+ for page in range(20):
+  r=await C.get(url,headers=_sb_headers(),params={"select":"day:metadata->>day,pool:metadata->pool","source":"eq."+POOL_SOURCE,"order":"observed_at.asc","limit":"1000","offset":str(page*1000)})
+  r.raise_for_status();items=r.json()
+  for it in items:
+   pool=it.get("pool")
+   if it.get("day") and isinstance(pool,dict):out[it["day"]]={k:float(v) for k,v in pool.items() if isinstance(v,(int,float)) and not isinstance(v,bool)}
+  if len(items)<1000:break
+ return out
+async def pool_daily_maintenance(now_utc=None):
+ import time as _t,uuid
+ now=now_utc or datetime.now(timezone.utc);today=now.strftime("%Y-%m-%d")
+ if not _sb_ready() or POOL_STATE["done"]==today or _t.time()<POOL_STATE["retry_at"]:return 0
+ POOL_STATE["retry_at"]=_t.time()+60
+ saved=await pool_days_load();midnight=now.replace(hour=0,minute=0,second=0,microsecond=0);missing=[]
+ for k in range(SUPABASE_RETENTION_DAYS,0,-1):
+  d=midnight-timedelta(days=k);key=d.strftime("%Y-%m-%d")
+  if key>=POOL_FROM and key not in saved and key not in POOL_STATE["empty"]:missing.append((d,key))
+ if not missing:POOL_STATE["done"]=today;return 0
+ url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots";n=0
+ async def at(moment):
+  params=[("select","source,price_usd_per_xmr,price_btc_per_xmr,btc_usd,observed_at,feed:metadata->>feed,liquidity:metadata->liquidity"),("source","in.("+",".join(SRC_NAMES)+")"),("metadata->>ingest_method","eq.raspberry_pi_pusher"),("observed_at","gte."+_hour_iso(moment-timedelta(seconds=BRIDGE_FRESHNESS_SECONDS))),("observed_at","lte."+_hour_iso(moment)),("order","observed_at.desc"),("limit","200")]
+  r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();return pool_totals(r.json())
+ for d,key in missing[:POOL_DAYS_PER_RUN]:
+  pool=pool_day(await asyncio.gather(*(at(d+timedelta(hours=h)) for h in POOL_HOURS)))
+  if not pool:POOL_STATE["empty"].add(key);continue
+  # The id is derived from the day, so two servers saving the same day write one row.
+  row={"id":str(uuid.uuid5(uuid.NAMESPACE_URL,"chartxmr-pool-"+key)),"source":POOL_SOURCE,"pair":"XMR","metadata":{"day":key,"pool":pool},"observed_at":_hour_iso(d+timedelta(hours=12))}
+  r=await C.post(url+"?on_conflict=id",json=row,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}))
+  if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
+  n+=1;POOL_CACHE["at"]=0.0
+ return n
+async def pool_history():
+ import time as _t
+ if POOL_CACHE["days"] is None or _t.time()-POOL_CACHE["at"]>600:
+  days=await pool_days_load() if _sb_ready() else {}
+  POOL_CACHE.update(at=_t.time(),days=[{"day":k,"pool":days[k]} for k in sorted(days)])
+ return POOL_CACHE["days"]
 async def refresh_after_ingest():
  # Serverless hosts only poll when someone visits. The Pi pushes every 30 s, so
  # use those pushes to keep the aggregate snapshots (and the daily bar) going
@@ -1867,6 +1934,8 @@ async def refresh_after_ingest():
  except Exception as e:print("Post-ingest daily rebuild skipped:",exception_text(e)[:160])
  try:await asyncio.wait_for(source_hourly_maintenance(now),6)
  except Exception as e:print("Post-ingest source hourly rollup skipped:",exception_text(e)[:160])
+ try:await asyncio.wait_for(pool_daily_maintenance(now),8)
+ except Exception as e:print("Post-ingest pool day skipped:",exception_text(e)[:160])
 def quotes_stale():
  if A is None or A.last is None:return True
  try:age=(datetime.now(timezone.utc)-datetime.fromisoformat(A.last)).total_seconds()
@@ -2337,6 +2406,13 @@ async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("
  # Nor one built while Supabase was unreachable (recent days would be missing).
  if len(data)<100 or CANDLES_DEGRADED.get():return JSONResponse(body,headers={"Cache-Control":"no-store"})
  return body
+@app.get("/pool/history")
+async def pool_history_endpoint():
+ try:days=await pool_history()
+ except Exception as e:
+  print("Pool history read failure:",exception_text(e)[:160])
+  return JSONResponse({"notice":DATA_NOTICE,"within_pct":DEPTH_MAX_PCT,"days":[]},headers={"Cache-Control":"no-store"})
+ return JSONResponse({"notice":DATA_NOTICE,"within_pct":DEPTH_MAX_PCT,"days":days},headers={"Cache-Control":"public, max-age=0, s-maxage=600, stale-while-revalidate=1200"})
 @app.get("/sources/history")
 async def sources_history_endpoint():
  try:body=await source_history()
@@ -2840,7 +2916,7 @@ PAGES_DIR=Path(__file__).with_name("pages")
 def _page(name):return safe_html((PAGES_DIR/name).read_text(),"public, max-age=300")
 @app.get("/robots.txt",include_in_schema=False)
 async def robots():
- body="User-agent: *\nAllow: /\nDisallow: /quotes\nDisallow: /candles\nDisallow: /history\nDisallow: /sources/\nDisallow: /api/\n"
+ body="User-agent: *\nAllow: /\nDisallow: /quotes\nDisallow: /candles\nDisallow: /history\nDisallow: /sources/\nDisallow: /pool/\nDisallow: /api/\n"
  return Response(content=body,media_type="text/plain",headers={"Cache-Control":"public, max-age=86400"})
 @app.get("/methodology",response_class=HTMLResponse)
 @app.get("/about",response_class=HTMLResponse)
