@@ -9,7 +9,7 @@
 <p class="lede">A Monero reference price averaged from decentralized markets, for any website, wallet or app. Free and open source, with no key and no sign-up.</p>
 
 <h2>Terms</h2>
-<p><strong>You must agree to the <a href="/api-terms">API Terms</a> first. Adding <code>accept_terms=yes</code> to the address means you agree to all of them.</strong> Without it, no price or chart is provided.</p>
+<p><strong>You must agree to the <a href="/api-terms">API Terms</a> first. Adding <code>accept_terms=yes</code> to the address means you agree to all of them.</strong> Without it, the price API and the embedded chart show no price or chart.</p>
 <p>The price is reference only. It comes with no warranty, and you use it at your own risk.</p>
 
 <h2>Price API</h2>
@@ -28,10 +28,10 @@
 <table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
 <tr><td><code>usd</code></td><td>Average price of 1 XMR in US dollars, or <code>null</code></td></tr>
 <tr><td><code>btc</code></td><td>Average price of 1 XMR in bitcoin, or <code>null</code></td></tr>
-<tr><td><code>sources</code></td><td>Markets in the average right now</td></tr>
-<tr><td><code>updated_at</code></td><td>Time of the newest reading (UTC), or <code>null</code></td></tr>
+<tr><td><code>sources</code></td><td>Markets in the current dollar average (in the bitcoin average when <code>usd</code> is <code>null</code>)</td></tr>
+<tr><td><code>updated_at</code></td><td>Time of the newest reading used in the price (UTC), or <code>null</code></td></tr>
 </tbody></table>
-<p>A price is <code>null</code> when there is no current reading, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request a minute. Without <code>accept_terms=yes</code> the response is an error and contains no price. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
+<p>A price is <code>null</code> when there is no current reading, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. Without <code>accept_terms=yes</code> the response is an error and contains no price. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
 <pre class="w" id="live" aria-live="polite" hidden><code></code></pre>
 
 <h3>How often it updates</h3>
@@ -39,7 +39,7 @@
 <li>Sources are read about every 30 seconds.</li>
 <li>The API refreshes about every 30 seconds, so a price is usually less than a minute old. <code>updated_at</code> gives the exact time.</li>
 <li>The embedded chart updates its price and current bar about every 30 seconds.</li>
-<li>If no source has reported for 10 minutes, the price is <code>null</code>.</li>
+<li>When the newest reading is more than 10 minutes old, the price is <code>null</code>.</li>
 </ul>
 <h3>JavaScript</h3>
 <pre><code>const r = await fetch("https://www.chartxmr.com/api/v1/price?accept_terms=yes");
@@ -64,7 +64,7 @@ print(p["usd"], p["updated_at"])</code></pre>
 <h3>If the chart does not appear</h3>
 <ul>
 <li>If your site has a Content Security Policy, allow <code>https://www.chartxmr.com</code> in <code>frame-src</code>. To call the API from the browser, allow it in <code>connect-src</code>.</li>
-<li>If you add a <code>sandbox</code> attribute, include <code>allow-scripts allow-same-origin allow-popups</code>.</li>
+<li>If you add a <code>sandbox</code> attribute, include <code>allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox</code>.</li>
 <li>Use the full <code>www.chartxmr.com</code> address, and a height of at least 260.</li>
 </ul>
 

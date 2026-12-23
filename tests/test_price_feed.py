@@ -10,7 +10,7 @@ NOW = datetime(2026, 12, 23, 1, tzinfo=timezone.utc)
 
 def agg(age, price=400.1234, btc=0.0045123456, now=NOW):
     t = (now - timedelta(seconds=age)).isoformat()
-    return SimpleNamespace(payload=lambda: {"bridge_latest": t, "timestamp": t, "benchmark": {"price": price, "price_btc": btc,
+    return SimpleNamespace(payload=lambda: {"price_read_at": t, "bridge_latest": t, "timestamp": t, "benchmark": {"price": price, "price_btc": btc,
         "venue_contributors": [{"provider": "Haveno", "price": 401}, {"provider": "Bisq", "price": 399}]}})
 
 
@@ -39,7 +39,8 @@ def test_only_the_feed_and_embed_are_open(monkeypatch):
     e = c.get("/embed")
     assert "x-frame-options" not in e.headers and "frame-ancestors" not in e.headers["content-security-policy"] and "default-src 'none'" in e.headers["content-security-policy"]
     assert "localStorage" not in e.text and "document.cookie" not in e.text
-    for path in ("/", "/terms", "/developers", "/privacy", "/robots.txt"):
+    assert e.headers["cross-origin-resource-policy"] == "cross-origin"
+    for path in ("/", "/terms", "/developers", "/api-terms", "/privacy", "/robots.txt", "/pool/history", "/sources/history"):
         h = c.get(path).headers
         assert h["x-frame-options"] == "DENY" and "access-control-allow-origin" not in h, path
 
@@ -74,4 +75,57 @@ def test_a_failed_refresh_still_serves_a_current_price(monkeypatch):
 
 def test_embed_keeps_the_chart_library_credit():
     e = (app.PAGES_DIR / "embed.html").read_text()
+    assert "sessionStorage" not in e
     assert "https://www.tradingview.com/" in e and "TradingView Lightweight Charts" in e
+
+
+def test_every_accept_terms_value_must_be_yes(monkeypatch):
+    monkeypatch.setattr(app, "A", agg(0, now=datetime.now(timezone.utc))); monkeypatch.setattr(app, "quotes_stale", lambda: False)
+    c = TestClient(app.app)
+    for q in ("", "?accept_terms=", "?accept_terms=YES", "?accept_terms=no&accept_terms=yes", "?accept_terms=yes&accept_terms=no"):
+        assert c.get("/api/v1/price" + q).status_code == 403, q
+    assert c.head("/api/v1/price").status_code == 403
+    assert c.post("/api/v1/price?accept_terms=yes").status_code == 405
+    assert c.head("/embed").status_code == 200
+
+
+def real(last, bisq, read_at="same"):
+    iso = lambda s: (NOW - timedelta(seconds=s)).isoformat()
+    a = app.Aggregator(); a.benchmark = 400.0; a.benchmark_btc = 0.0045; a.last = iso(last)
+    a.price_read_at = iso(last) if read_at == "same" else read_at; a.pi_bisq = {"received_at": iso(bisq)}
+    a.contributors = [{"provider": "Bisq", "price": 400.0, "price_btc": 0.0045}, {"provider": "Eigenwallet", "price": None, "price_btc": 0.0045}]
+    return a
+
+
+def test_a_new_reading_never_makes_an_old_price_look_new():
+    b = app.price_feed_body(real(7200, 5), NOW)
+    assert b["usd"] is None and b["btc"] is None and b["updated_at"] is None
+    b = app.price_feed_body(real(120, 5), NOW)
+    assert b["usd"] == 400.0 and b["updated_at"] == "2026-12-23T00:58:00Z"
+    assert app.price_feed_body(real(5, 5, None), NOW)["usd"] is None
+
+
+def test_sources_are_the_ones_in_the_dollar_price():
+    assert app.price_feed_body(real(5, 5), NOW)["sources"] == ["Bisq"]
+    a = real(5, 5); a.benchmark = None; a.contributors[0]["price"] = None
+    assert app.price_feed_body(a, NOW)["sources"] == ["Bisq", "Eigenwallet"]
+
+
+def test_newest_reading_comes_from_the_sources_in_the_price():
+    now = NOW.isoformat(); iso = lambda s: (NOW - timedelta(seconds=s)).isoformat()
+    f = app.Aggregator._newest_reading
+    bridges = {"Bisq": {"received_at": iso(90)}, "BasicSwap": {"received_at": iso(5)}}
+    assert f(["Bisq"], bridges, [], now) == iso(90)
+    q = [{"provider": "Eigenwallet", "status": "ok", "timestamp": now, "extra": {"served_from_supabase_cache": True, "supabase_observed_at": iso(40)}}]
+    assert f(["Bisq", "Eigenwallet"], bridges, q, now) == iso(40)
+    assert f([], bridges, q, now) is None
+
+
+def test_a_price_near_the_limit_is_not_cached():
+    assert app.price_feed_cache(app.price_feed_body(agg(560), NOW), NOW) == "no-store"
+    assert "s-maxage=30" in app.price_feed_cache(app.price_feed_body(agg(60), NOW), NOW)
+
+
+def test_old_address_sends_price_requests_to_the_real_one():
+    r = TestClient(app.app, base_url="http://example.vercel.app").get("/api/v1/price?accept_terms=yes", follow_redirects=False)
+    assert r.status_code == 308 and r.headers["location"] == "https://www.chartxmr.com/api/v1/price?accept_terms=yes"

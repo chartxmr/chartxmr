@@ -1432,7 +1432,7 @@ def requote_at(x,rate):
  if usd:return {**x,"last":float(usd),"extra":{**ex,"btc_usd_conversion":rate}}
  return {**x,"pair":"XMR/BTC","last":b,"currency":"BTC","extra":{**ex,"btc_usd_conversion":None}}
 class Aggregator:
- def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
+ def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.price_read_at=None;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
  async def refresh(self):
   now=ts()
   # Pi bridges first. A fresh bridge snapshot (in memory after an ingest, or
@@ -1548,6 +1548,9 @@ class Aggregator:
   kb=list(kept_btc.values());fb=list(fresh_kept_btc.values())
   self.benchmark_btc=reference_price(kb)
   self.fresh_benchmark_btc=reference_price(fb)
+  # Newest reading among the sources in this price (not a left-out source, and not one that arrived later).
+  # Shown as updated_at in the price API. It does not affect the price.
+  self.price_read_at=self._newest_reading([c["provider"] for c in self.contributors if c["price"] or not self.benchmark],bridges,qs,now)
   if self.benchmark:
    for x in qs:
     m=midpoint(x);p=m if x["pair"]=="XMR/USD" else x.get("mid_usd")
@@ -1588,6 +1591,18 @@ class Aggregator:
    provider=str(x.get("provider") or "")
    if provider not in best or score>best[provider][0]:best[provider]=(score,x)
   self.quotes=[item[1] for item in best.values()];self.last=now
+ @staticmethod
+ def _newest_reading(names,bridges,quotes,now):
+  best=None
+  for name in names:
+   if name in bridges:t=bridges[name].get("received_at")
+   else:
+    q=next((x for x in quotes if x.get("provider")==name and x.get("status")=="ok"),{});ex=q.get("extra") or {}
+    t=ex.get("supabase_observed_at") if ex.get("served_from_supabase_cache") else q.get("timestamp")
+   try:t=min(datetime.fromisoformat(str(t).replace("Z","+00:00")),datetime.fromisoformat(now))
+   except Exception:continue
+   if best is None or t>best:best=t
+  return best.isoformat() if best else None
  def _p2p_market_summary(self,price_btc):
   order=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"]
   contrib=sorted(self.contributors,key=lambda c:order.index(c.get("provider")) if c.get("provider") in order else 99)
@@ -1641,7 +1656,7 @@ class Aggregator:
    except Exception:continue
    if latest is None or stamp>latest:latest=stamp
   price_btc=self.benchmark_btc  # never converted from dollars
-  return {"timestamp":self.last,"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and offers <0.5 XMR on order books when >=2 larger remain); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 3% of each other (otherwise Haveno's); with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
+  return {"timestamp":self.last,"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and offers <0.5 XMR on order books when >=2 larger remain); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 3% of each other (otherwise Haveno's); with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
 async def backfill():
  # Fallback /history series from the Bisq trade-history candles (no exchange prices).
  try:
@@ -2004,7 +2019,7 @@ async def old_host_redirect(request,call_next):
  # The project's original vercel.app address stays attached only so the Pi can post
  # to /api/ingest. Anyone opening it in a browser is sent to the public domain.
  host=(request.headers.get("host") or "").split(":")[0].lower()
- if host in OLD_HOSTS and request.method in ("GET","HEAD") and not request.url.path.startswith("/api/"):
+ if host in OLD_HOSTS and request.method in ("GET","HEAD") and (not request.url.path.startswith("/api/") or request.url.path==PRICE_FEED_PATH):
   q=("?"+request.url.query) if request.url.query else ""
   return RedirectResponse("https://www.chartxmr.com"+request.url.path+q,status_code=308)
  return await call_next(request)
@@ -2076,16 +2091,24 @@ async def vendor_chart_library():
 PRICE_FEED_PATH="/api/v1/price"
 PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
 def price_feed_body(a,now=None):
- now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"];at=None
- for v in (p.get("bridge_latest"),p.get("timestamp")):
-  try:t=datetime.fromisoformat(str(v).replace("Z","+00:00"))
-  except Exception:continue
-  if 0<=(now-t).total_seconds()+30<=BRIDGE_FRESHNESS_SECONDS+30:at=t;break
- usd=positive_number(b.get("price"));btc=positive_number(b.get("price_btc"));ok=bool(at and (usd or btc))
+ now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"]
+ try:at=datetime.fromisoformat(str(p.get("price_read_at")).replace("Z","+00:00"))
+ except Exception:at=None
+ usd=positive_number(b.get("price"));btc=positive_number(b.get("price_btc"))
+ ok=bool(at and -30<=(now-at).total_seconds()<=BRIDGE_FRESHNESS_SECONDS and (usd or btc))
+ # Sources of the dollar price; of the bitcoin price when there is no dollar price.
+ key="price" if usd else "price_btc"
  return {"asset":"XMR","usd":round(usd,2) if ok and usd else None,"btc":round(btc,8) if ok and btc else None,
-  "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or []) if ok else [],
+  "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or [] if positive_number(c.get(key))) if ok else [],
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
   "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","terms":"https://www.chartxmr.com/api-terms"}
+PRICE_FEED_RETRY={"at":0.0}  # after a failed refresh, wait 10 s before the feed tries again
+def price_feed_cache(body,now=None):
+ # Near the 10-minute limit the answer is not cached, so a cached price is never older than that.
+ if body["updated_at"]:
+  age=((now or datetime.now(timezone.utc))-datetime.fromisoformat(body["updated_at"].replace("Z","+00:00"))).total_seconds()
+  if age>BRIDGE_FRESHNESS_SECONDS-80:return "no-store"
+ return "public, max-age=10, s-maxage=30, stale-while-revalidate=30"
 @app.options(PRICE_FEED_PATH)
 async def price_feed_preflight():
  # Browsers ask first when a site adds a header such as Content-Type to its request.
@@ -2093,22 +2116,24 @@ async def price_feed_preflight():
 @app.api_route(PRICE_FEED_PATH,methods=["GET","HEAD"])
 async def price_feed(request:Request):
  # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
- if request.query_params.get("accept_terms")!="yes":
+ if set(request.query_params.getlist("accept_terms"))!={"yes"}:
   return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300"})
+ import time as _t
  try:
-  if quotes_stale():
+  if quotes_stale() and _t.time()>=PRICE_FEED_RETRY["at"]:
    async with REFRESH_LOCK:
     if quotes_stale():await A.refresh()
- except Exception as e:print("Price feed refresh failure:",exception_text(e)[:160])  # the last reading is still used while it is current
+ except Exception as e:  # the last price is still used while its readings are current
+  PRICE_FEED_RETRY["at"]=_t.time()+10;print("Price feed refresh failure:",exception_text(e)[:160])
  try:body=price_feed_body(A)
  except Exception as e:
   print("Price feed failure:",exception_text(e)[:160]);return JSONResponse({"error":"unavailable"},status_code=503,headers={"Cache-Control":"no-store"})
- return JSONResponse(body,headers={"Cache-Control":"public, max-age=10, s-maxage=30, stale-while-revalidate=30"})
-@app.get("/embed",response_class=HTMLResponse)
+ return JSONResponse(body,headers={"Cache-Control":price_feed_cache(body)})
+@app.api_route("/embed",methods=["GET","HEAD"],response_class=HTMLResponse)
 async def embed_page():
  # No frame-ancestors rule at all: "*" would still refuse apps that load pages from their own scheme.
  html=(PAGES_DIR/"embed.html").read_text()
- return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'; ",""),"Cache-Control":"public, max-age=300"})
+ return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'; ",""),"Cache-Control":"public, max-age=300, s-maxage=300"})
 @app.get("/api-terms",response_class=HTMLResponse)
 async def api_terms():return _page("api-terms.html")
 @app.get("/developers",response_class=HTMLResponse)
@@ -2439,7 +2464,7 @@ async def _candles_for(unit,code):
 @app.get("/candles")
 async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("usd",max_length=8)):
  u=unit.upper()
- unit=u.lower() if u in FX_CODES else ("btc" if unit=="btc" else "usd")
+ unit=u.lower() if u in FX_CODES else ("btc" if u=="BTC" else "usd")
  if u in FX_CODES:
   data,degraded=await _candles_for(unit,u);data=data[-limit:]
   body={"notice":DATA_NOTICE,"timeframe":"1D","unit":unit,"count":len(data),"candles":data}

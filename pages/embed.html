@@ -15,9 +15,9 @@ header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:12px 
 .tf button[aria-pressed=true]{background:#28282f;color:#ff944d;font-weight:670}
 #c{flex:1 1 auto;min-height:0;position:relative}#m{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:10px var(--x) 14px;font-size:12px;color:#92929b}footer b{color:#ff944d;font-weight:620}
-@media(max-width:340px){.tf button{min-width:29px;padding:0 5px}}
+@media(max-width:340px){.tf button{min-width:29px;padding:0 5px}.tf{margin-left:-7px!important}}
 footer button{appearance:none;border:0;background:none;color:inherit;font:inherit;padding:4px 0;margin:-4px 0;cursor:pointer}footer button:hover{color:#f4f4f5}
-#info{margin:0 var(--x);padding:12px 14px;background:#151519;border-radius:12px;font-size:12.5px;line-height:1.5}#info p{margin:0}#info p+p{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 16px}#info a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}
+footer{position:relative}#info{position:absolute;z-index:3;left:var(--x);right:var(--x);bottom:calc(100% - 2px);max-height:calc(100vh - 54px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;background:#151519;border-radius:12px;font-size:12.5px;line-height:1.5}#info p{margin:0}#info p+p{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 16px}#info a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}
 #ok{appearance:none;border:0;border-radius:999px;background:#f4f4f5;color:#050505;font-family:inherit;font-size:13px;font-weight:620;min-height:36px;padding:0 18px;margin-top:12px;cursor:pointer}
 #back{align-self:flex-start;padding:calc(env(safe-area-inset-top,0px) + 10px) var(--x) 4px;font-size:13px;line-height:24px}
 #c{touch-action:none}html.solo{--x:24px}html.solo body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}html.solo footer{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
@@ -28,14 +28,15 @@ footer button{appearance:none;border:0;background:none;color:inherit;font:inheri
 <header><a class="mk" href="https://www.chartxmr.com/" target="_blank" rel="noopener"><img src="/logo-mark.png?v=12" alt="ChartXMR" width="33" height="34"><span><span class="sm"><span id="pair">XMR / USD</span><span id="age"></span></span><span class="pr"><b id="p">—</b><span id="g"></span></span></span></a>
 <div class="tf" role="group" aria-label="Time per bar"><button type="button" data-tf="1d">1D</button><button type="button" data-tf="1w">1W</button><button type="button" data-tf="1m">1M</button><button type="button" data-tf="3m">3M</button><button type="button" data-tf="1y">1Y</button></div></header>
 <div id="c"><div id="m">Loading…</div></div>
-<div id="info" hidden><p>Average of open offers on decentralized markets. For reference only. It is not a price anyone has agreed to trade at, and it may be wrong or delayed.</p><p><a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView Lightweight Charts™</a></p><button type="button" id="ok">Got it</button></div>
-<footer><a href="https://www.chartxmr.com/" target="_blank" rel="noopener">Price by <b>ChartXMR</b></a><button type="button" id="n" aria-expanded="false" aria-controls="info">Reference only</button></footer>
+<footer><div id="info" hidden><p>Average of open offers on decentralized markets. For reference only. It is not a price anyone has agreed to trade at, and it may be wrong or delayed.</p><p><a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView Lightweight Charts™</a></p><button type="button" id="ok">Got it</button></div>
+<a href="https://www.chartxmr.com/" target="_blank" rel="noopener">Price by <b>ChartXMR</b></a><button type="button" id="n" aria-expanded="false" aria-controls="info">Reference only</button></footer>
 <script src="/vendor/lightweight-charts-5.0.8.js"></script>
 <script>
 (()=>{const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),pick=(k,o)=>{const v=String(q.get(k)||'').toLowerCase();return o.includes(v)?v:o[0]};
 if(window.top===window){$('back').hidden=false;document.documentElement.classList.add('solo')}   // opened by itself, not inside another site
-const unit=pick('unit',['usd','btc']),style=pick('style',['bars','candles']);let tf=pick('tf',['1m','1d','1w','3m','1y']),raw=[],live=null,at=0,first=true;
-if(q.get('accept_terms')!=='yes'){$('m').innerHTML='<span class="no">To show this chart, the site owner must agree to the <a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> and add <b>accept_terms=yes</b> to the address. <a href="https://www.chartxmr.com/developers" target="_blank" rel="noopener">How to embed</a></span>';document.querySelector('.tf').hidden=true;return}
+const unit=pick('unit',['usd','btc']),style=pick('style',['bars','candles']);let tf=pick('tf',['1m','1d','1w','3m','1y']),raw=[],live=null,at=0,skew=0,first=true;
+const NOW=()=>Date.now()+skew;   // the server's clock: a visitor's wrong clock never ages a price or moves today's bar
+const said=q.getAll('accept_terms');if(!said.length||said.some(x=>x!=='yes')){$('m').innerHTML='<span class="no">To show this chart, the site owner must agree to the <a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> and add <b>accept_terms=yes</b> to the address. <a href="https://www.chartxmr.com/developers" target="_blank" rel="noopener">How to embed</a></span>';document.querySelector('.tf').hidden=true;return}
 // Same bars, candles and controls as the main chart.
 const CANDLE_UP='#ff8a3d',CANDLE_DOWN='#f2f2f2';
 function ohlcBarView(color){return{_d:null,renderer(){return this},update(d){this._d=d},
@@ -67,24 +68,26 @@ $('pair').textContent='XMR / '+unit.toUpperCase();
 const chart=L.createChart($('c'),{autoSize:true,layout:{background:{color:'#050505'},textColor:'#8b8b93',fontFamily:'"Geist",system-ui,sans-serif',attributionLogo:false},grid:{vertLines:{visible:false},horzLines:{visible:false}},rightPriceScale:{mode:L.PriceScaleMode.Logarithmic,borderVisible:false,scaleMargins:{top:.08,bottom:.06}},timeScale:{borderVisible:false,rightOffset:2},crosshair:{mode:L.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
 const pf={type:'custom',formatter:fmt,minMove:unit==='btc'?.000001:.01},s=chart.addCustomSeries(ohlcBarView('#ececec'),{priceFormat:pf,priceLineVisible:false,lastValueVisible:false});
 function start(t){const d=new Date(t*1000),y=d.getUTCFullYear(),m=d.getUTCMonth();if(tf==='1d')return Math.floor(t/86400)*86400;if(tf==='1w'){const x=Math.floor(t/86400)*86400;return x-((d.getUTCDay()+6)%7)*86400}return Date.UTC(y,tf==='1m'?m:tf==='3m'?Math.floor(m/3)*3:0,1)/1000}
-function draw(){const m=new Map(),days=raw.slice();if(live){const t=Math.floor(Date.now()/864e5)*86400,z=days[days.length-1];if(z&&z.t===t)days[days.length-1]={t,o:z.o,h:Math.max(z.h,live),l:Math.min(z.l,live),c:live};else if(z)days.push({t,o:live,h:live,l:live,c:live})}
+function draw(){const m=new Map(),days=raw.slice();if(live){const t=Math.floor(NOW()/864e5)*86400,z=days[days.length-1];if(z&&z.t===t)days[days.length-1]={t,o:z.o,h:Math.max(z.h,live),l:Math.min(z.l,live),c:live};else if(z&&t>z.t)days.push({t,o:live,h:live,l:live,c:live})}
   for(const x of days){const k=start(x.t),b=m.get(k);if(b){b.high=Math.max(b.high,x.h);b.low=Math.min(b.low,x.l);b.close=x.c}else m.set(k,{time:k,open:x.o,high:x.h,low:x.l,close:x.c})}
   const d=[...m.values()];s.setData(d);if(first&&d.length){const n=$('c').clientWidth<600?{'1d':60,'1w':48,'1m':28,'3m':16,'1y':12}[tf]:{'1d':100,'1w':78,'1m':48,'3m':24,'1y':12}[tf],vis=Math.min(d.length,n);chart.priceScale('right').applyOptions({autoScale:true});chart.timeScale().setVisibleLogicalRange({from:d.length-vis-.5,to:d.length-1+Math.max(.6,Math.min(4,vis*.05))});first=false}
   document.querySelectorAll('.tf button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tf===tf)));
   const z=d[d.length-2];$('p').textContent=live?(unit==='usd'?'$':'')+fmt(live):'—';const r=live&&z?(live/z.close-1)*100:null;$('g').textContent=r==null?'':(r>=0?'+':'')+r.toFixed(2)+'%';$('m').textContent=d.length?'':asked?'Chart is not available right now.':'Loading…';age()}
 // A price older than 10 minutes is never shown.
-function age(){const s=at?Math.max(0,Math.round((Date.now()-at)/1000)):0;$('age').textContent=!live?'':' · '+(s<60?'under 1 min ago':Math.floor(s/60)+' min ago');return s}
+function age(){const s=at?Math.max(0,Math.round((NOW()-at)/1000)):0;$('age').textContent=!live?'':' · '+(s<60?'under 1 min ago':Math.floor(s/60)+' min ago');return s}
 $('c').addEventListener('pointerdown',()=>chart.applyOptions({handleScroll:{mouseWheel:true},handleScale:{mouseWheel:true}}),{once:true});
 const info=o=>{$('info').hidden=!o;$('n').setAttribute('aria-expanded',String(o))};$('n').addEventListener('click',()=>info($('info').hidden));$('ok').addEventListener('click',()=>info(false));$('c').addEventListener('pointerdown',()=>info(false));document.addEventListener('keydown',e=>{if(e.key==='Escape')info(false)});
 document.querySelector('.tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.tf;first=true;draw()});
 const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
 let asked=false,priceT=0,barsT=0;
-// The age comes from the server's clock, so a visitor's wrong clock never hides or ages a price.
-async function price(){priceT=Date.now();let j=null,t=0;try{const r=await fetch('/api/v1/price?accept_terms=yes');if(r.ok){j=await r.json();const d=Date.parse(r.headers.get('date'))||Date.now();t=Date.now()-Math.max(0,d+(+r.headers.get('age')||0)*1000-Date.parse(j.updated_at))}}catch(e){}const v=j&&+j[unit];
-  if(j&&!(v>0)){live=null;at=0}else if(v>0&&t>0){live=v;at=t}   // a failed request keeps the last price until it is 10 minutes old
-  if(at&&Date.now()-at>600000){live=null;at=0}draw()}
+let busy=false;
+async function price(){if(busy)return;busy=true;priceT=Date.now();const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),15000);
+  try{const r=await fetch('/api/v1/price?accept_terms=yes',{signal:stop.signal});if(r.ok){const j=await r.json(),v=+j[unit],t=Date.parse(j.updated_at),d=Date.parse(r.headers.get('date'));if(d)skew=d+(+r.headers.get('age')||0)*1000-Date.now();
+    if(v>0&&t>0){live=v;at=t}else{live=null;at=0}}}catch(e){}   // a failed request keeps the last price until it is 10 minutes old
+  clearTimeout(timer);busy=false;expire();draw()}
+function expire(){if(!at||NOW()-at<=600000)return false;live=null;at=0;return true}
 async function candles(){barsT=Date.now();const j=await get('/candles?unit='+unit),n=j&&Array.isArray(j.candles)?j.candles.map(x=>({t:Math.floor(Date.parse(x.ts)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close})).filter(x=>x.t>0&&x.l>0):[];
   if(n.length)raw=n;asked=true;draw()}
-function tick(){if(document.hidden)return;const n=Date.now();if(n-priceT>=30000)price();else age();if(n-barsT>=(raw.length?600000:30000))candles()}
+function tick(){if(document.hidden)return;const n=Date.now();if(expire())draw();else age();if(n-priceT>=30000)price();if(n-barsT>=(raw.length?600000:30000))candles()}
 candles();price();setInterval(tick,5000);document.addEventListener('visibilitychange',tick)})();
 </script></body></html>

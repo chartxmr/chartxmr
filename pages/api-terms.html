@@ -10,7 +10,7 @@
 
 <h2>1. Agreement</h2>
 <ul>
-<li>The API responds only to requests that include <code>accept_terms=yes</code>.</li>
+<li>The API shows a price or chart only when the address includes <code>accept_terms=yes</code>.</li>
 <li>Including it confirms that you have read these terms and agree to all of them.</li>
 <li>You must be at least 18. If you act for others, you confirm that you may agree for them.</li>
 <li>Each request accepts the terms published at that time.</li>
@@ -18,8 +18,9 @@
 </ul>
 
 <h2>2. What the API provides</h2>
-<p>The API provides one figure: the average of open Monero offers on several decentralized markets. It is calculated automatically and offered for reference only.</p>
-<p>ChartXMR makes no claim that the figure:</p>
+<p>The API provides a reference price for Monero in US dollars and in bitcoin. Each is the average of open offers on several decentralized markets, calculated automatically.</p>
+<p>The embeddable chart also shows past prices. Those through November 30, 2026 come from Bisq's public trade history.</p>
+<p>All of these figures are for reference only. ChartXMR makes no claim that any of them:</p>
 <ul>
 <li>is accurate, complete or current;</li>
 <li>can be traded at, or has been agreed to by anyone;</li>
@@ -39,7 +40,7 @@
 <li>Tell your users that the price is for reference only and may be wrong, delayed or unavailable.</li>
 <li>Tell your users that they have no claim against ChartXMR.</li>
 <li>Do not show a price as current once <code>updated_at</code> is more than 10 minutes old.</li>
-<li>Request the price no more than once a minute per server or device.</li>
+<li>Request the price no more than once every 30 seconds per server or device.</li>
 <li>Stop using the API if the operator asks.</li>
 </ul>
 
@@ -47,6 +48,7 @@
 <ul>
 <li>Setting, executing, triggering or settling any trade, swap, loan, liquidation, contract, wager or payment.</li>
 <li>Automated trading or pricing.</li>
+<li>Formal valuation, accounting or tax reporting.</li>
 <li>Presenting the price as executable, guaranteed or official.</li>
 <li>Altering the price and attributing it to ChartXMR. Rounding and disclosed currency conversion are allowed.</li>
 <li>Implying endorsement, sponsorship or partnership.</li>

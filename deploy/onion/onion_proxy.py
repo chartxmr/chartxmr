@@ -149,9 +149,9 @@ def fetch_cached(key: str, ttl: float) -> tuple[int, dict[str, str], bytes]:
             resp = _CLIENT.get(UPSTREAM_URL + key)
         except Exception:
             # Serve stale entry briefly if upstream had a transient hiccup.
-            with _CACHE_LOCK:
-                if hit:
-                    return hit[1], hit[2], hit[3]
+            limit = float("inf") if ttl >= STATIC_TTL else 60.0 if key.startswith("/api/v1/price") else 600.0
+            if hit and time.monotonic() - hit[0] <= limit:
+                return hit[1], hit[2], hit[3]
             body = b'{"detail":"Upstream temporarily unavailable"}'
             return 502, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}, body
 
