@@ -1,33 +1,39 @@
 <!doctype html>
 <!-- ChartXMR embeddable chart. Copyright (C) 2026 ChartXMR. SPDX-License-Identifier: AGPL-3.0-only. Source: https://github.com/chartxmr/chartxmr -->
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Monero price chart · ChartXMR</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Monero price chart · ChartXMR</title>
 <style>
 @font-face{font-family:"Geist";src:url(/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:dark}*{box-sizing:border-box}
+:root{color-scheme:dark;--x:18px}*{box-sizing:border-box}
 html,body{height:100%;margin:0;background:#050505}
 body{display:flex;flex-direction:column;color:#a1a1aa;font:13px/1.4 "Geist",system-ui,sans-serif;font-feature-settings:"tnum" 1;letter-spacing:-.01em;overflow:hidden}
 a{color:inherit;text-decoration:none}a:hover{color:#f4f4f5}a:focus-visible,button:focus-visible{outline:2px solid #ff944d;outline-offset:2px;border-radius:6px}
-header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 12px 4px}
+header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:12px var(--x) 4px}
 .mk{display:flex;align-items:center;gap:9px;flex:1 1 auto;min-width:0}.mk img{height:34px;width:auto;display:block}
 .pr{display:flex;align-items:baseline;gap:7px;font-size:12px}.pr b{font-size:21px;line-height:1.15;font-weight:680;letter-spacing:-.03em;color:#f4f4f5}
 .sm{font-size:12px;display:block}
 .tf{display:flex;gap:2px}.tf button{appearance:none;border:0;border-radius:999px;background:none;color:#a1a1aa;font-family:inherit;font-weight:550;font-size:12.5px;line-height:1;height:32px;min-width:34px;padding:0 8px;cursor:pointer}
 .tf button[aria-pressed=true]{background:#28282f;color:#ff944d;font-weight:670}
 #c{flex:1 1 auto;min-height:0;position:relative}#m{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:6px 12px 9px;font-size:12px;color:#92929b}footer b{color:#ff944d;font-weight:620}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:10px var(--x) 14px;font-size:12px;color:#92929b}footer b{color:#ff944d;font-weight:620}
 @media(max-width:340px){.tf button{min-width:29px;padding:0 5px}}
 footer button{appearance:none;border:0;background:none;color:inherit;font:inherit;padding:4px 0;margin:-4px 0;cursor:pointer}footer button:hover{color:#f4f4f5}
-#info{margin:0 12px;padding:12px 14px;background:#151519;border-radius:12px;font-size:12.5px;line-height:1.5}#info p{margin:0}#info p+p{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 16px}#info a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}
-#c{touch-action:none}.no{pointer-events:auto;max-width:340px;padding:0 18px;text-align:center;line-height:1.55}.no a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}.no b{color:#f4f4f5;font-weight:600}[hidden]{display:none!important}
+#info{margin:0 var(--x);padding:12px 14px;background:#151519;border-radius:12px;font-size:12.5px;line-height:1.5}#info p{margin:0}#info p+p{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 16px}#info a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}
+#ok{appearance:none;border:0;border-radius:999px;background:#f4f4f5;color:#050505;font-family:inherit;font-size:13px;font-weight:620;min-height:36px;padding:0 18px;margin-top:12px;cursor:pointer}
+#back{align-self:flex-start;padding:calc(env(safe-area-inset-top,0px) + 10px) var(--x) 4px;font-size:13px;line-height:24px}
+#c{touch-action:none}html.solo{--x:24px}html.solo footer{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+.tf{margin-left:-10px}@media(min-width:560px){.tf{margin:0 -8px 0 0}}
+.no{pointer-events:auto;max-width:340px;padding:0 18px;text-align:center;line-height:1.55}.no a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}.no b{color:#f4f4f5;font-weight:600}[hidden]{display:none!important}
 </style></head><body>
+<a id="back" href="/developers" hidden>← API</a>
 <header><a class="mk" href="https://www.chartxmr.com/" target="_blank" rel="noopener"><img src="/logo-mark.png?v=12" alt="ChartXMR" width="33" height="34"><span><span class="sm"><span id="pair">XMR / USD</span><span id="age"></span></span><span class="pr"><b id="p">—</b><span id="g"></span></span></span></a>
 <div class="tf" role="group" aria-label="Time per bar"><button type="button" data-tf="1d">1D</button><button type="button" data-tf="1w">1W</button><button type="button" data-tf="1m">1M</button><button type="button" data-tf="3m">3M</button><button type="button" data-tf="1y">1Y</button></div></header>
 <div id="c"><div id="m">Loading…</div></div>
-<div id="info" hidden><p>Average of open offers on decentralized markets. For reference only. It is not a price anyone has agreed to trade at, and it may be wrong or delayed.</p><p><a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView Lightweight Charts™</a></p></div>
+<div id="info" hidden><p>Average of open offers on decentralized markets. For reference only. It is not a price anyone has agreed to trade at, and it may be wrong or delayed.</p><p><a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView Lightweight Charts™</a></p><button type="button" id="ok">Got it</button></div>
 <footer><a href="https://www.chartxmr.com/" target="_blank" rel="noopener">Price by <b>ChartXMR</b></a><button type="button" id="n" aria-expanded="false" aria-controls="info">Reference only</button></footer>
 <script src="/vendor/lightweight-charts-5.0.8.js"></script>
 <script>
 (()=>{const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),pick=(k,o)=>{const v=String(q.get(k)||'').toLowerCase();return o.includes(v)?v:o[0]};
+if(window.top===window){$('back').hidden=false;document.documentElement.classList.add('solo')}   // opened by itself, not inside another site
 const unit=pick('unit',['usd','btc']),style=pick('style',['bars','candles']);let tf=pick('tf',['1m','1d','1w','3m','1y']),raw=[],live=null,at=0,first=true;
 if(q.get('accept_terms')!=='yes'){$('m').innerHTML='<span class="no">To show this chart, the site owner must agree to the <a href="https://www.chartxmr.com/api-terms" target="_blank" rel="noopener">API Terms</a> and add <b>accept_terms=yes</b> to the address. <a href="https://www.chartxmr.com/developers" target="_blank" rel="noopener">How to embed</a></span>';document.querySelector('.tf').hidden=true;return}
 // Same bars, candles and controls as the main chart.
@@ -69,7 +75,7 @@ function draw(){const m=new Map(),days=raw.slice();if(live){const t=Math.floor(D
 // A price older than 10 minutes is never shown.
 function age(){const s=at?Math.max(0,Math.round((Date.now()-at)/1000)):0;$('age').textContent=!live?'':' · '+(s<60?'under 1 min ago':Math.floor(s/60)+' min ago');return s}
 $('c').addEventListener('pointerdown',()=>chart.applyOptions({handleScroll:{mouseWheel:true},handleScale:{mouseWheel:true}}),{once:true});
-$('n').addEventListener('click',()=>{const o=$('info').hidden;$('info').hidden=!o;$('n').setAttribute('aria-expanded',String(o))});
+const info=o=>{$('info').hidden=!o;$('n').setAttribute('aria-expanded',String(o))};$('n').addEventListener('click',()=>info($('info').hidden));$('ok').addEventListener('click',()=>info(false));$('c').addEventListener('pointerdown',()=>info(false));document.addEventListener('keydown',e=>{if(e.key==='Escape')info(false)});
 document.querySelector('.tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.tf;first=true;draw()});
 const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
 let asked=false,priceT=0,barsT=0;

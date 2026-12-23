@@ -31,7 +31,8 @@
 <tr><td><code>sources</code></td><td>Markets in the average right now</td></tr>
 <tr><td><code>updated_at</code></td><td>Time of the newest reading (UTC), or <code>null</code></td></tr>
 </tbody></table>
-<p>A price is <code>null</code> when there is no current reading, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request a minute. Without <code>accept_terms=yes</code> the response is an error and contains no price. <a href="/api/v1/price?accept_terms=yes" rel="nofollow">Agree and open the live response</a></p>
+<p>A price is <code>null</code> when there is no current reading, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request a minute. Without <code>accept_terms=yes</code> the response is an error and contains no price. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
+<pre class="w" id="live" aria-live="polite" hidden><code></code></pre>
 
 <h3>How often it updates</h3>
 <ul>
@@ -92,4 +93,9 @@ print(p["usd"], p["updated_at"])</code></pre>
 <h2>Source code and contact</h2>
 <p>The code and the full price method are on <a href="https://github.com/chartxmr/chartxmr" rel="noopener">GitHub</a>. Questions: <a href="https://x.com/chartxmr" rel="noopener">@chartxmr</a> or <a href="mailto:@chartxmr">@chartxmr</a></p>
 <p class="muted" style="margin-top:28px">© 2026 ChartXMR</p>
-</main></body></html>
+</main>
+<script>
+// Shows the live response here instead of leaving the page. Without JavaScript the link opens it as usual.
+document.getElementById('try').addEventListener('click',async e=>{e.preventDefault();const a=e.currentTarget,p=document.getElementById('live'),c=p.firstElementChild;p.hidden=false;c.textContent='Loading…';
+  try{const r=await fetch(a.href,{cache:'no-store'});c.textContent=JSON.stringify(await r.json(),null,2);a.textContent='Agree and refresh the live response'}catch(x){c.textContent='The live response is not available right now.'}});
+</script></body></html>
