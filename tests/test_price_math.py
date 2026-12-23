@@ -175,9 +175,21 @@ def test_haveno_book_midpoint_filters_far_and_small():
     offers = [_hv("BUY", 348, 2), _hv("BUY", 349, 0.1), _hv("BUY", 345, 1),
               _hv("SELL", 352, 1), _hv("SELL", 355, 2), _hv("SELL", 9000, 5)]
     levels = hb.offer_levels(offers, "USD")
-    book = hb.book_midpoint(levels, allow_swap=False)
+    book = hb.book_midpoint(levels)
     assert book["bid"] == 348 and book["ask"] == 352  # 349 dust bid and 9000 ask ignored
     assert book["mid"] == pytest.approx(350)
+
+
+def test_haveno_overlapping_book_is_skipped_like_the_others():
+    buys, sells = [380.0, 379.0, 378.0], [370.0, 371.0, 372.0]
+    levels = [("buy", p, 2.0) for p in buys] + [("sell", p, 2.0) for p in sells]
+    assert hb.book_midpoint(levels) is None
+    assert bp.book_rule([(p, 2.0) for p in buys], [(p, 2.0) for p in sells])[0] is None
+    # A small overlap (up to 2%) still counts, with the same middle for both.
+    buys, sells = [374.0, 365.0, 360.0], [371.0, 378.0, 380.0]
+    levels = [("buy", p, 2.0) for p in buys] + [("sell", p, 2.0) for p in sells]
+    assert hb.book_midpoint(levels)["mid"] == 372.5
+    assert bp.book_rule([(p, 2.0) for p in buys], [(p, 2.0) for p in sells])[0] == 372.5
 
 
 def test_haveno_btc_prices_are_inverted_to_btc_per_xmr():

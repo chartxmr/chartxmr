@@ -103,7 +103,7 @@ The public registry at `https://api.eigenwallet.org/api/list` returns a JSON arr
 ## How Haveno books are normalized
 Haveno is read exclusively from a local RetoSwap `haveno-daemon` over gRPC on `127.0.0.1` (`haveno_book.py`, `deploy/haveno/setup-haveno.sh`). The third-party `haveno.markets` ticker is not used. To run RetoSwap on its own machine, copy the existing `basicswap-pusher.service` to that machine's home folder and run `deploy/haveno/setup-sender.sh`: it installs a `haveno-pusher` service that sends Haveno only (`BASICSWAP_ENABLED=false`, `EIGENWALLET_ENABLED=false`).
 
-- Offers >50% from the book median (when ≥3 remain) and offers <0.5 XMR (when ≥2 larger remain on that side) are ignored; inverted crypto side labels are detected and corrected before checking the ≤2% top-of-book cross tolerance.
+- Offers >50% from the book median (when ≥3 remain) and offers <0.5 XMR (when ≥2 larger remain on that side) are ignored. A book whose best buy is more than 2% above its best sell is skipped, as for Bisq and BasicSwap; the sides are always read as RetoSwap labels them.
 - Haveno's `XMR/USD` price is the median of qualifying two-sided dollar markets (`USD`, `USDT-ERC20`, `USDT-TRC20`, `USDC-ERC20`, `DAI-ERC20`, each requiring ≥2 offers per side, best buy and best sell at most 10% apart (`MAX_BOOK_WIDTH`, shared with BasicSwap and Bisq) and within 15% of the median). Its `XMR/BTC` midpoint also needs ≥2 offers per side and the same 10% limit, because it sets the BTC/USD rate used for every BTC-priced source.
 - Open-offer XMR liquidity (`within 5%` and total book) is summed across every valid two-sided Haveno market (qualifying dollar books + `XMR/BTC`), skipping any crossed book.
 

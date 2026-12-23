@@ -92,19 +92,22 @@ def main() -> None:
     dollar = []
     for code in CODES:
         if code != "BTC":
-            b = haveno_book.book_midpoint(haveno_book.offer_levels(books.get(code) or [], code), allow_swap=(code != "USD"))
+            b = haveno_book.book_midpoint(haveno_book.offer_levels(books.get(code) or [], code))
             if b and b["bid_count"] >= 2 and b["ask_count"] >= 2 and (b["ask"] - b["bid"]) / b["mid"] <= WIDTH_LIMIT:
                 dollar.append(b["mid"])
     usd = statistics.median(dollar) if dollar else None
     print("\nBook width under the site's rules (best buy vs best sell after the far and small-offer filters):")
     for code in CODES:
-        b = haveno_book.book_midpoint(haveno_book.offer_levels(books.get(code) or [], code), allow_swap=(code != "USD"))
+        b = haveno_book.book_midpoint(haveno_book.offer_levels(books.get(code) or [], code))
         if not b:
             print(f"  {code:11s} no usable two-sided book")
             continue
         fmt = (lambda v: f"{v:.6f}") if code == "BTC" else (lambda v: f"{v:,.2f}")
         width = (b["ask"] - b["bid"]) / b["mid"]
-        verdict = "counts" if width <= WIDTH_LIMIT else f"left out, wider than {WIDTH_LIMIT:.0%}"
+        if min(b["bid_count"], b["ask_count"]) < 2:
+            verdict = "left out, needs 2 offers per side"
+        else:
+            verdict = "counts" if width <= WIDTH_LIMIT else f"left out, wider than {WIDTH_LIMIT:.0%}"
         print(f"  {code:11s} bid {fmt(b['bid'])}  ask {fmt(b['ask'])}  width {width:+.2%}  ({b['bid_count']} buy, {b['ask_count']} sell; {verdict})")
     print("\nOther fiat currencies (usable = two-sided book, >=2 offers per side after the site's filters):")
     found = False
@@ -113,7 +116,7 @@ def main() -> None:
         if not offers:
             continue
         found = True
-        b = haveno_book.book_midpoint(haveno_book.offer_levels(offers, code), allow_swap=False)
+        b = haveno_book.book_midpoint(haveno_book.offer_levels(offers, code))
         if b and b["bid_count"] >= 2 and b["ask_count"] >= 2:
             rate = f"  -> {b['mid'] / usd:.4f} {code} per USD" if usd else ""
             print(f"  {code}: USABLE  {len(offers)} offers, bid {b['bid']:,.2f} ask {b['ask']:,.2f} mid {b['mid']:,.2f}{rate}")

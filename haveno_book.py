@@ -95,13 +95,13 @@ def book_midpoint(
     max_cross: float = 0.02,
     min_xmr: float = MIN_OFFER_XMR,
     far_limit: float = FAR_OFFER_LIMIT,
-    allow_swap: bool = True,
 ) -> dict[str, Any] | None:
     """Best bid/ask midpoint after far-offer and small-offer filtering.
 
-    If ``allow_swap`` is True (crypto markets where Haveno can invert base and
-    counter labels) and the book looks inverted, the sides are swapped in-place
-    on ``levels``; a small cross is tolerated, and a two-sided book is required.
+    Same rule as Bisq and BasicSwap: both sides are required, and a book whose best
+    buy is more than ``max_cross`` above its best sell is skipped. RetoSwap reports
+    every offer's side per XMR, so the sides are always read as labelled.
+    ``levels`` is reduced in place to the offers that were kept.
     """
     cleaned = without_far_levels(levels, far_limit=far_limit)
     raw_buys = [(p, a) for s, p, a in cleaned if s == "buy"]
@@ -113,21 +113,8 @@ def book_midpoint(
     if not bids or not asks:
         return None
     bid, ask = max(bids), min(asks)
-    # Haveno crypto offers can carry inverted side labels. Read the book both
-    # ways and keep the reading whose best bid/ask cross least; only then apply
-    # the small-cross tolerance, so it is always measured at the top of the book
-    # (never between the outer edges of a mislabelled book).
-    swapped = False
-    if allow_swap:
-        alt_bid, alt_ask = max(asks), min(bids)
-        if alt_bid / alt_ask < bid / ask:
-            bid, ask = alt_bid, alt_ask
-            raw_buys, raw_sells = raw_sells, raw_buys
-            swapped = True
     if bid > ask * (1 + max_cross):
         return None
-    if swapped:
-        cleaned = [("sell" if s == "buy" else "buy", p, a) for s, p, a in cleaned]
     levels[:] = cleaned
     return {
         "bid": bid,

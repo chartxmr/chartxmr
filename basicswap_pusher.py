@@ -901,7 +901,7 @@ def fiat_mids(offers_by_currency: dict[str, list[dict[str, Any]]]) -> dict[str, 
     out: dict[str, float] = {}
     for code in FIAT_CODES:
         levels = haveno_book.offer_levels(offers_by_currency.get(code) or [], code)
-        book = haveno_book.book_midpoint(levels, allow_swap=False)
+        book = haveno_book.book_midpoint(levels)
         if not book or book["bid_count"] < 2 or book["ask_count"] < 2 or not book["mid"] > 0:
             continue
         if abs(book["ask"] - book["bid"]) / book["mid"] > FIAT_MAX_SPREAD:
@@ -937,7 +937,7 @@ def normalize_haveno_book(offers_by_currency: dict[str, list[dict[str, Any]]]) -
     dollar_books: dict[str, tuple[dict[str, Any], list[tuple[str, float, float]]]] = {}
     for code in dollar_codes:
         levels = haveno_book.offer_levels(offers_by_currency.get(code) or [], code)
-        book = haveno_book.book_midpoint(levels, allow_swap=(code != "USD"))
+        book = haveno_book.book_midpoint(levels)
         # At least 2 offers on each side, so one lone offer can't set a market's
         # midpoint, and no wider than MAX_BOOK_WIDTH (Dec 11 2026).
         if (book and 10 < book["mid"] < 100000 and book["bid_count"] >= 2 and book["ask_count"] >= 2
