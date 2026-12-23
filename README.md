@@ -108,10 +108,14 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/quotes`: current venue quotes, reference, and spread / open-offer depth summary
 - `/candles?unit=usd|btc`: daily candles
 - `/health`: process and polling metadata
+- `/api/v1/price`: public price feed, the averaged price only (USD, BTC, source names, time)
+- `/embed` (`?unit=usd|btc&tf=1d|1w|1m|3m|1y&style=bars|candles`): chart that other sites may embed
+- `/use`: how to use either one, and what the price is and isn't
+- `/pool/history`: Offer pool total per source for each closed UTC day
 - `/terms`, `/privacy`
 - `POST /api/ingest/{basicswap,eigenwallet,haveno,bisq}`: authenticated Pi ingest (aliases `/api/<venue>/ingest`)
 
-The read endpoints exist to run this site's chart and are not offered as a public data feed (see Terms §6).
+`/api/v1/price` and `/embed` are open to other sites and apps under Terms §6. The other read endpoints exist to run this site's chart and are not offered as a public data feed.
 
 ## Configuration
 Cloud (Vercel environment): `BASICSWAP_INGEST_KEY` (long random secret), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, and optional `ONION_URL` (emits `Onion-Location` on HTML pages for Tor Browser). See [.env.example](.env.example).

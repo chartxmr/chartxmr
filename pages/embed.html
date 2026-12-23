@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- ChartXMR embeddable chart. Copyright (C) 2026 ChartXMR. SPDX-License-Identifier: AGPL-3.0-only. Source: https://github.com/chartxmr/chartxmr -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Monero price chart · ChartXMR</title>
+<style>
+@font-face{font-family:"Geist";src:url(/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark}*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#050505}
+body{display:flex;flex-direction:column;color:#a1a1aa;font:13px/1.4 "Geist",system-ui,sans-serif;font-feature-settings:"tnum" 1;letter-spacing:-.01em;overflow:hidden}
+a{color:inherit;text-decoration:none}a:hover{color:#f4f4f5}a:focus-visible,button:focus-visible{outline:2px solid #ff944d;outline-offset:2px;border-radius:6px}
+header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 12px 4px}
+.mk{display:flex;align-items:center;gap:9px;flex:1 1 auto;min-width:0}.mk img{height:34px;width:auto;display:block}
+.pr{display:flex;align-items:baseline;gap:7px;font-size:12px}.pr b{font-size:21px;line-height:1.15;font-weight:680;letter-spacing:-.03em;color:#f4f4f5}
+.sm{font-size:12px;display:block}
+.tf{display:flex;gap:2px}.tf button{appearance:none;border:0;border-radius:999px;background:none;color:#a1a1aa;font:550 12.5px/1 inherit;font-family:inherit;height:32px;min-width:34px;padding:0 8px;cursor:pointer}
+.tf button[aria-pressed=true]{background:#28282f;color:#ff944d;font-weight:670}
+#c{flex:1 1 auto;min-height:0;position:relative}#m{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:6px 12px 9px;font-size:12px;color:#92929b}footer b{color:#ff944d;font-weight:620}
+@media(max-width:340px){.tf button{min-width:29px;padding:0 5px}}
+</style></head><body>
+<header><a class="mk" href="https://www.chartxmr.com/" target="_blank" rel="noopener"><img src="/logo-mark.png?v=12" alt="ChartXMR" width="33" height="34"><span><span class="sm" id="pair">XMR / USD</span><span class="pr"><b id="p">—</b><span id="g"></span></span></span></a>
+<div class="tf" role="group" aria-label="Time per bar"><button type="button" data-tf="1d">1D</button><button type="button" data-tf="1w">1W</button><button type="button" data-tf="1m">1M</button><button type="button" data-tf="3m">3M</button><button type="button" data-tf="1y">1Y</button></div></header>
+<div id="c"><div id="m">Loading…</div></div>
+<footer><a href="https://www.chartxmr.com/" target="_blank" rel="noopener">Price by <b>ChartXMR</b></a><span><a href="https://www.chartxmr.com/terms#price-feed" target="_blank" rel="noopener">Reference only</a> · <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView</a></span></footer>
+<script src="/vendor/lightweight-charts-5.0.8.js"></script>
+<script>
+(()=>{const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),pick=(k,o)=>{const v=String(q.get(k)||'').toLowerCase();return o.includes(v)?v:o[0]};
+const unit=pick('unit',['usd','btc']),style=pick('style',['bars','candles']);let tf=pick('tf',['1m','1d','1w','3m','1y']),raw=[],live=null,first=true;
+const L=LightweightCharts,fmt=v=>unit==='btc'?v.toFixed(6):v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+$('pair').textContent='XMR / '+unit.toUpperCase();
+const chart=L.createChart($('c'),{autoSize:true,layout:{background:{color:'#050505'},textColor:'#8b8b93',fontFamily:'"Geist",system-ui,sans-serif',attributionLogo:false},grid:{vertLines:{visible:false},horzLines:{visible:false}},rightPriceScale:{mode:L.PriceScaleMode.Logarithmic,borderVisible:false,scaleMargins:{top:.08,bottom:.06}},timeScale:{borderVisible:false,rightOffset:2},crosshair:{mode:L.CrosshairMode.Normal},handleScroll:{mouseWheel:false,vertTouchDrag:false},handleScale:{mouseWheel:false}});
+const pf={type:'custom',formatter:fmt,minMove:unit==='btc'?.000001:.01},s=style==='candles'?chart.addSeries(L.CandlestickSeries,{upColor:'#ff8a3d',downColor:'#f2f2f2',wickUpColor:'#ff8a3d',wickDownColor:'#f2f2f2',borderVisible:false,priceFormat:pf,priceLineVisible:false,lastValueVisible:false}):chart.addSeries(L.BarSeries,{upColor:'#ececec',downColor:'#ececec',thinBars:false,priceFormat:pf,priceLineVisible:false,lastValueVisible:false});
+function start(t){const d=new Date(t*1000),y=d.getUTCFullYear(),m=d.getUTCMonth();if(tf==='1d')return Math.floor(t/86400)*86400;if(tf==='1w'){const x=Math.floor(t/86400)*86400;return x-((d.getUTCDay()+6)%7)*86400}return Date.UTC(y,tf==='1m'?m:tf==='3m'?Math.floor(m/3)*3:0,1)/1000}
+function draw(){const m=new Map(),days=raw.slice();if(live){const t=Math.floor(Date.now()/864e5)*86400,z=days[days.length-1];if(z&&z.t===t)days[days.length-1]={t,o:z.o,h:Math.max(z.h,live),l:Math.min(z.l,live),c:live};else if(z)days.push({t,o:live,h:live,l:live,c:live})}
+  for(const x of days){const k=start(x.t),b=m.get(k);if(b){b.high=Math.max(b.high,x.h);b.low=Math.min(b.low,x.l);b.close=x.c}else m.set(k,{time:k,open:x.o,high:x.h,low:x.l,close:x.c})}
+  const d=[...m.values()];s.setData(d);if(first&&d.length){chart.timeScale().setVisibleLogicalRange({from:Math.max(-1,d.length-Math.max(24,Math.round($('c').clientWidth/11))),to:d.length+1});first=false}
+  document.querySelectorAll('.tf button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tf===tf)));
+  const a=d[d.length-1],z=d[d.length-2];$('p').textContent=live?(unit==='usd'?'$':'')+fmt(live):'—';const r=live&&z?(live/z.close-1)*100:null;$('g').textContent=r==null?'':(r>=0?'+':'')+r.toFixed(2)+'%';$('m').textContent=d.length?'':'Chart is not available right now.'}
+document.querySelector('.tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.tf;first=true;draw()});
+const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+async function price(){const j=await get('/api/v1/price');if(j){const v=+j[unit];live=v>0?v:null}else live=null;if(raw.length)draw()}
+async function candles(){const j=await get('/candles?unit='+unit);if(j&&Array.isArray(j.candles)&&j.candles.length)raw=j.candles.map(x=>({t:Math.floor(Date.parse(x.ts)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close})).filter(x=>x.t>0&&x.l>0);draw()}
+candles();price();setInterval(()=>{if(!document.hidden)price()},30000);setInterval(()=>{if(!document.hidden)candles()},600000)})();
+</script></body></html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
+<link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
+<title>Use the price on your site · ChartXMR</title>
+<meta name="description" content="Show the decentralized Monero price or chart from ChartXMR on your website or in your app. Free, no key, no sign-up.">
+<link rel="stylesheet" href="/pages.css?v=7"></head><body><main>
+<nav><a href="/">← Chart</a><span><a href="/terms">Terms</a><a href="/privacy">Privacy</a></span></nav>
+<h1>Use the price on your site</h1>
+<p class="lede">Any website, wallet or app can show the ChartXMR price or chart. It is free, with no key and no sign-up. Please read what the price is and isn't first.</p>
+
+<h2>What the price is</h2>
+<ul>
+<li>An average of open Monero offers on the decentralized markets named on the chart. Each source counts equally.</li>
+<li>A reference for people to look at. It is often higher than exchange prices and isn't meant to match them.</li>
+</ul>
+
+<h2>What the price isn't</h2>
+<ul>
+<li>A price anyone has agreed to trade at. Your users may get a different one.</li>
+<li>A price to run a trade, swap, loan, contract or payment on. Do not use it for any of those.</li>
+<li>Guaranteed. It can be wrong or late, sources can drop out, and at times there may be no price at all.</li>
+</ul>
+
+<h2>Add the chart</h2>
+<p>Paste this where the chart should go:</p>
+<pre><code>&lt;iframe src="https://www.chartxmr.com/embed"
+  title="Monero price chart by ChartXMR"
+  width="100%" height="420"
+  style="border:0" loading="lazy"&gt;&lt;/iframe&gt;</code></pre>
+<p>To change it, add options to the address, for example <code>/embed?unit=btc&amp;tf=1w&amp;style=candles</code>.</p>
+<table><thead><tr><th>Option</th><th>Values</th></tr></thead><tbody>
+<tr><td><code>unit</code></td><td><code>usd</code> or <code>btc</code></td></tr>
+<tr><td><code>tf</code></td><td><code>1d</code>, <code>1w</code>, <code>1m</code>, <code>3m</code> or <code>1y</code> per bar</td></tr>
+<tr><td><code>style</code></td><td><code>bars</code> or <code>candles</code></td></tr>
+</tbody></table>
+<p><a href="/embed">See the embedded chart</a></p>
+
+<h2>Read the price</h2>
+<p>Request <a href="/api/v1/price"><code>https://www.chartxmr.com/api/v1/price</code></a>. It returns JSON:</p>
+<pre><code>{
+  "asset": "XMR",
+  "usd": 400.12,
+  "btc": 0.00451234,
+  "sources": ["BasicSwap", "Bisq", "Eigenwallet"],
+  "updated_at": "2026-12-22T18:00:00Z",
+  "notice": "…", "credit": "…", "terms": "…"
+}</code></pre>
+<p>The numbers above are examples. <code>usd</code> and <code>btc</code> are <code>null</code> when there is no current price, so handle that case. Ask no more than once every 15 seconds.</p>
+
+<h2>What we ask</h2>
+<ul>
+<li>Credit "Price by ChartXMR" next to it, with a link to www.chartxmr.com. The embedded chart already includes this.</li>
+<li>Tell your users it is a reference price, not a quote.</li>
+<li>Don't show a price as current when <code>updated_at</code> is more than 10 minutes old.</li>
+<li>Don't suggest that ChartXMR endorses or partners with you.</li>
+</ul>
+<p>There is no uptime promise, and it can change or stop at any time. The full rules are in the <a href="/terms#price-feed">Terms</a>, and using either one means you agree to them.</p>
+<p>Questions: <a href="https://x.com/chartxmr" rel="noopener">@chartxmr</a> or <a href="mailto:@chartxmr">@chartxmr</a></p>
+<p class="muted" style="margin-top:28px">© 2026 ChartXMR</p>
+</main></body></html>

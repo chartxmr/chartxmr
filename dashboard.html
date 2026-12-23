@@ -1495,7 +1495,7 @@ function renderInfo(q){
 <p class="fine">Contact: <a href="https://x.com/chartxmr" rel="noopener" target="_blank">@chartxmr on X</a> or <a href="mailto:@chartxmr">@chartxmr</a></p><p class="fine disc"><b>Reference only.</b> Not a price you can trade at, and nothing can be bought or sold here.</p>
 <p class="fine">Not affiliated with any source listed.</p>
 <p class="fine">Charts by <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView Lightweight Charts™</a>.</p>
-<p class="links"><a href="/lite">No-JS view</a>${onionUrl?`<a href="${esc(onionUrl)}/" rel="noopener">.onion mirror</a>`:""}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a></p>
+<p class="links"><a href="/use">Use on your site</a><a href="/lite">No-JS view</a>${onionUrl?`<a href="${esc(onionUrl)}/" rel="noopener">.onion mirror</a>`:""}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a></p>
 `;
   const openK=new Set([...$("infoRows").querySelectorAll("details[open]")].map(d=>d.dataset.k));
   $("infoRows").innerHTML=html;

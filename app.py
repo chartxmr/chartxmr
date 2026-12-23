@@ -2015,6 +2015,9 @@ async def security_headers(request,call_next):
  is_onion=host.endswith(".onion")
  for k,v in SECURITY_HEADERS.items():
   if is_onion and k=="Strict-Transport-Security":continue
+  # The embeddable chart may be framed by other sites, and the price feed read by them. Nothing else may.
+  if request.url.path=="/embed" and k=="X-Frame-Options":continue
+  if request.url.path in ("/embed",PRICE_FEED_PATH) and k=="Cross-Origin-Resource-Policy":resp.headers[k]="cross-origin";continue
   if k not in resp.headers:resp.headers[k]=v
  path=request.url.path
  if ONION_URL and not is_onion and request.method in ("GET","HEAD") and 200<=resp.status_code<300 and "text/html" in (resp.headers.get("content-type") or "").lower():
@@ -2024,6 +2027,7 @@ async def security_headers(request,call_next):
  # cache: a flood of requests (bots, AI agents, many visitors) mostly hits the
  # edge cache instead of running the app. Ingest/health stay uncached.
  if path=="/api/thorchain/xmr-pool" and resp.status_code==200:resp.headers["Cache-Control"]="public, max-age=0, s-maxage=60, stale-while-revalidate=120"
+ elif path==PRICE_FEED_PATH:resp.headers["Access-Control-Allow-Origin"]="*"
  elif path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
  elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
  elif path=="/quotes":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=20"
@@ -2067,6 +2071,37 @@ async def chart_library():
 async def vendor_chart_library():
  body=await chart_library()
  return Response(content=body,media_type="application/javascript; charset=utf-8",headers={"Cache-Control":"public, max-age=31536000, s-maxage=31536000, immutable"})
+# Public price feed: the averaged price only, never a source's own price or offers. What it may be
+# used for is in pages/use.html and section 6 of the Terms.
+PRICE_FEED_PATH="/api/v1/price"
+PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments."
+def price_feed_body(a,now=None):
+ now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"];at=None
+ for v in (p.get("bridge_latest"),p.get("timestamp")):
+  try:t=datetime.fromisoformat(str(v).replace("Z","+00:00"))
+  except Exception:continue
+  if 0<=(now-t).total_seconds()+30<=BRIDGE_FRESHNESS_SECONDS+30:at=t;break
+ usd=positive_number(b.get("price"));btc=positive_number(b.get("price_btc"));ok=bool(at and (usd or btc))
+ return {"asset":"XMR","usd":round(usd,2) if ok and usd else None,"btc":round(btc,8) if ok and btc else None,
+  "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or []) if ok else [],
+  "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
+  "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","terms":"https://www.chartxmr.com/terms#price-feed"}
+@app.get(PRICE_FEED_PATH)
+async def price_feed():
+ try:
+  if quotes_stale():
+   async with REFRESH_LOCK:
+    if quotes_stale():await A.refresh()
+  body=price_feed_body(A)
+ except Exception as e:
+  print("Price feed failure:",exception_text(e)[:160]);return JSONResponse({"error":"unavailable"},status_code=503,headers={"Cache-Control":"no-store"})
+ return JSONResponse(body,headers={"Cache-Control":"public, max-age=15, s-maxage=20, stale-while-revalidate=20"})
+@app.get("/embed",response_class=HTMLResponse)
+async def embed_page():
+ html=(PAGES_DIR/"embed.html").read_text()
+ return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'","frame-ancestors *"),"Cache-Control":"public, max-age=300"})
+@app.get("/use",response_class=HTMLResponse)
+async def use_page():return _page("use.html")
 @app.get("/quotes")
 async def quotes():
  # Serverless hosts (Vercel) can freeze the background poll between requests, so
@@ -2371,7 +2406,7 @@ async def health():
  stale=age is None or age>300
  body={"status":"stale" if stale else "ok","data_age_seconds":round(age) if age is not None else None,"last_poll":A.last if A else None,"chart_library_sha256":LWC_CACHE["sha256"]}
  return JSONResponse(body,status_code=503 if stale else 200)
-DATA_NOTICE="Runs this site's chart only. Not a data feed: use by other sites, apps or bots requires written permission. No rights are granted in the data, which comes from third-party sources. Indicative reference only, not an executable price. See https://www.chartxmr.com/terms"
+DATA_NOTICE="Runs this site's chart only. Not a data feed: use by other sites, apps or bots requires written permission. For the price feed and embeddable chart see https://www.chartxmr.com/use. No rights are granted in the data, which comes from third-party sources. Indicative reference only, not an executable price. See https://www.chartxmr.com/terms"
 # Short in-memory copy of each unit's full candle list. The CDN caches /candles by
 # exact URL, so changing ?limit= or adding junk to the query skips it; without this
 # every such request re-read today's snapshots from Supabase. Degraded builds are
@@ -2660,7 +2695,7 @@ def _render_lite(q,candles,unit,rng):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>ChartXMR · Decentralized Monero price (No-JS)</title>
-<link rel="stylesheet" href="/pages.css?v=6">
+<link rel="stylesheet" href="/pages.css?v=7">
 <style>
 .top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
 .big-p{{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.04em;color:var(--t-1,#f4f4f5);font-variant-numeric:tabular-nums;line-height:1.08}}
