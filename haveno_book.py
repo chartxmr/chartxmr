@@ -17,6 +17,7 @@ Environment used by the pusher:
 from __future__ import annotations
 
 import os
+import re
 import statistics
 import sys
 from typing import Any
@@ -199,10 +200,23 @@ def fetch_offers_by_currency(
     return grouped
 
 
+RESUMED = re.compile(r"\bre-?enabl(?:es|ed|ing)\b|\bresume[sd]\b|\btrading is (?:back|live|open)\b")
+NOT_YET = re.compile(r"\b(?:until|once|when|will|not|before|after (?:it|trading) (?:is|resumes))\b")
+
+
 def alert_means_halt(message: str) -> bool:
-    """True when a network alert says trading is halted or suspended."""
+    """True when a network alert says trading is halted or suspended.
+
+    An alert announcing that trading is back ("re-enables trading after it was
+    halted") is not a halt; "halted until it is re-enabled" still is. Display only.
+    """
     text = str(message or "").lower()
-    return "halt" in text or "suspend" in text
+    if "halt" not in text and "suspend" not in text:
+        return False
+    for sentence in re.split(r"(?:[.!?](?=\s|$)|\n)", text):
+        if RESUMED.search(sentence) and not NOT_YET.search(sentence):
+            return False
+    return True
 
 
 def fetch_alert(address: str, password: str, timeout: float = 15.0) -> dict[str, Any]:
