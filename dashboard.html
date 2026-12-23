@@ -1014,10 +1014,13 @@ html body #srcMenu:not(#_):not(#__):not(#___):not(#____){
 html body #srcMenu[hidden]:not(#_):not(#__):not(#___):not(#____){
   transition:opacity var(--dur-effects) var(--spring-effects),transform var(--dur-fast) var(--spring-effects),visibility 0s linear var(--dur-fast)
 }
-html body #srcMenu > *:not(#_):not(#__){background:var(--s-mid);border-radius:4px;padding:11px 14px 11px 12px}
-html body #srcMenu > * + *:not(#_):not(#__){margin-top:2px}
-html body #srcMenu > :first-child:not(#_):not(#__){border-top-left-radius:15px;border-top-right-radius:15px}
-html body #srcMenu > :last-child:not(#_):not(#__){border-bottom-left-radius:15px;border-bottom-right-radius:15px}
+html body #srcMenu:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--s-mid)!important;width:max-content;min-width:236px;max-width:min(288px,calc(100vw - 24px));padding:10px 16px 12px;border-radius:18px}
+html body #srcMenu .srow:not(#_):not(#__):not(#___){display:flex;justify-content:space-between;align-items:baseline;gap:28px;padding:6px 0;margin:0;font-size:14px;line-height:1.35;background:none}
+html body #srcMenu .srow .num:not(#_):not(#__):not(#___){font-size:14px;font-weight:600;color:var(--t-1)}
+html body #srcMenu .srow.out:not(#_):not(#__):not(#___) span:not(#_):not(#__):not(#___){color:#85858f;font-size:13px;font-weight:450}
+html body #srcMenu .srow.out:not(#_):not(#__):not(#___){padding:4px 0}
+html body #srcMenu .srow:not(.out) + .srow.out:not(#_):not(#__):not(#___):not(#____){margin-top:8px}
+html body #srcMenu .snote:not(#_):not(#__):not(#___){margin:8px 0 0;padding:0;background:none;font-size:12px;line-height:1.5;color:#85858f}
 
 /* Tonal dock for Offer pool bar and spatial spring sheets */
 html body #depthBar:not(#_):not(#__):not(#___):not(#____){
@@ -1688,11 +1691,11 @@ function renderSrcMenu(q){
   const rows=order.map(n=>{const v=by[n];
     const p=v?(showBtc?Number(v.price_btc):Number(v.price)):NaN;
     if(p>0)return `<div class="srow"><span>${esc(SRCN(n))}</span><span class="num">${esc(showBtc?p.toFixed(6)+" BTC":fmt(p))}</span></div>`;
-    if(left.has(n))return `<div class="srow"><span>${esc(SRCN(n))}</span><span class="num st">Outlier</span></div>`;
-    return anyIn?`<div class="srow"><span>${esc(SRCN(n))}</span><span class="num st">${isPaused(n)?(PAUSE_LABEL[n]||"trading halted"):"waiting"}</span></div>`:"";}).join("");
+    if(left.has(n))return `<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">Outlier</span></div>`;
+    return anyIn?`<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">${isPaused(n)?(PAUSE_LABEL[n]||"trading halted"):"waiting"}</span></div>`:"";}).sort((a,b)=>a.includes("srow out")-b.includes("srow out")).join("");
   const notes=order.filter(n=>anyIn&&!by[n]&&!left.has(n)&&isPaused(n)&&PAUSE_NOTES[n]).map(n=>`<div class="snote">${esc(PAUSE_NOTES[n])}</div>`).join("");
   // Dec 19 2026: THORChain listed as "coming soon" until its pool qualifies; then the row above shows its price.
-  const soon=rows&&!order.includes("THORChain")?`<div class="srow"><span>THORChain</span><span class="num st">coming soon</span></div>`:"";
+  const soon=rows&&!order.includes("THORChain")?`<div class="srow out"><span>THORChain</span><span class="num st">coming soon</span></div>`:"";
   m.innerHTML=rows+soon+(rows?notes:"");
   if(!rows&&!m.hidden){m.hidden=true;if(pb)pb.setAttribute("aria-expanded","false")}
   if(pb)pb.classList.toggle("nomenu",!rows);
