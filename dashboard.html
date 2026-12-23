@@ -1524,8 +1524,8 @@ const DEPTH_COL={Bisq:'#4f73b8',Haveno:'#7864ad',BasicSwap:'#2a8073',Eigenwallet
 // Dec 18 2026: sources whose own network has announced a trading halt. Shown as "paused" instead of "waiting" in the price dropdown, only while that source has no reading; a reading always wins, so a stale entry here shows nothing wrong. Haveno (RetoSwap) halted Dec 18 2026 pending a fix release; remove once it reports again.
 const PAUSED_SOURCES=["Haveno"];
 // Dec 20 2026: a paused source shows its own status word; the label and note only show while it has no reading, so they clear themselves once data returns.
-const PAUSE_LABEL={Haveno:"Paused",Eigenwallet:"Maintenance"};
-const PAUSE_NOTES={Haveno:"RetoSwap is temporarily paused on ChartXMR. It returns to the price when its current offers can be read again.",Eigenwallet:"Eigenwallet's maker list is down for scheduled maintenance. It returns to the price automatically when it is back."};
+const PAUSE_LABEL={Haveno:"Back later today",Eigenwallet:"Maintenance"};
+const PAUSE_NOTES={Haveno:"RetoSwap trading has resumed and ChartXMR is updating its node. It is expected back in the price later today.",Eigenwallet:"Eigenwallet's maker list is down for scheduled maintenance. It returns to the price automatically when it is back."};
 const DEPTH_ORDER=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"];  // Dec 19 2026: alphabetical
 function fmtUsd(v){v=Number(v);return Number.isFinite(v)?'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'}
 // Dec 14:
