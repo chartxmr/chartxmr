@@ -725,6 +725,13 @@ def steady_readings(prices):
    if len(near)<STEADY_MIN or not m*0.8<=p<=m*1.2:continue
   out.append((t,p))
  return out
+def live_point(price,now,day_start):
+ # The current price for today's bar, stamped with the time it was worked out and not with the time of
+ # the request, so a newer saved price always wins. One from before today or over 10 minutes old is left out.
+ p=positive_number(price)
+ try:at=datetime.fromisoformat(A.last.replace("Z","+00:00"))
+ except Exception:return []
+ return [(at,p)] if p and at>=day_start and (now-at).total_seconds()<=BRIDGE_FRESHNESS_SECONDS else []
 def bar_from_prices(prices,opening=None):
  # Same rule as today's bar, open = previous close.
  kept=steady_readings(prices)
@@ -1018,9 +1025,7 @@ async def daily_candles_btc(limit=10000):
      if v and v<1 and t>=day_start:raw.append((t,v))
     if len(items)<1000:break
   except Exception as e:print("Supabase BTC candle snapshot read failure:",exception_text(e)[:160]);CANDLES_DEGRADED.set(True)
- live=None
- if A is not None:live=positive_number(A.fresh_benchmark_btc)
- prices=steady_readings(raw+([(now,live)] if live else []))  # the live price passes the same check
+ prices=steady_readings(raw+live_point(getattr(A,"fresh_benchmark_btc",None),now,day_start))  # the live price passes the same check
  if prices:
   prices.sort(key=lambda x:x[0])
   opening=positive_number(rows[-1]["close"]) if rows else None
@@ -1094,7 +1099,7 @@ async def daily_candles_fx(code,limit=10000):
  else:raw=[]
  live=None
  if A is not None and positive_number(A.fresh_benchmark) and positive_number((A.fx or {}).get(code)):live=A.fresh_benchmark*A.fx[code]
- prices=steady_readings(raw+([(now,live)] if live else []))
+ prices=steady_readings(raw+live_point(live,now,day_start))
  if prices:
   prices.sort(key=lambda x:x[0]);o=opening or prices[0][1]
   rows.append({"ts":day_key,"open":o,"high":max([o]+[p for _,p in prices]),"low":min([o]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live decentralized aggregate ("+code+")"})
@@ -1175,8 +1180,7 @@ async def daily_candles(limit=10000):
  # Include the current fresh four-source aggregate even if its latest poll has not
  # yet been committed to either snapshot store. Cached/fallback observations are
  # excluded so they can never extend the day's high/low wick.
- live_price=positive_number(A.fresh_benchmark) if A is not None else None
- prices=steady_readings(raw+([(now,live_price)] if live_price else []))  # the live price passes the same check
+ prices=steady_readings(raw+live_point(getattr(A,"fresh_benchmark",None),now,day_start))  # the live price passes the same check
  if prices:
   prices.sort(key=lambda item:item[0])
   previous_close=rows[-1]["close"] if rows else None
@@ -2448,6 +2452,14 @@ DATA_NOTICE="Runs this site's chart only. Not a data feed: use by other sites, a
 # every such request re-read today's snapshots from Supabase. Degraded builds are
 # never kept, and each request still slices its own limit.
 CANDLES_MEMO={};CANDLES_MEMO_TTL=20.0;CANDLES_MEMO_LOCK=asyncio.Lock()
+async def current_price_first():
+ # Before today's bar is built, get the current price if this server's own is old (it may have been idle) or
+ # from before midnight UTC. If that fails, the bar uses the newest saved prices.
+ try:
+  if quotes_stale() or A.last[:10]!=ts()[:10]:
+   async with REFRESH_LOCK:
+    if quotes_stale() or A.last[:10]!=ts()[:10]:await asyncio.wait_for(A.refresh(),8)
+ except Exception as e:print("Chart price refresh failure:",exception_text(e)[:160])
 async def _candles_for(unit,code):
  import time as _t
  hit=CANDLES_MEMO.get(unit)
@@ -2455,6 +2467,7 @@ async def _candles_for(unit,code):
  async with CANDLES_MEMO_LOCK:
   hit=CANDLES_MEMO.get(unit)
   if hit and _t.monotonic()-hit[0]<=CANDLES_MEMO_TTL:return hit[1],False
+  await current_price_first()
   CANDLES_DEGRADED.set(False)
   data=await (daily_candles_fx(code,10000) if code else daily_candles_btc(10000) if unit=="btc" else daily_candles(10000))
   degraded=CANDLES_DEGRADED.get() or (not data if code else len(data)<100)
