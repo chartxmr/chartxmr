@@ -1469,7 +1469,7 @@ function renderInfo(q){
   for(const n of others){const x=qBy[n];const p=x?quoteUsd(x):null;
     const outBtc=showBtc?(b.outliers_excluded_btc||[]).find(o=>o.provider===n):null;
     const out=outBtc||(b.outliers_excluded||[]).find(o=>o.provider===n);
-    const why=out?"More than 5% from the median. Left out.":(showBtc&&usdOnly.has(n))?"USD offers only right now.":(n==="Bisq"&&bisqPaused)?"Paused for now.":"Not included right now.";
+    const why=out?(out.reason==="last_agreed"?"Too far from the last price two sources agreed on. Left out.":"More than 5% from the median. Left out."):(showBtc&&usdOnly.has(n))?"USD offers only right now.":(n==="Bisq"&&bisqPaused)?"Paused for now.":"Not included right now.";
     offWhy[n]=why;
     const op=out&&Number(out.price)>0?Number(out.price):p;
     const disp=out&&op!=null?(showBtc&&op<1?fmtB(op):fmt(op)):"—";
@@ -1493,6 +1493,7 @@ function renderInfo(q){
 <ul class="short">
 <li>The price is the average of the sources that are reporting. Each source counts equally.</li>
 <li>A source may be excluded for a period, for example when this site temporarily loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price then uses the remaining sources, and so do the candles saved at that time.</li>
+<li>With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one counts. A single source counts only within 10% of that price. Otherwise no price is shown until a second source returns.</li>
 <li>Offer pool shows the offers behind the price. Its midpoint is halfway between the single best buy and best sell offer across all sources, so it can differ from the price, which averages the sources.</li>
 <li>Other decentralized markets are welcome. THORChain joins once its pool qualifies, and Serai is planned. Anyone can <a href="https://github.com/chartxmr/chartxmr/blob/main/CONTRIBUTING.md#suggesting-a-source" rel="noopener" target="_blank">suggest a source</a>, and each one is checked before it is added.</li>
 </ul>
@@ -1937,7 +1938,7 @@ window.statusView=(function(){const host=document.getElementById('statusRows');i
   // State words from /status.json, shortened here only: "Last update 2 min ago · used in the price" reads "In the price · updated 2 min ago".
   function stateText(x,live){const st=x.state||'idle',t=String(x.text||''),i=t.indexOf(' · ');if(st==='idle'||i<0)return t;
     const m=t.slice(0,i).match(/^Last update (.+)$/),age=!live&&m&&!/under a minute/.test(m[1])?' · updated '+m[1]:'';
-    const rest=t.slice(i+3);return st==='ok'?'In the price'+age:(/^left out of the price/i.test(rest)?'Out of the price · over 5% from the middle':cap(rest))+age}
+    const rest=t.slice(i+3);return st==='ok'?'In the price'+age:(/^left out of the price \(too far/i.test(rest)?'Out of the price · too far from the last agreed price':/^left out of the price/i.test(rest)?'Out of the price · over 5% from the middle':cap(rest))+age}
   function render(d){last=d;const w=d.windows||{},from=new Date((d.from||'2026-12-06')+'T00:00:00Z');
     const asof=d.as_of?new Date(d.as_of):null,now=d.now||{};
     const live=NAMES.filter(n=>(now[n]||{}).state&&(now[n]||{}).state!=='idle').length,inp=NAMES.filter(n=>(now[n]||{}).state==='ok').length;
@@ -1963,7 +1964,7 @@ window.statusView=(function(){const host=document.getElementById('statusRows');i
         +(st==='ok'?'':'<div class="st-state st-'+e(st)+'">'+e(stateText(x,st!=='idle'&&!!ageText(n)))+'</div>')+(st==='idle'?'<div class="st-down">'+e(x.note==='no_offers'?NOOFFERS:DOWN)+'</div>':'')+'</div>'
         +'</section>'});
     h+='</div>';
-        h+='<p class="st-fine">Each source shows how long ago this site last received a reading from it. A reading under 10 minutes old counts as live. These reflect what this site received, not a rating of any source. A live source sits out of the price when it\'s over 5% from the median.</p>';
+        h+='<p class="st-fine">Each source shows how long ago this site last received a reading from it. A reading under 10 minutes old counts as live. These reflect what this site received, not a rating of any source. A live source sits out of the price when it\'s over 5% from the median or, with fewer than three sources, too far from the last price two of them agreed on.</p>';
     host.innerHTML=h;show()}
   // Day readout: the picked bar gets a ring and the shared line under the table reads it out.
   function show(){const ax=host.querySelector('.st-axis');let c=null;

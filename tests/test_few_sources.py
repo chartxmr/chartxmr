@@ -1,0 +1,101 @@
+"""With fewer than three sources, the last price two of them agreed on decides who counts."""
+import asyncio
+from datetime import datetime, timezone
+
+import pytest
+
+import app
+
+C = app.checked_sources
+SAVED = {}
+
+
+def kept(prices, agreed=None):
+    return sorted(C(prices, agreed)[0])
+
+
+def test_three_or_more_sources_are_unchanged():
+    p = {"Bisq": 380, "BasicSwap": 384, "Eigenwallet": 230}
+    assert C(p, 384) == app.split_outlier_venues(p) and kept(p, 230) == ["BasicSwap", "Bisq"]
+
+
+def test_two_sources():
+    assert kept({"Bisq": 380, "Eigenwallet": 395}, 200) == ["Bisq", "Eigenwallet"]  # 3.9% apart: both count
+    assert kept({"Bisq": 384, "Eigenwallet": 230}, 385) == ["Bisq"]
+    assert kept({"Bisq": 384, "Eigenwallet": 500}, 385) == ["Bisq"]
+    assert kept({"Bisq": 330, "Eigenwallet": 300}, 385) == ["Bisq"]  # a real fall: the closer one still gives a price
+
+
+def test_one_source():
+    assert kept({"Eigenwallet": 392}, 385) == ["Eigenwallet"]
+    assert kept({"Eigenwallet": 230}, 385) == [] and kept({"Eigenwallet": 500}, 385) == []
+    _, out = C({"Eigenwallet": 230}, 385)
+    assert out[0]["reason"] == "last_agreed" and out[0]["provider"] == "Eigenwallet"
+
+
+def test_nothing_on_record_keeps_the_earlier_rule():
+    assert kept({"Eigenwallet": 392}) == ["Eigenwallet"] and kept({"Bisq": 384, "Eigenwallet": 230}, None) == ["Bisq", "Eigenwallet"]
+    assert C({}, 385) == ({}, [])
+
+
+@pytest.fixture
+def site(monkeypatch):
+    async def none(*a, **k): return None
+    async def rate(): return 48000.0
+    async def saved(): return dict(SAVED)
+    SAVED.clear()
+    for n in ("supabase_latest_basic_swap", "supabase_latest_eigenwallet", "supabase_latest_haveno", "supabase_latest_bisq", "store"):
+        monkeypatch.setattr(app, n, none)
+    monkeypatch.setattr(app, "btc_usd_reference", rate); monkeypatch.setattr(app, "supabase_last_agreed", saved)
+
+    def price(a, **btc):
+        now = datetime.now(timezone.utc).isoformat()
+        for n in ("Bisq", "BasicSwap", "Eigenwallet"):
+            b = btc.get(n)
+            q = b and app._bridge_quote(n, b * 48000, b, {"btc_per_xmr": b, "native_pair": "XMR/BTC", "persisted_by_ingest": True, "received_at": now, "feed": app.BISQ_NODE_FEED})
+            setattr(a, "pi_" + n.lower(), {"received_at": now, "quote": q} if b else None)
+        asyncio.run(a.refresh())
+        body = app.price_feed_body(a)
+        return body["usd"], body["btc"], body["sources"]
+    a = app.Aggregator(); a.adapters = []
+    return a, price
+
+
+def test_fake_sellers_cannot_set_the_price_when_the_others_are_gone(site):
+    a, price = site
+    assert price(a, Bisq=.008, BasicSwap=.008, Eigenwallet=.00805)[0] == 384.8
+    assert price(a, Bisq=.008, Eigenwallet=.0048) == (384.0, .008, ["Bisq"])
+    assert price(a, Eigenwallet=.0048) == (None, None, [])
+    assert price(a, Eigenwallet=.00805)[0] == 386.4
+    assert price(a, Bisq=.0079, BasicSwap=.0081)[2] == ["BasicSwap", "Bisq"]
+
+
+def test_one_source_cannot_walk_the_price_away_in_small_steps(site):
+    a, price = site
+    start = price(a, Bisq=.008, BasicSwap=.008, Eigenwallet=.008)[0]; b = .008
+    for _ in range(20):
+        b *= .97; seen = price(a, Eigenwallet=b)[0]
+        assert seen is None or seen >= start * .9
+    assert seen is None
+
+
+def test_a_server_that_was_asleep_uses_the_saved_agreed_price(site):
+    a, price = site
+    SAVED.update({"usd": (384.8, "2026-12-22T20:00:00+00:00"), "btc": (.00802, "2026-12-22T20:00:00+00:00")})
+    assert price(a, Eigenwallet=.0048) == (None, None, [])
+    assert a.agreed["usd"][0] == 384.8
+
+
+def test_an_older_saved_price_never_replaces_a_newer_one(site):
+    a, price = site
+    price(a, Bisq=.008, BasicSwap=.008)
+    SAVED.update({"usd": (200.0, "2020-01-01T00:00:00+00:00")})
+    assert price(a, Eigenwallet=.0048)[0] is None and a.agreed["usd"][0] == 384.0
+
+
+def test_a_failed_lookup_still_gives_a_price(site, monkeypatch):
+    a, price = site
+
+    async def down(): raise RuntimeError("down")
+    monkeypatch.setattr(app, "supabase_last_agreed", down)
+    assert price(a, Eigenwallet=.00805)[0] == 386.4

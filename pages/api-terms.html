@@ -20,6 +20,7 @@
 <h2>2. What the API provides</h2>
 <p>The API provides a reference price for Monero in US dollars and in bitcoin. Each is the average of open offers on several decentralized markets, calculated automatically.</p>
 <p>The embeddable chart also shows past prices. Those through November 30, 2026 come from Bisq's public trade history.</p>
+<p>These markets are small. A few offers can move the price, and it is less reliable when fewer sources are reporting.</p>
 <p>All of these figures are for reference only. ChartXMR makes no claim that any of them:</p>
 <ul>
 <li>is accurate, complete or current;</li>
@@ -44,9 +45,18 @@
 <li>Stop using the API if the operator asks.</li>
 </ul>
 
-<h2>5. Prohibited uses</h2>
+<h2>5. Permitted and prohibited uses</h2>
+<p>You may, as an estimate only:</p>
 <ul>
-<li>Setting, executing, triggering or settling any trade, swap, loan, liquidation, contract, wager or payment.</li>
+<li>Show the price, or the value of a balance or an amount.</li>
+<li>Show the price beside your own quote, marked as a separate reference.</li>
+<li>Convert an amount a person types, if that person sees and confirms the final amount before it is sent.</li>
+<li>Request the price once and pass it on to your own users, with its time and credit.</li>
+</ul>
+<p>These uses are at your own risk, and sections 6 to 8 apply to them.</p>
+<p>You may not use the API for:</p>
+<ul>
+<li>Setting, executing, triggering or settling any trade, swap, loan, liquidation, contract, wager or payment, except as permitted above.</li>
 <li>Automated trading or pricing.</li>
 <li>Formal valuation, accounting or tax reporting.</li>
 <li>Presenting the price as executable, guaranteed or official.</li>

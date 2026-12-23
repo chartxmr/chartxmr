@@ -133,6 +133,37 @@ def split_outlier_venues(prices):
   if deviation<=OUTLIER_MAX_DEVIATION:kept[name]=price
   else:dropped.append({"provider":name,"price":price,"median":med,"deviation_pct":round(100*deviation,2)})
  return kept,dropped
+# Dec 22 2026 (approved by the maintainer): with fewer than three sources a median can't show which one is wrong,
+# so the last price that two or more sources agreed on is the check.
+#   Two sources up to 5% apart: both count. Further apart: only the one closer to the last agreed price.
+#   One source: counts only within 10% of the last agreed price. Otherwise there is no price until a second returns.
+# With no agreed price on record the earlier rule applies (all count). Checked separately in USD and BTC.
+SINGLE_SOURCE_LIMIT=0.10
+LEFT_OUT_WHY={"last_agreed":"Too far from the last price two sources agreed on. Left out."}
+def two_agree(prices):
+ vals=list(prices.values());return len(vals)==2 and max(vals)/min(vals)-1<=OUTLIER_MAX_DEVIATION
+def needs_agreed(prices):return len(prices)==1 or (len(prices)==2 and not two_agree(prices))
+def checked_sources(prices,agreed=None):
+ """(kept, dropped) by the rule above. dropped rows carry reason 'last_agreed' when the last agreed price decided."""
+ agreed=positive_number(agreed)
+ if not needs_agreed(prices) or not agreed:return split_outlier_venues(prices)
+ off={n:abs(p/agreed-1) for n,p in prices.items()}
+ keep=min(off,key=off.get) if len(off)==2 else next((n for n,d in off.items() if d<=SINGLE_SOURCE_LIMIT),None)
+ return ({n:p for n,p in prices.items() if n==keep},
+  [{"provider":n,"price":p,"median":agreed,"deviation_pct":round(100*off[n],2),"reason":"last_agreed"} for n,p in prices.items() if n!=keep])
+def sources_agree(prices,kept):
+ # Two or more sources confirm each other: only such a price may become the last agreed price.
+ return len(kept)>=2 and (len(prices)>=3 or two_agree(prices))
+async def supabase_last_agreed():
+ # {"usd": (price, time), "btc": (price, time)} from the newest combined-price rows that carry an agreed price.
+ out={}
+ if not (s.supabase_url and s.supabase_service_role_key):return out
+ for unit in ("usd","btc"):
+  key="agreed_"+unit
+  r=await asyncio.wait_for(C.get(s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots",headers=_sb_headers(),params={"select":"observed_at,agreed:metadata->>"+key,"source":"eq.aggregate","metadata->>"+key:"not.is.null","order":"observed_at.desc","limit":"1"}),timeout=4)
+  r.raise_for_status();rows=r.json()
+  if rows and positive_number(rows[0].get("agreed")):out[unit]=(positive_number(rows[0]["agreed"]),str(rows[0]["observed_at"]))
+ return out
 # Per-venue offer/maker counts are recorded for metadata and open-offer depth
 # summaries only; every qualifying venue counts equally in the reference average.
 DEPTH_UNKNOWN_PROVIDERS={"Haveno"}
@@ -1438,7 +1469,7 @@ def requote_at(x,rate):
  if usd:return {**x,"last":float(usd),"extra":{**ex,"btc_usd_conversion":rate}}
  return {**x,"pair":"XMR/BTC","last":b,"currency":"BTC","extra":{**ex,"btc_usd_conversion":None}}
 class Aggregator:
- def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.price_read_at=None;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
+ def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.price_read_at=None;self.agreed={};self.agreed_read=0.0;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
  async def refresh(self):
   now=ts()
   # Pi bridges first. A fresh bridge snapshot (in memory after an ingest, or
@@ -1531,19 +1562,20 @@ class Aggregator:
   # Per-venue averages first; then drop any venue far from the median of the others
   # (outlier rejection). Raw per-venue observations are still stored unchanged.
   venue_avg={name:sum(vals)/len(vals) for name,vals in venue_values.items()}
-  kept,self.outliers=split_outlier_venues(venue_avg)
+  agreed=await self._last_agreed(venue_avg,btc_by)
+  kept,self.outliers=checked_sources(venue_avg,agreed.get("usd"))
   for item in self.outliers:print("Benchmark outlier excluded:",item)
   for name,values in snapshot_values.items():await store(sum(values)/len(values),now,source=name)
-  # Plain average of the source prices that pass the 5% check.
+  # Plain average of the source prices that pass the check.
   self.benchmark=reference_price(kept.values())
   fresh_avg={name:sum(values)/len(values) for name,values in fresh_venue_values.items()}
-  fresh_kept,_=split_outlier_venues(fresh_avg)
+  fresh_kept,_=checked_sources(fresh_avg,agreed.get("usd"))
   self.fresh_benchmark=reference_price(fresh_kept.values())
   # XMR/BTC straight from each source's own BTC price (Haveno: its XMR/BTC book),
   # with its own 5% check, whatever the USD side did: a source with no dollar price, or left
   # out of the dollar price, still counts in BTC when its BTC price agrees with the others.
-  kept_btc,self.outliers_btc=split_outlier_venues(btc_by)
-  fresh_kept_btc,_=split_outlier_venues(fresh_btc_by)
+  kept_btc,self.outliers_btc=checked_sources(btc_by,agreed.get("btc"))
+  fresh_kept_btc,_=checked_sources(fresh_btc_by,agreed.get("btc"))
   for item in self.outliers_btc:print("Benchmark BTC outlier excluded:",item)
   if kept:
    self.contributors=[{"provider":name,"price":venue_avg[name],"price_btc":kept_btc.get(name),"native_pair":venue_native.get(name,"XMR/BTC"),"observations":len(venue_values[name]),"depth":venue_depth.get(name),"depth_known":venue_depth.get(name) is not None} for name in venue_values if name in kept]
@@ -1554,6 +1586,10 @@ class Aggregator:
   kb=list(kept_btc.values());fb=list(fresh_kept_btc.values())
   self.benchmark_btc=reference_price(kb)
   self.fresh_benchmark_btc=reference_price(fb)
+  confirmed={}
+  if sources_agree(fresh_avg,fresh_kept):confirmed["usd"]=self.fresh_benchmark
+  if sources_agree(fresh_btc_by,fresh_kept_btc):confirmed["btc"]=self.fresh_benchmark_btc
+  for unit,v in confirmed.items():self.agreed[unit]=(v,now)
   # Newest reading among the sources in this price (not a left-out source, and not one that arrived later).
   # Shown as updated_at in the price API. It does not affect the price.
   self.price_read_at=self._newest_reading([c["provider"] for c in self.contributors if c["price"] or not self.benchmark],bridges,qs,now)
@@ -1594,10 +1630,23 @@ class Aggregator:
      payload={"source":"aggregate","pair":"XMR/USD" if self.fresh_benchmark else "XMR/BTC","price_usd_per_xmr":self.fresh_benchmark,"observed_at":now}
      if self.fresh_benchmark_btc:payload.update(price_btc_per_xmr=self.fresh_benchmark_btc)
      if self.btcusd:payload.update(btc_usd=self.btcusd)
-     if self.fresh_benchmark and self.fx:payload.update(metadata={"fx":self.fx})
+     meta={"agreed_"+unit:v for unit,v in confirmed.items()}
+     if self.fresh_benchmark and self.fx:meta["fx"]=self.fx
+     if meta:payload.update(metadata=meta)
      response=await C.post(url,json=payload,headers=headers)
      if response.status_code>=400:raise RuntimeError("HTTP "+str(response.status_code)+" "+response.text[:200])
     except Exception as e:print("Supabase aggregate snapshot write failure:",repr(e))
+ async def _last_agreed(self,usd,btc):
+  # Only looked up when it is needed. Another server may have a newer one, so the saved one is read too (at most every 30 s).
+  import time as _t
+  if (needs_agreed(usd) or needs_agreed(btc)) and (not self.agreed_read or _t.time()-self.agreed_read>=30):
+   try:
+    for unit,row in (await supabase_last_agreed()).items():
+     mine=self.agreed.get(unit)
+     if not mine or datetime.fromisoformat(row[1].replace("Z","+00:00"))>datetime.fromisoformat(mine[1].replace("Z","+00:00")):self.agreed[unit]=row
+    self.agreed_read=_t.time()
+   except Exception as e:print("Last agreed price read failure:",exception_text(e)[:160])
+  return {unit:row[0] for unit,row in self.agreed.items()}
  @staticmethod
  def _newest_reading(names,bridges,quotes,now):
   best=None
@@ -2106,7 +2155,7 @@ async def vendor_chart_library():
 # Public price feed: the averaged price only, never a source's own price or offers. What it may be
 # used for is in pages/developers.html and pages/api-terms.html.
 PRICE_FEED_PATH="/api/v1/price"
-PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
+PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. These markets are small, so a few offers can move it. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
 def price_feed_body(a,now=None):
  now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"]
  try:at=datetime.fromisoformat(str(p.get("price_read_at")).replace("Z","+00:00"))
@@ -2693,7 +2742,7 @@ def _render_lite(q,candles,unit,rng):
   if out_item:
    op=positive_number(out_item.get("price"))
    disp=fmt_b(op) if (show_btc and op and op<1) else fmt_u(op)
-   vrows.append(f'<tr class="off"><td><strong>{esc(src_name(prov))}</strong><small>More than 5% from the median. Left out.</small></td><td class="num">{esc(disp)}</td></tr>')
+   vrows.append(f'<tr class="off"><td><strong>{esc(src_name(prov))}</strong><small>{LEFT_OUT_WHY.get(out_item.get("reason"),"More than 5% from the median. Left out.")}</small></td><td class="num">{esc(disp)}</td></tr>')
   elif show_btc and prov in usd_only:
    vrows.append(f'<tr class="off"><td><strong>{esc(src_name(prov))}</strong><small>USD offers only right now.</small></td><td class="num">—</td></tr>')
   else:
@@ -2822,7 +2871,7 @@ details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
 {stats_line}
 {src_table}
 <div class="notice-box"><strong>Reference only. Do not trade from this price.</strong> Built only from decentralized sources (Bisq, RetoSwap, Eigenwallet and BasicSwap), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a>.</div>
-<p class="muted">The price is the average of the sources that are reporting, and each source counts equally. A source may be excluded for a period, for example when this site temporarily loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price is then derived from the remaining sources. Candles are saved from the price as it was recorded at the time, so a day when a source was unavailable reflects only the sources that were reporting. Eigenwallet offers come from its public maker list. Bisq, RetoSwap and BasicSwap offers are read directly from this site's own nodes on each network.{thor_note} This site takes no prices directly from centralized exchanges. People who post offers set their own prices, and many follow exchange prices when they do. Offers on Bisq and RetoSwap can also be set as a percentage of a market price, which those networks' own software works out from outside price data that includes exchanges. Other decentralized markets are welcome: THORChain joins once its pool qualifies, Serai is planned, and anyone can suggest a source. Not affiliated with any source listed.</p>
+<p class="muted">The price is the average of the sources that are reporting, and each source counts equally. A source may be excluded for a period, for example when this site temporarily loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price is then derived from the remaining sources. With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one counts. A single source counts only within 10% of that price. Otherwise no price is shown until a second source returns. Candles are saved from the price as it was recorded at the time, so a day when a source was unavailable reflects only the sources that were reporting. Eigenwallet offers come from its public maker list. Bisq, RetoSwap and BasicSwap offers are read directly from this site's own nodes on each network.{thor_note} This site takes no prices directly from centralized exchanges. People who post offers set their own prices, and many follow exchange prices when they do. Offers on Bisq and RetoSwap can also be set as a percentage of a market price, which those networks' own software works out from outside price data that includes exchanges. Other decentralized markets are welcome: THORChain joins once its pool qualifies, Serai is planned, and anyone can suggest a source. Not affiliated with any source listed.</p>
 <p class="muted">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes. Support in Monero:<span class="xmr-well">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</span></p>
 {liq_block}
 <h2>How it works</h2>
@@ -2935,7 +2984,7 @@ def _price_reading_age(n,q):
 def status_now_text(n,cov,q):
  b=(q or {}).get("benchmark") or {}
  inc={str(v.get("provider")) for v in (b.get("venue_contributors") or []) if isinstance(v,dict)}
- left={str(v.get("provider") if isinstance(v,dict) else v) for v in (b.get("outliers_excluded") or [])}
+ left={str(v.get("provider") if isinstance(v,dict) else v):(v.get("reason") if isinstance(v,dict) else None) for v in (b.get("outliers_excluded") or [])}
  age=((cov.get("now") or {}).get(n) or {}).get("last_seen_s")
  # Dec 13 2026: Status always agrees with the price. A source the price is using
  # shows as used, even when its latest reading came from the site's own read and not the Pi.
@@ -2948,7 +2997,7 @@ def status_now_text(n,cov,q):
   return seen,"idle"
  seen="Last update under a minute ago" if age<60 else f"Last update {age//60} min ago"
  if n in inc:return seen+" · used in the price","ok"
- if n in left:return seen+" · left out of the price (more than 5% from the middle of all sources)","warn"
+ if n in left:return seen+(" · left out of the price (too far from the last price two sources agreed on)" if left[n]=="last_agreed" else " · left out of the price (more than 5% from the middle of all sources)"),"warn"
  return seen+" · not in the price right now","warn"
 def status_payload(q,cov):
  now={n:dict(zip(("text","state"),status_now_text(n,cov,q))) for n in SRC_NAMES}
