@@ -55,8 +55,11 @@ def site(monkeypatch):
             q = b and app._bridge_quote(n, b * 48000, b, {"btc_per_xmr": b, "native_pair": "XMR/BTC", "persisted_by_ingest": True, "received_at": now, "feed": app.BISQ_NODE_FEED})
             setattr(a, "pi_" + n.lower(), {"received_at": now, "quote": q} if b else None)
         asyncio.run(a.refresh())
+        names = sorted(c["provider"] for c in a.contributors if c["price"])
         body = app.price_feed_body(a)
-        return body["usd"], body["btc"], body["sources"]
+        # The site may show one source; the price API never does.
+        assert (body["usd"] is None) == (len(names) < 2) and len(body["sources"]) != 1
+        return a.benchmark and round(a.benchmark, 2), a.benchmark_btc, names
     a = app.Aggregator(); a.adapters = []
     return a, price
 
@@ -99,3 +102,11 @@ def test_a_failed_lookup_still_gives_a_price(site, monkeypatch):
     async def down(): raise RuntimeError("down")
     monkeypatch.setattr(app, "supabase_last_agreed", down)
     assert price(a, Eigenwallet=.00805)[0] == 386.4
+
+
+def test_the_price_api_needs_two_sources(site):
+    a, price = site
+    assert price(a, Bisq=.008, BasicSwap=.0081)[2] == ["BasicSwap", "Bisq"] and app.price_feed_body(a)["usd"] == 386.4
+    assert price(a, Eigenwallet=.00805)[0] == 386.4  # shown on the site
+    body = app.price_feed_body(a)
+    assert body["usd"] is None and body["btc"] is None and body["sources"] == [] and body["updated_at"] is None

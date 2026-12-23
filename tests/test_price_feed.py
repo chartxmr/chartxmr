@@ -12,7 +12,7 @@ NOW = datetime(2026, 12, 23, 1, tzinfo=timezone.utc)
 def agg(age, price=400.1234, btc=0.0045123456, now=NOW):
     t = (now - timedelta(seconds=age)).isoformat()
     return SimpleNamespace(payload=lambda: {"price_read_at": t, "bridge_latest": t, "timestamp": t, "benchmark": {"price": price, "price_btc": btc,
-        "venue_contributors": [{"provider": "Haveno", "price": 401}, {"provider": "Bisq", "price": 399}]}})
+        "venue_contributors": [{"provider": "Haveno", "price": 401, "price_btc": 0.0045}, {"provider": "Bisq", "price": 399, "price_btc": 0.0045}]}})
 
 
 def test_feed_has_the_average_and_names_but_no_source_prices():
@@ -94,7 +94,7 @@ def real(last, bisq, read_at="same"):
     iso = lambda s: (NOW - timedelta(seconds=s)).isoformat()
     a = app.Aggregator(); a.benchmark = 400.0; a.benchmark_btc = 0.0045; a.last = iso(last)
     a.price_read_at = iso(last) if read_at == "same" else read_at; a.pi_bisq = {"received_at": iso(bisq)}
-    a.contributors = [{"provider": "Bisq", "price": 400.0, "price_btc": 0.0045}, {"provider": "Eigenwallet", "price": None, "price_btc": 0.0045}]
+    a.contributors = [{"provider": "Bisq", "price": 400.0, "price_btc": 0.0045}, {"provider": "BasicSwap", "price": 400.0, "price_btc": 0.0045}, {"provider": "Eigenwallet", "price": None, "price_btc": 0.0045}]
     return a
 
 
@@ -107,9 +107,9 @@ def test_a_new_reading_never_makes_an_old_price_look_new():
 
 
 def test_sources_are_the_ones_in_the_dollar_price():
-    assert app.price_feed_body(real(5, 5), NOW)["sources"] == ["Bisq"]
-    a = real(5, 5); a.benchmark = None; a.contributors[0]["price"] = None
-    assert app.price_feed_body(a, NOW)["sources"] == ["Bisq", "Eigenwallet"]
+    assert app.price_feed_body(real(5, 5), NOW)["sources"] == ["BasicSwap", "Bisq"]
+    a = real(5, 5); a.benchmark = None; a.contributors[0]["price"] = a.contributors[1]["price"] = None
+    assert app.price_feed_body(a, NOW)["sources"] == ["BasicSwap", "Bisq", "Eigenwallet"]
 
 
 def test_newest_reading_comes_from_the_sources_in_the_price():
