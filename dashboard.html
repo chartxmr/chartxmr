@@ -943,19 +943,23 @@ html body #timeframes .tgrp #moreBtn[aria-expanded="true"]:not(#_):not(#__):not(
   html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){width:30px;height:30px}
 }
 
-/* Offer pool connected filter group */
-html body #depthRows .dseg:not(#_):not(#__):not(#___):not(#____):not(#_____){gap:2px;padding:0;margin:0 0 14px;background:none!important}
+/* Offer pool source filter: a plain row that doubles as the colour key; only what is selected sits on a pill */
+html body #depthRows .dseg:not(#_):not(#__):not(#___):not(#____):not(#_____){gap:0;justify-content:space-between;padding:4px 0;margin:0 0 10px;background:none!important}
 html body #depthRows .dseg button:not(#_):not(#__):not(#___):not(#____):not(#_____){
-  border-radius:6px;background:var(--s-low)!important;color:var(--t-2);font-weight:530;
-  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects),font-weight var(--dur-effects) var(--spring-effects)
+  position:relative;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:32px;min-height:0;padding:0 10px;font-size:13px;
+  border-radius:999px;background:transparent!important;color:var(--t-2);font-weight:530;
+  transition:transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects)
 }
-html body #depthRows .dseg button:first-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px 6px 6px 999px}
-html body #depthRows .dseg button:last-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:6px 999px 999px 6px}
-html body #depthRows .dseg button:active:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:8px!important;transform:scale(.96)}
-html body #depthRows .dseg button[aria-pressed="true"]:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px!important;background:var(--s-top)!important;color:var(--og)!important;font-weight:670}
+html body #depthRows .dseg button:not(#_):not(#__):not(#___):not(#____):not(#_____)::before{content:"";position:absolute;inset:-4px 0}
+html body #depthRows .dseg .kd:not(#_){margin:0;flex:none}
+html body #depthRows .dseg button:not(#_):not(#__):not(#___):not(#____):not(#_____):active{transform:scale(.96)}
+html body #depthRows .dseg button[aria-pressed="true"]:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--s-top)!important;color:var(--og)!important;font-weight:600}
 @media (hover:hover){
-  html body #depthRows .dseg button[aria-pressed="false"]:hover:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--s-high)!important;color:var(--t-1)}
+  html body #depthRows .dseg button[aria-pressed="false"]:hover:not(#_):not(#__):not(#___):not(#____):not(#_____){color:var(--t-1)}
 }
+@media (max-width:400px){html body #depthRows .dseg button:not(#_):not(#__):not(#___):not(#____):not(#_____){padding:0 7px;font-size:12.5px;gap:5px}}
+@media (max-width:360px){html body #depthRows .dseg button:not(#_):not(#__):not(#___):not(#____):not(#_____){padding:0 5px;font-size:11px;gap:4px}html body #depthRows .dseg .kd:not(#_){width:6px;height:6px}}
+@media (min-width:600px){html body #depthRows .dseg:not(#_):not(#__):not(#___):not(#____):not(#_____){justify-content:flex-start;gap:6px}}
 
 /* Settings popover and connected Bars / Candles group */
 html body #timeframes .tbpop:not(#_):not(#__){background:var(--s-high)!important;border-radius:18px;padding:7px;box-shadow:0 16px 38px rgba(0,0,0,.64);animation:tbin var(--dur-fast) var(--spring-spatial)}
