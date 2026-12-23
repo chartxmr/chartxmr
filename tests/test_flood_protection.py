@@ -47,3 +47,14 @@ def test_it_never_redirects_to_another_site():
 def test_uploads_are_untouched():
     assert client.post("/api/ingest/bisq?x=1", json={}).status_code == 401
 
+
+def test_edge_rule_blocks_probes_and_no_real_page():
+    routes = json.loads((ROOT / "vercel.json").read_text())["routes"]
+    assert routes[-1] == {"src": "/(.*)", "dest": "/api/index"} and len(routes) == 2 and routes[0]["mitigate"] == {"action": "deny"}
+    rule = re.compile("^" + routes[0]["src"] + "$")
+    for r in app.app.routes:
+        assert not rule.match(r.path.replace("{arg1}", "btc").replace("{arg2}", "1y")), r.path
+    for p in ("/", "/.well-known/security.txt", "/vendor/lightweight-charts-5.0.8.js", "/lite/btc/90d"):
+        assert not rule.match(p), p
+    for p in ("/wp-admin/install.php", "/wp-login.php", "/.env", "/.env.local", "/api/.env", "/.git/config", "/backup.zip", "/index.php", "/xmlrpc.php", "/a/b/shell.php", "/phpmyadmin/"):
+        assert rule.match(p), p

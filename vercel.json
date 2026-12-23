@@ -1,5 +1,10 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
+    {
+      "src": "/(?:wp-.*|wordpress.*|xmlrpc.*|phpmyadmin.*|cgi-bin.*|vendor/phpunit.*|(?:.*/)?\\.(?:env|git|aws|ssh|svn|htaccess|DS_Store).*|.*\\.(?:php|phtml|asp|aspx|jsp|cgi|sql|bak|ini|yml|yaml|sh|zip|tar|gz|rar|7z))",
+      "mitigate": { "action": "deny" }
+    },
     { "src": "/(.*)", "dest": "/api/index" }
   ]
 }
