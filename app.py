@@ -2074,7 +2074,7 @@ async def vendor_chart_library():
 # Public price feed: the averaged price only, never a source's own price or offers. What it may be
 # used for is in pages/developers.html and section 6 of the Terms.
 PRICE_FEED_PATH="/api/v1/price"
-PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments."
+PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. Using it means you agree to the terms linked here."
 def price_feed_body(a,now=None):
  now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"];at=None
  for v in (p.get("bridge_latest"),p.get("timestamp")):
@@ -2095,7 +2095,7 @@ async def price_feed():
   body=price_feed_body(A)
  except Exception as e:
   print("Price feed failure:",exception_text(e)[:160]);return JSONResponse({"error":"unavailable"},status_code=503,headers={"Cache-Control":"no-store"})
- return JSONResponse(body,headers={"Cache-Control":"public, max-age=15, s-maxage=20, stale-while-revalidate=20"})
+ return JSONResponse(body,headers={"Cache-Control":"public, max-age=30, s-maxage=60, stale-while-revalidate=60"})
 @app.get("/embed",response_class=HTMLResponse)
 async def embed_page():
  html=(PAGES_DIR/"embed.html").read_text()

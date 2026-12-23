@@ -46,13 +46,14 @@
 <li>attempt to interfere with, manipulate, inject data into or gain unauthorized access to the Service or its infrastructure.</li>
 </ul>
 <h3 id="price-feed">Price feed and embeddable chart</h3>
-<p>Websites and applications may show the averaged price from <code>/api/v1/price</code> and may embed the chart from <code>/embed</code>, free of charge and without asking first, if they follow these terms. This permission covers only those two addresses. It does not cover any single source's prices or offers, the chart's stored history as data, or any other part of the Service.</p>
+<p>Websites and applications may show the averaged price from <code>/api/v1/price</code> and may embed the chart from <code>/embed</code>, free of charge and without asking first, if they follow these terms. This permission covers only those two addresses. It does not cover any single source's prices or offers, the chart's stored history as data, or any other part of the Service. By requesting the price or embedding the chart you accept these terms, for yourself and for any person or organization you act for.</p>
 <p>How to use them is explained at <a href="/developers">chartxmr.com/developers</a>. If you use either one, you must:</p>
 <ul>
 <li>credit ChartXMR next to the price with a working link to www.chartxmr.com, and leave the links and notices in the embedded chart in place;</li>
 <li>make clear to your users that the figure is an indicative reference price averaged from open offers on decentralized markets, that it can differ from the price they will actually get, and that it may be wrong, delayed or unavailable;</li>
 <li>not show a figure as current when its <code>updated_at</code> time is more than 10 minutes old, and handle an empty or missing price;</li>
-<li>request the price feed no more than once every 15 seconds from each server or device; and</li>
+<li>request the price feed no more than once a minute from each server or device;</li>
+<li>stop using either one promptly if the operator asks you to; and</li>
 <li>follow the laws that apply to your own website or application.</li>
 </ul>
 <p>You must not:</p>
@@ -60,11 +61,12 @@
 <li>use the price to set, execute or settle a trade, swap, loan, liquidation, contract, wager or payment, or as a price oracle, benchmark or index;</li>
 <li>show it as an executable price, a guaranteed price or a quote;</li>
 <li>alter the figure and still present it as ChartXMR's (rounding it, or converting it to another currency if you say so, is fine), or suggest that ChartXMR endorses, sponsors or is a partner of your website or application;</li>
-<li>sell or charge for access to the price or the chart itself (an application that also has paid features may show it); or</li>
-<li>build a stored history or a competing data feed from it.</li>
+<li>sell or charge for access to the price or the chart itself (an application that also has paid features may show it);</li>
+<li>build a stored history or a competing data feed from it; or</li>
+<li>use either one on a website or application that is unlawful, deceptive or fraudulent.</li>
 </ul>
 <p>Crediting ChartXMR by name, and showing the logo as it appears inside the embedded chart, is allowed for this purpose only.</p>
-<p>The price feed and embeddable chart are provided "as is" and "as available", with no support, uptime commitment or service level. They may change, be limited, be blocked for any user or be withdrawn at any time without notice, so do not build anything that depends on them being available. You are solely responsible for your website or application, for what you tell its users, and for any loss they suffer. Sections 3, 7, 8 and 9 apply in full, including the promise in section 9 to cover claims that come from your use.</p>
+<p>The price feed and embeddable chart are provided "as is" and "as available", with no support, uptime commitment or service level. They may change, be limited, be blocked for any user or be withdrawn at any time without notice, so do not build anything that depends on them being available. The operator has no relationship with, and owes no duty to, the users of your website or application, and you may not promise them anything on its behalf. You are solely responsible for your website or application, for what you tell its users, and for any loss they suffer. Sections 3, 7, 8 and 9 apply in full, including the promise in section 9 to cover claims that come from your use.</p>
 <p><strong>Source code.</strong> The Service's source code is published at <a href="https://github.com/chartxmr/chartxmr" rel="noopener">github.com/chartxmr/chartxmr</a> under the GNU Affero General Public License, version 3. You may use, study, change, share and run that code under that license, and nothing in these terms limits the rights it gives. Third-party components in the repository keep their own licenses.</p>
 <p>Anyone who uses, changes, shares or runs the code is responsible for following its license and the laws that apply to them. A copy run by someone else is not part of the Service. The operator does not run, review or endorse it, and these terms and the Privacy Policy do not describe it. To the fullest extent permitted by law, the creator, operator and contributors are not liable for anything another person does with the code, or for any loss, damage or claim that comes from copying, changing, running, sharing or selling it. Contributions to the code are made on GitHub, under the contribution rules published in the repository.</p>
 <p><strong>Name and logo.</strong> The license does not cover the ChartXMR name or logo. They identify the Service and may not be used for another site, app or service, or in a way that suggests a connection to it, without written permission.</p>
@@ -77,7 +79,7 @@
 
 <h2>8. Limitation of liability</h2>
 <p>To the fullest extent permitted by law, the operators and contributors of the Service will not be liable for any loss or damage of any kind arising out of or related to the Service or its data, including trading or investment losses, lost profits, lost data, or indirect, incidental, special, consequential or punitive damages, whether in contract, tort or otherwise, and even if advised of the possibility of such loss. This includes any loss arising from reliance on any price or figure shown, or from the Service being unavailable.</p>
-<p>Because the Service is provided free of charge, if any liability cannot be excluded, it is limited to the greatest extent permitted by law. Nothing in these terms excludes or limits liability that cannot be excluded or limited under applicable law.</p>
+<p>Because the Service is provided free of charge, if any liability cannot be excluded, it is limited to the greatest extent permitted by law, and to a total of 50 US dollars for all claims together. To the extent the law allows, any claim must be brought within one year after it arises. Nothing in these terms excludes or limits liability that cannot be excluded or limited under applicable law.</p>
 
 <h2>9. Your responsibility</h2>
 <p>You use the Service at your own risk. You agree to indemnify and hold harmless the operators and contributors of the Service from any claim, loss or expense arising from your use of the Service or its data, or from your breach of these terms, to the extent permitted by law.</p>
@@ -88,7 +90,7 @@
 
 <h2>11. General and contact</h2>
 <p>Questions about these terms, requests for permission to use the Service's data or charts, or requests to correct or remove a source can be sent to <a href="mailto:@chartxmr">@chartxmr</a>, or on X to <a href="https://x.com/chartxmr" rel="noopener">@chartxmr</a>.</p>
-<p>These terms are governed by the laws of the State of Michigan, United States, without regard to its conflict-of-law rules.</p>
-<p>If any part of these terms is found unenforceable, the rest remains in effect. These terms, together with the <a href="/privacy">Privacy Policy</a>, are the entire agreement between you and the Service about its use.</p>
+<p>These terms are governed by the laws of the State of Michigan, United States, without regard to its conflict-of-law rules. Any dispute about them or the Service may be brought only in the state or federal courts located in Michigan, unless the law where you live requires otherwise.</p>
+<p>If any part of these terms is found unenforceable, the rest remains in effect. Not enforcing a term is not a waiver of it. The terms on use of the data, disclaimers, liability, responsibility and disputes continue after you stop using the Service. These terms, together with the <a href="/privacy">Privacy Policy</a>, are the entire agreement between you and the Service about its use.</p>
 <p class="muted" style="margin-top:28px">© 2026 ChartXMR</p>
 </main></body></html>

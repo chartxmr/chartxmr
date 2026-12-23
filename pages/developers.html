@@ -8,6 +8,8 @@
 <h1>API and embed</h1>
 <p class="lede">A Monero reference price averaged from decentralized markets, for any website, wallet or app. Free and open source, with no key and no sign-up.</p>
 
+<p><strong>By using the API or the embedded chart, you agree to the <a href="/terms#price-feed">Terms</a>.</strong> It is a reference price only, provided as is, with no warranty.</p>
+
 <h2>Price API</h2>
 <pre><code>GET https://www.chartxmr.com/api/v1/price</code></pre>
 <p>Example response:</p>
@@ -27,7 +29,7 @@
 <tr><td><code>sources</code></td><td>Markets in the average right now</td></tr>
 <tr><td><code>updated_at</code></td><td>Time of the newest reading (UTC), or <code>null</code></td></tr>
 </tbody></table>
-<p>A price is <code>null</code> when there is no current reading, so handle that case. Requests from a browser are allowed from any site. Please send no more than one every 15 seconds. <a href="/api/v1/price">Open the live response</a></p>
+<p>A price is <code>null</code> when there is no current reading, so handle that case. Requests from a browser are allowed from any site. The price is refreshed about once a minute, so please send no more than one request a minute. <a href="/api/v1/price">Open the live response</a></p>
 
 <h3>JavaScript</h3>
 <pre><code>const r = await fetch("https://www.chartxmr.com/api/v1/price");
@@ -68,8 +70,9 @@ print(p["usd"], p["updated_at"])</code></pre>
 <li>Tell your users it is a reference price, not a quote.</li>
 <li>Don't show it as current when <code>updated_at</code> is more than 10 minutes old.</li>
 <li>Don't suggest that ChartXMR endorses or partners with you.</li>
+<li>Don't use either one on a deceptive or unlawful site, and stop using them if asked.</li>
 </ul>
-<p>There is no uptime commitment, and either one can change or stop at any time. Using them means you agree to the <a href="/terms#price-feed">Terms</a>.</p>
+<p>There is no uptime commitment, and either one can change or stop at any time.</p>
 
 <h2>Source code and contact</h2>
 <p>The code and the full price method are on <a href="https://github.com/chartxmr/chartxmr" rel="noopener">GitHub</a>. Questions: <a href="https://x.com/chartxmr" rel="noopener">@chartxmr</a> or <a href="mailto:@chartxmr">@chartxmr</a></p>

@@ -39,5 +39,5 @@ document.querySelector('.tf').addEventListener('click',e=>{const b=e.target.clos
 const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
 async function price(){const j=await get('/api/v1/price');if(j){const v=+j[unit];live=v>0?v:null}else live=null;if(raw.length)draw()}
 async function candles(){const j=await get('/candles?unit='+unit);if(j&&Array.isArray(j.candles)&&j.candles.length)raw=j.candles.map(x=>({t:Math.floor(Date.parse(x.ts)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close})).filter(x=>x.t>0&&x.l>0);draw()}
-candles();price();setInterval(()=>{if(!document.hidden)price()},30000);setInterval(()=>{if(!document.hidden)candles()},600000)})();
+candles();price();setInterval(()=>{if(!document.hidden)price()},60000);setInterval(()=>{if(!document.hidden)candles()},600000)})();
 </script></body></html>
