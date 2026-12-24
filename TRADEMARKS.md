@@ -10,4 +10,4 @@ The source code in this repository is licensed under AGPL-3.0-only. That license
 
 Other names and symbols, including Monero, Bisq, Haveno, RetoSwap, BasicSwap, Eigenwallet and THORChain, belong to their respective owners and are used only to identify them.
 
-To ask for permission, email [@chartxmr](mailto:@chartxmr) or contact [@chartxmr on X](https://x.com/chartxmr).
+To ask for permission, contact [@chartxmr on X](https://x.com/chartxmr).

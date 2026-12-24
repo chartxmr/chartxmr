@@ -156,7 +156,7 @@ You can run a modified copy under the license below. Before you publish it:
 A new copy starts with the bundled Bisq history only; ChartXMR's recorded bars from December 3, 2026 are not in this repository.
 
 ## Contact
-[@chartxmr](mailto:@chartxmr) or [@chartxmr on X](https://x.com/chartxmr).
+[@chartxmr on X](https://x.com/chartxmr).
 
 ## License
 The code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). If you run a modified version for others over a network, the license requires you to offer them its source code. There is no warranty.

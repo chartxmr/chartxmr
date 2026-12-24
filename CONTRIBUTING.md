@@ -23,7 +23,7 @@ ChartXMR aims to cover as many decentralized Monero markets as it can. To sugges
 - how its price should be read, with a few days of real numbers beside the current sources;
 - any connection you have to it.
 
-**Never post an API key in an issue, a pull request or a commit.** If a source needs a key, say so, and the maintainer will arrange it privately ([@chartxmr](mailto:@chartxmr)). Listings are free and can't be bought. Each source is tested first, the maintainer decides, and a source can be removed later if it stops being reliable.
+**Never post an API key in an issue, a pull request or a commit.** If a source needs a key, say so, and the maintainer will arrange it privately ([@chartxmr on X](https://x.com/chartxmr)). Listings are free and can't be bought. Each source is tested first, the maintainer decides, and a source can be removed later if it stops being reliable.
 
 ## Rights and rules
 
