@@ -16,7 +16,8 @@ def read(name):
     m = DATE_RE.search(text)
     if not m:
         raise SystemExit(f"{name}: no 'Effective <Month D, YYYY>' line found")
-    body = DATE_RE.sub("", text)
+    # Only the policy itself, from its title down; the site header and stylesheet above it are not policy text.
+    body = DATE_RE.sub("", text[text.index("<h1>"):])
     return m.group(1), hashlib.sha256(body.encode()).hexdigest()
 
 def main():

@@ -63,3 +63,26 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--og);outline-offset
 
 
 p code,li code,td code{overflow-wrap:anywhere}pre.w code{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Same frame as the chart page: hairlines, plain-text navigation, one accent. */
+:root{--line:#1d1d21;--t-3:#8b8b94}
+body{font-size:15px;line-height:1.65}
+main{max-width:720px;padding-top:0}
+nav,main>nav{min-height:48px;margin-bottom:40px;box-shadow:0 1px 0 var(--line);font-size:13px;padding-top:env(safe-area-inset-top,0px)}
+nav a,main nav a,main nav span a{padding:14px 0;margin:0;border-radius:0;color:var(--t-2);font-weight:560;background:none}
+nav span{gap:0 20px}
+nav a:hover{background:none;color:var(--t-1)}
+nav a[aria-current=page],main nav span a[aria-current=page]{background:none;color:var(--og);font-weight:560}
+nav .home,main nav a.home{display:inline-flex;align-items:center;gap:9px;color:var(--t-1);font-size:14.5px;font-weight:640}
+nav .home img{display:block;width:auto;height:21px}
+h1{font-size:28px;letter-spacing:-.03em;font-weight:650;margin-bottom:8px}
+h2{font-size:17px;margin:38px 0 8px;letter-spacing:-.015em}
+h3{font-size:15px;margin:26px 0 6px}
+.lede{font-size:16.5px;line-height:1.6}
+.muted{font-size:13.5px}
+pre{background:#0a0a0b;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+pre code{font-size:12.5px;background:none}
+code{border-radius:5px}
+th,td{border-bottom:1px solid var(--line)}
+@media(max-width:420px){main{padding-left:16px;padding-right:16px}nav{gap:0 12px;margin-bottom:28px}nav a,main nav a,main nav span a{padding:14px 0;margin:0}nav span{gap:0 16px}h1{font-size:25px}}
+@media(max-width:600px){nav>span+span{display:none}}

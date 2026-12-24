@@ -2829,7 +2829,7 @@ def _render_lite(q,candles,unit,rng):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>ChartXMR · Decentralized Monero price (No-JS)</title>
-<link rel="stylesheet" href="/pages.css?v=8">
+<link rel="stylesheet" href="/pages.css?v=9">
 <style>
 .top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
 .big-p{{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.04em;color:var(--t-1,#f4f4f5);font-variant-numeric:tabular-nums;line-height:1.08}}
@@ -2894,8 +2894,18 @@ details.dsec p{{margin:2px 0 12px;font-size:13px;color:var(--t-2,#a1a1aa)}}
 details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
 @media(max-width:420px){{.bar-nav{{gap:5px}}.pill{{padding:0 8px;min-height:32px;font-size:12px}}.vtable td,.vtable th{{padding:9px 10px}}details.dsec{{padding:0 11px}}}}
 @media(prefers-reduced-motion:reduce){{.pill,details.dsec,details.dsec summary::after{{transition:none}}.pill:active{{transform:none}}}}
+/* Same frame as the chart page. */
+.big-p,.sub-p,.vtable td.num{{font-family:"Geist Mono",ui-monospace,Menlo,monospace;letter-spacing:-.04em}}.big-p{{font-size:clamp(28px,5vw,38px);font-weight:600}}
+.pill,.pgrp .pill:first-child,.pgrp .pill:last-child,.pgrp .pill:only-child,.pill.refresh,.pill.active{{border-radius:0!important;background:none;padding:0 10px;font-size:13px;font-weight:560}}
+.pgrp .pill:first-child{{padding-left:0}}.pill.refresh{{padding-right:0}}.pill:hover{{background:none}}.pill.active{{color:var(--og)}}
+.pgrp+.pgrp{{margin-left:12px}}
+.status-pill,.status-pill.ok,.status-pill.warn,.warn-pill{{background:none;padding:0}}
+.chart-svg,.chart-empty,.notice-box,.xmr-well{{background:#0a0a0b;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}}
+.vtable{{border-spacing:0}}.vtable td,.vtable td:first-child,.vtable td:last-child,details.dsec .vtable td{{background:none!important;border-radius:0!important;padding:11px 0;border-bottom:1px solid var(--line)}}.vtable thead th{{padding:4px 0 8px;border-bottom:1px solid var(--line)}}.vtable td.num,.vtable th.num{{padding-left:14px}}
+.dgrp-list{{gap:0}}.dgrp-list details.dsec,details.dsec[open]{{background:none;border-radius:0!important;margin:0!important;padding:0;box-shadow:0 1px 0 var(--line)}}
+@media(max-width:420px){{.pill,.pgrp .pill:last-child{{padding:0 7px}}.pgrp+.pgrp{{margin-left:4px}}}}
 </style></head><body><main>
-<nav><a href="/">← Interactive chart</a><span><a href="/lite" aria-current="page">No-JS view</a>{onion_nav}<a href="/developers">API</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://x.com/chartxmr" rel="noopener" target="_blank">Contact</a></span><span>© 2026 ChartXMR</span></nav>
+<nav><a class="home" href="/"><img src="/logo-mark.png?v=12" alt="" width="20" height="21">ChartXMR</a><span><a href="/lite" aria-current="page">No-JS view</a>{onion_nav}<a href="/developers">API</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://x.com/chartxmr" rel="noopener" target="_blank">Contact</a></span><span>© 2026 ChartXMR</span></nav>
 <div class="top-price">
   <div><span class="big-p{" dim" if delayed else ""}">{headline_html}</span><span class="sub-p">{esc(secondary)}</span></div>
   <div class="status"><span class="status-pill {st_cls}"><span class="dot"></span><span>{esc(status_txt)}</span></span>{src_warn}</div>
