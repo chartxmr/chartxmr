@@ -39,7 +39,7 @@ def test_upkeep_after_a_push_stops_before_the_sender_gives_up(monkeypatch):
     def job(name):
         async def run(*a, **k): ran.append(name); clock[0] += 4
         return run
-    for n in ("p2p_hourly_maintenance", "p2p_daily_maintenance", "source_hourly_maintenance", "pool_daily_maintenance"):
+    for n in ("p2p_hourly_maintenance", "p2p_daily_maintenance", "source_hourly_maintenance"):
         monkeypatch.setattr(app, n, job(n))
     monkeypatch.setattr(app, "A", SimpleNamespace()); monkeypatch.setattr(app, "quotes_stale", lambda: False)
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
@@ -66,3 +66,14 @@ def test_tor_gateway_keeps_the_embed_options_and_only_lists_pages_that_exist():
     routes = {r.path for r in app.app.routes}
     missing = [p for p in proxy.ALLOWED_PATHS if p not in routes and not p.startswith("/lite/")]
     assert missing == []
+
+
+def test_pruning_keeps_the_saved_offer_pool_days(monkeypatch):
+    asked = []
+    class Client:
+        async def delete(self, url, headers=None, params=None): asked.append(params); return SimpleNamespace(status_code=204, text="")
+    async def none(): return {}
+    monkeypatch.setattr(app, "C", Client(), raising=False); monkeypatch.setattr(app, "_sb_ready", lambda: True)
+    monkeypatch.setattr(app.s, "supabase_url", "https://x.test"); monkeypatch.setattr(app, "supabase_last_agreed", none)
+    asyncio.run(app.supabase_prune_snapshots())
+    assert asked and asked[0]["source"] == "neq.pool day"

@@ -131,7 +131,6 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/api/v1/price`: public price feed, the averaged price only (USD, BTC, source names, time)
 - `/embed` (`?unit=usd|btc&tf=1d|1w|1m|3m|1y&style=bars|candles`): chart that other sites may embed
 - `/developers`: how to use either one, and what the price is and isn't
-- `/pool/history`: Offer pool total per source for each closed UTC day, kept permanently and starting with the first day in December 2026 that had enough readings. An older table may need `supabase/pool-history.sql` first
 - `/terms`, `/privacy`
 - `POST /api/ingest/{basicswap,eigenwallet,haveno,bisq}`: authenticated Pi ingest (aliases `/api/<venue>/ingest`)
 
