@@ -77,9 +77,7 @@ button:not(#_):focus-visible,a:focus-visible,summary:focus-visible{outline:2px s
 .srow .num{color:#f0f0f0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* Change 3: menus open and close the same way, layout underneath never moves */
 .srcmenu,.drawtray{display:block;visibility:visible;opacity:1;transform:none;animation:none;transition:opacity var(--press) ease-out,transform var(--press) ease-out,visibility 0s linear 0s}
-.drawtray{display:flex;max-width:calc(100vw - 16px)}
 .srcmenu[hidden],.drawtray[hidden]{display:block;visibility:hidden;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity var(--press) ease-out,transform var(--press) ease-out,visibility 0s linear var(--press)}
-.drawtray[hidden]{display:flex}
 /* Change 4 + 6: numbers and contrast (all text at 4.5:1 or better on its background) */
 .hint{color:#8a8a8a}
 footer .copy{color:#8a8a8a}
@@ -246,6 +244,7 @@ header:not(#_):has(.livebox.warn){display:grid}
 header:not(#_) .brand,header:not(#_) .hdr-btns{display:none}
 .chartbox{position:relative}
 .chartbox .cmark{position:absolute;left:12px;bottom:38px;width:34px;height:auto;z-index:3;pointer-events:none;opacity:.92}
+@media (min-width:900px){.chartbox .cmark{width:36.5px}}
 .plive.go{cursor:pointer;padding:8px;margin:-8px;box-sizing:content-box}
 
 /* Dec 16 2026. A slim strip: plain-text time frames with a quiet
@@ -279,11 +278,6 @@ header:not(#_) .brand,header:not(#_) .hdr-btns{display:none}
 /* Dec 16 2026. The tray now
    opens just under the settings icon, right-aligned, in the same quiet rounded panel as that menu: one soft
    outline, borderless rounded buttons, 2 px rounded icons, a close button at the end. */
-.drawtray:not(#_){border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(20,21,24,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 12px 30px rgba(0,0,0,.55);padding:4px;gap:2px;transform-origin:top right}
-.drawtray button.tool-btn:not(#_):not(#__):not(#___),.drawtray .trayx:not(#_):not(#__){width:40px;height:38px;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;color:#c9ccd2;display:inline-flex;align-items:center;justify-content:center;box-shadow:none}
-.drawtray .tool-btn svg,.drawtray .trayx svg{width:20px;height:20px;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.drawtray button.tool-btn.active:not(#_):not(#__):not(#___){background:rgba(255,255,255,.14);color:#fff;border:0}
-.drawtray .trayx:not(#_):not(#__){order:99;color:#80858e;margin-left:2px;border-left:1px solid rgba(255,255,255,.08);border-radius:0 10px 10px 0;width:36px}
 @media (hover:hover){.drawtray button.tool-btn:not(.active):not(#_):not(#__):not(#___):hover,.drawtray .trayx:not(#_):not(#__):hover{background:rgba(255,255,255,.07);color:#fff}}
 
 /* Dec 16 2026. The dot now carries a short word and a small chevron,
@@ -593,7 +587,6 @@ html.xapp body:not(#_){padding-top:clamp(6px,1.4vw,16px)}
 .tf-glide:not(#_){z-index:0;border:0;background:#2a2a2a;box-shadow:none;border-radius:7px}
 #timeframes button.unit-btn:not(#_):not(#__){background:#121212;border-color:#232323;color:#cfcfcf}
 #timeframes button.unit-btn.active:not(#_):not(#__){background:#2a2a2a;border-color:#2a2a2a;color:#f2f2f2}
-.drawtray button.tool-btn.active:not(#_):not(#__){background:#2a2a2a;border-color:#3a3a3a;color:#f2f2f2}
 @media (hover:hover){#timeframes .tfgrp button[data-tf]:not(.active):not(#_):not(#__):hover,#timeframes .tgrp button.tool-btn:not(.active):not(#_):not(#__):hover{background:#1c1c1c;color:#e6e6e6}#timeframes button.unit-btn:not(#_):not(#__):hover{background:#1a1a1a;border-color:#3a3a3a;color:#f2f2f2}}
 @media(max-width:500px){
   #timeframes .tfgrp{flex:1 1 auto}
@@ -965,52 +958,42 @@ html body #depthRows .dseg button:first-child:not(#_):not(#__):not(#___):not(#__
 html body #depthRows .dseg button:last-child:not(#_):not(#__):not(#___):not(#____):not(#_____){padding-right:0}
 @media (min-width:600px){html body #depthRows .dseg:not(#_):not(#__):not(#___):not(#____):not(#_____){justify-content:center;gap:6px}}
 
-/* Settings popover and connected Bars / Candles group */
-html body #timeframes .tbpop:not(#_):not(#__){background:var(--s-high)!important;border-radius:18px;padding:7px;box-shadow:0 16px 38px rgba(0,0,0,.64);animation:tbin var(--dur-fast) var(--spring-spatial)}
-html body #timeframes .tbpop .tbseg:not(#_):not(#__){gap:2px;padding:2px;background:var(--s-low)!important;border-radius:999px}
-html body #timeframes .tbpop .tbseg button:not(#_):not(#__):not(#___):not(#____):not(#_____){
-  border-radius:6px;font-weight:530;color:var(--t-2);
-  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects),font-weight var(--dur-effects) var(--spring-effects)
-}
-html body #timeframes .tbpop .tbseg button:first-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px 6px 6px 999px}
-html body #timeframes .tbpop .tbseg button:last-child:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:6px 999px 999px 6px}
-html body #timeframes .tbpop .tbseg button:active:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:8px!important;transform:scale(.96)}
-html body #timeframes .tbpop .tbseg button.on:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:999px!important;background:var(--s-top)!important;color:var(--og)!important;font-weight:670}
-html body #timeframes .tbpop .tbgo:not(#_):not(#__):not(#___){margin-top:5px;border-radius:12px;background:var(--s-low)!important;padding:0 11px;color:var(--t-1)!important;font-weight:540}
-@media (hover:hover){html body #timeframes .tbpop .tbgo:hover:not(#_):not(#__):not(#___){background:var(--s-top)!important}}
+/* Chart tools: one strip of icons */
+html body #timeframes .tbpop:not(#_):not(#__){display:flex;align-items:center;gap:2px;min-width:0;padding:5px;border:0;border-radius:16px;background:var(--s-mid)!important;box-shadow:0 14px 34px rgba(0,0,0,.6);-webkit-backdrop-filter:none;backdrop-filter:none;top:40px}
+html body #timeframes .tbpop[hidden]:not(#_):not(#__){display:none}
+html body #timeframes .tbpop i:not(#_){width:1px;height:18px;margin:0 5px;background:rgba(255,255,255,.1);flex:none}
+html body #timeframes .tbpop button:not(#_):not(#__):not(#___):not(#____):not(#_____){display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-height:0;padding:0;border:0;border-radius:11px;background:transparent!important;color:var(--t-2)!important;transition:color var(--dur-effects) var(--spring-effects),background-color var(--dur-effects) var(--spring-effects),transform var(--dur-fast) var(--spring-spatial)}
+html body #timeframes .tbpop button svg:not(#_){width:21px;height:21px}
+html body #timeframes .tbpop button:active:not(#_):not(#__):not(#___):not(#____):not(#_____){transform:scale(.94)}
+html body #timeframes .tbpop button.active:not(#_):not(#__):not(#___):not(#____):not(#_____){color:var(--og)!important}
+@media (hover:hover){html body #timeframes .tbpop button:not(.active):hover:not(#_):not(#__):not(#___):not(#____):not(#_____){background:rgba(255,255,255,.06)!important;color:var(--t-1)!important}}
+@media (max-width:430px){html body #timeframes .tbpop:not(#_):not(#__){gap:0;padding:4px}html body #timeframes .tbpop i:not(#_){margin:0 2px}html body #timeframes .tbpop button:not(#_):not(#__):not(#___):not(#____):not(#_____){width:34px}}
 
-/* Floating stadium capsule toolbar for drawing tools */
-html body #drawTray.drawtray:not(#_):not(#__):not(#___){
-  border-radius:999px!important;background:var(--s-high)!important;padding:5px 6px;gap:4px;
-  box-shadow:0 16px 38px rgba(0,0,0,.64);
-  transition:opacity var(--dur-effects) var(--spring-effects),transform var(--dur-fast) var(--spring-spatial),visibility 0s linear 0s
-}
-html body #drawTray.drawtray[hidden]:not(#_):not(#__):not(#___){
-  transition:opacity var(--dur-effects) var(--spring-effects),transform var(--dur-fast) var(--spring-effects),visibility 0s linear var(--dur-fast)
-}
-html body #drawTray button.tool-btn:not(#_):not(#__):not(#___):not(#____){
-  width:38px;height:38px;border-radius:999px!important;background:transparent!important;color:var(--t-1);
-  transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects),color var(--dur-effects) var(--spring-effects)
-}
-html body #drawTray button.tool-btn:active:not(#_):not(#__):not(#___):not(#____){border-radius:11px!important;transform:scale(.94)}
-html body #drawTray button.tool-btn.active:not(#_):not(#__):not(#___):not(#____){border-radius:12px!important;background:var(--og-box)!important;color:var(--og)!important}
-html body #drawTray .trayx:not(#_):not(#__):not(#___){width:36px;height:36px;border-radius:999px!important;margin-left:2px;background:rgba(255,255,255,.05)!important;color:var(--t-2)}
-@media (hover:hover){
-  html body #drawTray button.tool-btn:not(.active):hover:not(#_):not(#__):not(#___):not(#____){background:rgba(255,255,255,.08)!important;color:#fff}
-  html body #drawTray .trayx:hover:not(#_):not(#__):not(#___){background:rgba(255,255,255,.11)!important;color:#fff}
-}
+/* USD / BTC switch: both units are always visible and the thumb slides to the one in use */
+html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){position:relative;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;padding:0;width:96px;background:var(--s-low)!important;font-weight:560}
+html body #timeframes button.unit-btn i:not(#_){position:absolute;inset:0 50% 0 0;border-radius:999px;background:var(--s-top);transition:transform var(--dur-spatial) var(--spring-spatial)}
+html body #timeframes button.unit-btn[aria-checked="true"] i:not(#_){transform:translateX(100%)}
+html body #timeframes button.unit-btn span:not(#_){position:relative;text-align:center;color:var(--t-2);transition:color var(--dur-effects) var(--spring-effects)}
+html body #timeframes button.unit-btn[aria-checked="false"] span:first-of-type:not(#_),html body #timeframes button.unit-btn[aria-checked="true"] span:last-of-type:not(#_){color:var(--og);font-weight:680}
+@media (max-width:420px){html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){width:82px}}
+@media (max-width:374px){html body #timeframes .tgrp:has(#drawDelete[style*="inline"]) #shareBtn:not(#_):not(#__):not(#___):not(#____):not(#_____){display:none}}
+@media (max-width:360px){html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){width:72px;font-size:11px}}
+@media (prefers-reduced-motion:reduce){html body #timeframes button.unit-btn i:not(#_){transition:none}}
 
 /* Price currency de-emphasis, tonal status badge and segmented price menu */
 html body #price .pcur{color:currentColor;opacity:.58;font-weight:500}
 html body #price .pcur.u{font-size:.64em;letter-spacing:-.01em}
-html body #priceBtn .plive:not(#_):not(#__):not(#___):not(#____):not(#_____){
-  padding:3px 8px 3px 6px!important;border-radius:999px!important;gap:5px;line-height:1!important;
-  background:rgba(255,255,255,.06)!important;
-  transition:background-color var(--dur-effects) var(--spring-effects)
-}
-html body #priceBtn .plive.ok:not(#_):not(#__):not(#___):not(#____):not(#_____){background:rgba(63,174,132,.14)!important}
+html body #priceBtn .plive:not(#_):not(#__):not(#___):not(#____):not(#_____){padding:0!important;gap:6px;line-height:1!important;background:none!important}
+/* The ticker line sits on whole pixels, so the icon, pair, dot and time share one centre line on every screen */
+html body #priceBtn .phead:not(#_):not(#__):not(#___){height:15px;line-height:15px}
+html body #priceBtn .phead .xmrico:not(#_):not(#__):not(#___){width:15px;height:15px}
+html body #priceBtn .phead #ppair:not(#_):not(#__):not(#___),html body #priceBtn .plive .plv:not(#_):not(#__):not(#___):not(#____):not(#_____){line-height:15px!important;height:15px}
+html body #priceBtn .plive:not(#_):not(#__):not(#___):not(#____):not(#_____){height:15px;align-items:flex-start}
+html body #priceBtn .plive i:not(#_):not(#__):not(#___){margin-top:4px;transform:translateY(-.3px)}
+@supports (width:round(1px,1px)){@media (min-width:501px) and (min-height:651px){
+  body{gap:round(clamp(4px,1vh,9px),1px);padding-top:calc(env(safe-area-inset-top,0px) + round(clamp(6px,1.4vw,16px),1px))}
+}}
 html body #priceBtn .plive.ok .plv:not(#_):not(#__):not(#___):not(#____){color:#7ee2b8!important;font-weight:580}
-html body #priceBtn .plive.warn:not(#_):not(#__):not(#___):not(#____):not(#_____){background:rgba(201,162,39,.16)!important}
 html body #priceBtn .plive.warn .plv:not(#_):not(#__):not(#___):not(#____){color:#ecc965!important;font-weight:600}
 html body #priceBtn .plive.idle .plv:not(#_):not(#__):not(#___):not(#____){color:var(--t-2)!important}
 
@@ -1136,8 +1119,8 @@ html body footer a[href="/developers"]:not(#_):not(#__):not(#___):not(#____){col
 html body #fSupport .supw:not(#_):not(#__){display:inline}
 </style></head><body>
 <header><h1 class="brand"><span class="sr">ChartXMR</span><img class="mark" src="/logo-mark.png?v=12" alt="" width="50" height="52"></h1><div class="livebox"><span id="livePulse" class="live-dot idle" aria-hidden="true"></span><span id="updated">Connecting…</span><button id="srcWarn" class="src-warn" type="button" style="display:none"></button></div><div class="hdr-btns"><button id="depthBtn" type="button" aria-label="Offer pool" title="Depth" aria-expanded="true" aria-controls="depthPane"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7h4"/><path d="M5 11h7"/><path d="M9 15h3"/><path d="M12 9h4"/><path d="M12 13h7"/><path d="M12 17h3"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Depth</span><span class="dsp" aria-hidden="true"></span></button><a id="statusLink" href="/#status" aria-expanded="false" aria-controls="infoPanel" title="Source status" aria-label="Source status: readings received from each source"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-6-16-3 8H2"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Status</span></a><button id="infoBtn" type="button" aria-label="About this chart and how the price is made" title="About" aria-expanded="false" aria-controls="infoPanel"><span class="ico"><svg class="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">About</span></button></div></header>
-<div class="controls" id="timeframes"><div id="tbPop" class="tbpop" hidden role="menu"><div class="tbrow"><span>Chart</span><span class="tbseg"><button type="button" data-v="bars">Bars</button><button type="button" data-v="candles">Candles</button></span></div><button type="button" class="tbgo" data-k="draw">Drawing tools</button></div><span class="tfgrp" role="group" aria-label="Time frame"><button data-tf="D">1D</button><button data-tf="W">1W</button><button data-tf="M">1M</button><button data-tf="Q">3M</button><button data-tf="Y">1Y</button></span><button id="unitBtn" class="unit-btn" title="Switch between USD and BTC" aria-label="Price unit">USD</button><span class="tgrp"><button id="styleBtn" class="tool-btn style-btn" title="Switch between bars and candles" aria-label="Chart style: bars"></button><span class="tsep"></span><button id="toolsBtn" class="tool-btn" type="button" title="Drawing tools" aria-label="Drawing tools" aria-expanded="false" aria-controls="drawTray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 20.5h7"/><path d="M3.5 20.5l1-4.6L15.6 4.8a2.3 2.3 0 0 1 3.25 0l.35.35a2.3 2.3 0 0 1 0 3.25L8.1 19.5z"/></svg></button><button id="moreBtn" class="tool-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Chart style and drawing tools" title="Chart style and drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5h7"/><path d="M3.5 16.5h1.5"/><path d="M19 7.5h1.5"/><path d="M13.5 16.5h7"/><circle cx="14.8" cy="7.5" r="2.9"/><circle cx="9.2" cy="16.5" r="2.9"/></svg></button><button id="shareBtn" class="tool-btn" type="button" aria-label="Share chart as an image" title="Share chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V3.5"/><path d="m7.8 7.2 4.2-4.2 4.2 4.2"/><path d="M3.5 13.5v3.8a3.2 3.2 0 0 0 3.2 3.2h10.6a3.2 3.2 0 0 0 3.2-3.2v-3.8"/></svg></button><button id="drawDelete" class="tool-btn" title="Delete selected drawing" aria-label="Delete selected drawing" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11.5v4.5"/><path d="M14 11.5v4.5"/><path d="M3.5 6.5h17"/><path d="M5.5 6.5l.8 11.3a3 3 0 0 0 3 2.7h5.4a3 3 0 0 0 3-2.7l.8-11.3"/><path d="M8.8 6.2V5a1.8 1.8 0 0 1 1.8-1.8h2.8A1.8 1.8 0 0 1 15.2 5v1.2"/></svg></button></span><span class="hint" id="hint">Drag to pan · pinch or scroll to zoom</span><div id="ohlcLabel" class="ohlc-label"><span><span class="k">O</span><span class="v" id="ohlcOpen">—</span></span><span><span class="k">H</span><span class="v" id="ohlcHigh">—</span></span><span><span class="k">L</span><span class="v" id="ohlcLow">—</span></span><span><span class="k">C</span><span class="v" id="ohlcClose">—</span></span><span><span class="v chg" id="ohlcChg"></span></span></div></div>
-<div id="drawTray" class="drawtray" role="toolbar" aria-label="Drawing tools" hidden><button type="button" class="trayx" aria-label="Close drawing tools" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="m7 7 10 10"/></svg></button><button class="tool-btn" data-tool="channel" title="Trend channel" aria-label="Trend channel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 20.5 20.5 10"/><path d="M3.5 14 14 3.5"/></svg></button><button class="tool-btn" data-tool="measure" title="Measure % move (A to B)" aria-label="Measure percent move" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 7.6-1.9 1.9"/><path d="m14.9 12.5-1.9 1.9"/><path d="M9.3 3.6a2 2 0 0 0-2.8 0L3.6 6.5a2 2 0 0 0 0 2.8l11.1 11.1a2 2 0 0 0 2.8 0l2.9-2.9a2 2 0 0 0 0-2.8z"/></svg></button><button class="tool-btn" data-tool="rect" title="Support zone (rectangle)" aria-label="Support zone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 12h9"/><rect x="2.8" y="5" width="18.4" height="14" rx="3.4"/></svg></button></div><div id="split"><div class="chartbox"><div id="chart"></div><img class="cmark" src="/logo-mark.png?v=12" alt="" width="34" height="35" aria-hidden="true"><div id="chartLoad" class="chart-load on" aria-hidden="true"><div class="bars"><i style="height:38%;animation-delay:0.00s"></i><i style="height:46%;animation-delay:0.12s"></i><i style="height:42%;animation-delay:0.24s"></i><i style="height:55%;animation-delay:0.36s"></i><i style="height:50%;animation-delay:0.48s"></i><i style="height:61%;animation-delay:0.60s"></i><i style="height:57%;animation-delay:0.72s"></i><i style="height:52%;animation-delay:0.84s"></i><i style="height:64%;animation-delay:0.00s"></i><i style="height:70%;animation-delay:0.12s"></i><i style="height:66%;animation-delay:0.24s"></i><i style="height:74%;animation-delay:0.36s"></i><i style="height:69%;animation-delay:0.48s"></i><i style="height:63%;animation-delay:0.60s"></i><i style="height:71%;animation-delay:0.72s"></i><i style="height:78%;animation-delay:0.84s"></i><i style="height:73%;animation-delay:0.00s"></i><i style="height:81%;animation-delay:0.12s"></i><i style="height:76%;animation-delay:0.24s"></i><i style="height:70%;animation-delay:0.36s"></i><i style="height:77%;animation-delay:0.48s"></i><i style="height:84%;animation-delay:0.60s"></i><i style="height:80%;animation-delay:0.72s"></i><i style="height:88%;animation-delay:0.84s"></i></div></div><button id="priceBtn" class="chart-price" type="button" aria-expanded="false" aria-controls="srcMenu"><span class="phead"><svg class="xmrico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span id="ppair">XMR / USD</span><span id="plive" class="plive" hidden><i aria-hidden="true"></i><span class="plt"></span><span class="plv" aria-hidden="true"></span></span></span><span id="price" aria-live="polite">—</span><span id="pchg" class="pchg" title="Change from the previous bar’s close"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="srcMenu" class="srcmenu" role="region" aria-label="Sources in the price" hidden></div></div><aside id="depthPane" class="off" aria-label="Offer pool"><div class="dgrab" aria-hidden="true"><i></i></div><div class="dp-sc"><div id="depthRows"><p class="fine">Loading…</p></div></div></aside></div>
+<div class="controls" id="timeframes"><div id="tbPop" class="tbpop" hidden role="toolbar" aria-label="Chart style and drawing tools"><button type="button" data-v="bars" title="Bars" aria-label="Bars" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16"/><path d="M4 8h3"/><path d="M7 15h3"/><path d="M17 3v17"/><path d="M14 16h3"/><path d="M17 8h3"/></svg></button><button type="button" data-v="candles" title="Candles" aria-label="Candles" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v4"/><rect width="4" height="8" x="6" y="7" rx="1"/><path d="M8 15v5"/><path d="M16 4v3"/><rect width="4" height="9" x="14" y="7" rx="1"/><path d="M16 16v4"/></svg></button><i aria-hidden="true"></i><button type="button" data-tool="rect" title="Support or resistance zone" aria-label="Support or resistance zone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 12h9"/><rect x="2.8" y="5" width="18.4" height="14" rx="3.4"/></svg></button><button type="button" data-tool="channel" title="Trend channel" aria-label="Trend channel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 20.5 20.5 10"/><path d="M3.5 14 14 3.5"/></svg></button><button type="button" data-tool="measure" title="Measure percent move" aria-label="Measure percent move" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 7.6-1.9 1.9"/><path d="m14.9 12.5-1.9 1.9"/><path d="M9.3 3.6a2 2 0 0 0-2.8 0L3.6 6.5a2 2 0 0 0 0 2.8l11.1 11.1a2 2 0 0 0 2.8 0l2.9-2.9a2 2 0 0 0 0-2.8z"/></svg></button><i aria-hidden="true"></i><button type="button" id="magnetBtn" title="Magnet: lock onto wicks" aria-label="Magnet: lock onto wicks" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h4.5v8.7a2.5 2.5 0 0 0 5 0V3.5H19v8.7a7 7 0 0 1-14 0z"/><path d="M5 8h4.5"/><path d="M14.5 8H19"/></svg></button></div><span class="tfgrp" role="group" aria-label="Time frame"><button data-tf="D">1D</button><button data-tf="W">1W</button><button data-tf="M">1M</button><button data-tf="Q">3M</button><button data-tf="Y">1Y</button></span><button id="unitBtn" class="unit-btn" type="button" role="switch" aria-checked="false" title="Switch between USD and BTC" aria-label="Show the price in Bitcoin"><i aria-hidden="true"></i><span>USD</span><span>BTC</span></button><span class="tgrp"><button id="moreBtn" class="tool-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Chart style and drawing tools" title="Chart style and drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5h7"/><path d="M3.5 16.5h1.5"/><path d="M19 7.5h1.5"/><path d="M13.5 16.5h7"/><circle cx="14.8" cy="7.5" r="2.9"/><circle cx="9.2" cy="16.5" r="2.9"/></svg></button><button id="shareBtn" class="tool-btn" type="button" aria-label="Share chart as an image" title="Share chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V3.5"/><path d="m7.8 7.2 4.2-4.2 4.2 4.2"/><path d="M3.5 13.5v3.8a3.2 3.2 0 0 0 3.2 3.2h10.6a3.2 3.2 0 0 0 3.2-3.2v-3.8"/></svg></button><button id="drawDelete" class="tool-btn" title="Delete selected drawing" aria-label="Delete selected drawing" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11.5v4.5"/><path d="M14 11.5v4.5"/><path d="M3.5 6.5h17"/><path d="M5.5 6.5l.8 11.3a3 3 0 0 0 3 2.7h5.4a3 3 0 0 0 3-2.7l.8-11.3"/><path d="M8.8 6.2V5a1.8 1.8 0 0 1 1.8-1.8h2.8A1.8 1.8 0 0 1 15.2 5v1.2"/></svg></button></span><span class="hint" id="hint">Drag to pan · pinch or scroll to zoom</span><div id="ohlcLabel" class="ohlc-label"><span><span class="k">O</span><span class="v" id="ohlcOpen">—</span></span><span><span class="k">H</span><span class="v" id="ohlcHigh">—</span></span><span><span class="k">L</span><span class="v" id="ohlcLow">—</span></span><span><span class="k">C</span><span class="v" id="ohlcClose">—</span></span><span><span class="v chg" id="ohlcChg"></span></span></div></div>
+<div id="split"><div class="chartbox"><div id="chart"></div><img class="cmark" src="/logo-mark.png?v=12" alt="" width="34" height="35" aria-hidden="true"><div id="chartLoad" class="chart-load on" aria-hidden="true"><div class="bars"><i style="height:38%;animation-delay:0.00s"></i><i style="height:46%;animation-delay:0.12s"></i><i style="height:42%;animation-delay:0.24s"></i><i style="height:55%;animation-delay:0.36s"></i><i style="height:50%;animation-delay:0.48s"></i><i style="height:61%;animation-delay:0.60s"></i><i style="height:57%;animation-delay:0.72s"></i><i style="height:52%;animation-delay:0.84s"></i><i style="height:64%;animation-delay:0.00s"></i><i style="height:70%;animation-delay:0.12s"></i><i style="height:66%;animation-delay:0.24s"></i><i style="height:74%;animation-delay:0.36s"></i><i style="height:69%;animation-delay:0.48s"></i><i style="height:63%;animation-delay:0.60s"></i><i style="height:71%;animation-delay:0.72s"></i><i style="height:78%;animation-delay:0.84s"></i><i style="height:73%;animation-delay:0.00s"></i><i style="height:81%;animation-delay:0.12s"></i><i style="height:76%;animation-delay:0.24s"></i><i style="height:70%;animation-delay:0.36s"></i><i style="height:77%;animation-delay:0.48s"></i><i style="height:84%;animation-delay:0.60s"></i><i style="height:80%;animation-delay:0.72s"></i><i style="height:88%;animation-delay:0.84s"></i></div></div><button id="priceBtn" class="chart-price" type="button" aria-expanded="false" aria-controls="srcMenu"><span class="phead"><svg class="xmrico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span id="ppair">XMR / USD</span><span id="plive" class="plive" hidden><i aria-hidden="true"></i><span class="plt"></span><span class="plv" aria-hidden="true"></span></span></span><span id="price" aria-live="polite">—</span><span id="pchg" class="pchg" title="Change from the previous bar’s close"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="srcMenu" class="srcmenu" role="region" aria-label="Sources in the price" hidden></div></div><aside id="depthPane" class="off" aria-label="Offer pool"><div class="dgrab" aria-hidden="true"><i></i></div><div class="dp-sc"><div id="depthRows"><p class="fine">Loading…</p></div></div></aside></div>
 <button id="depthBar" type="button" aria-controls="depthPane" aria-expanded="false" aria-label="Offer pool"><span class="dbl">Offer pool</span><span class="dbv" aria-hidden="true"></span><span class="dbi" aria-hidden="true"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button>
 <footer><nav class="flinks"><a href="/#support" id="fSupport" aria-haspopup="dialog" aria-label="Support"><svg class="supico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span class="supw">Support</span></a><a href="/developers">API</a><a href="/#about" id="fAbout">About</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>
 <div id="ack" role="region" aria-label="Notice"><div>Built only from decentralized sources, so it can differ from exchange prices. Not an exchange or swap service, not a price you can trade at, and not financial advice. Estimates can be wrong or delayed. By using this site you agree to the <a href="/terms">Terms</a>, updated __TERMS_DATE__.</div><button id="ackOk">I agree</button></div>
@@ -1147,11 +1130,11 @@ html body #fSupport .supw:not(#_):not(#__){display:inline}
 (function(){const fit=()=>{const h=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;document.body.style.height=h+'px'};window.addEventListener('resize',fit);if(window.visualViewport)window.visualViewport.addEventListener('resize',fit);window.addEventListener('orientationchange',()=>setTimeout(fit,300));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(fit,50)});fit()})();
 const $=id=>document.getElementById(id);let chartStyle=(()=>{try{return localStorage.getItem('xmr_style')==='candles'?'candles':'bars'}catch(e){return 'bars'}})();
 const CANDLE_UP='#ff8a3d',CANDLE_DOWN='#f2f2f2';
-let unit=(()=>{try{const u=localStorage.getItem('xmr_unit');return u==='btc'?'btc':(u&&/^[a-z]{3}$/.test(u)?u:'usd')}catch(e){return 'usd'}})(),raw=[],tf="M",chart=null,series=null,initialZoomApplied=false,mode=null,overlay=null,ctx=null,livePrice=null,liveDay=null,refreshInFlight=false,ohlcLabel=null,fitOhlc=()=>{},candlesAt=0,candlesDay=-1,bridgeLatest=null,quoteTimer=null,ageTimer=null,feedOk=null;// Polling pauses after 10 idle minutes (no pointer, key or scroll) so tabs left
+let unit=(()=>{try{const u=localStorage.getItem('xmr_unit');return u==='btc'?'btc':(u&&/^[a-z]{3}$/.test(u)?u:'usd')}catch(e){return 'usd'}})(),raw=[],tf="D",chart=null,series=null,initialZoomApplied=false,mode=null,overlay=null,ctx=null,livePrice=null,liveDay=null,refreshInFlight=false,ohlcLabel=null,fitOhlc=()=>{},candlesAt=0,candlesDay=-1,bridgeLatest=null,quoteTimer=null,ageTimer=null,feedOk=null;// Polling pauses after 10 idle minutes (no pointer, key or scroll) so tabs left
 // open all day don't burn the host's request limits; any interaction resumes it.
 let lastActive=Date.now();const IDLE_MS=600000;['pointerdown','pointermove','keydown','wheel','touchstart','focus'].forEach(ev=>window.addEventListener(ev,()=>{const wasIdle=Date.now()-lastActive>=IDLE_MS;lastActive=Date.now();if(wasIdle&&!document.hidden)refresh()},{passive:true}));
 const CANDLE_REFRESH_MS=300000,QUOTE_REFRESH_MS=7500;
-try{tf=localStorage.getItem('xmr_tf')||'M'}catch(e){}
+try{tf=localStorage.getItem('xmr_tf')||'D'}catch(e){}
 // Anything that came over the network is escaped before it touches innerHTML.
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Classic OHLC bars drawn so each bar's open tick reaches back to the previous
@@ -1221,7 +1204,7 @@ function saveDrawings(){try{localStorage.setItem(DRAW_KEY(),JSON.stringify(drawi
 function DRAW_KEY(){return unit==='usd'?'xmr_drawings':'xmr_drawings_'+unit}
 function loadDrawings(){try{drawings=(JSON.parse(localStorage.getItem(DRAW_KEY())||'[]')||[]).filter(d=>d&&(d.type==='rect'||d.type==='measure'||(d.type==='channel'&&+d.f>0))&&validPt(d.a)&&validPt(d.b)).map(norm)}catch(e){drawings=[]}}
 loadDrawings();
-// Dec 13 2026: magnet tool removed; points land exactly where placed. Clears old saved settings.
+// Clears settings saved by older versions.
 try{localStorage.removeItem('xmr_zone');localStorage.removeItem('xmr_magnet')}catch(e){}
 // The chart library only maps whole bar indexes to pixels (fractions come back
 // as 0) and rounds pixels to whole bars. Drawings need exact in-between
@@ -1241,13 +1224,12 @@ function logicalToTime(l){const d=aggregate(),n=d.length;if(!n)return null;const
   const i=Math.floor(l);return d[i].time+(l-i)*(d[i+1].time-d[i].time)}
 function toXY(pt){if(!pt||!chart||!series)return null;const l=timeToLogical(+pt.t);if(l==null)return null;const x=lx(l),y=series.priceToCoordinate(+pt.p);return x==null||y==null?null:{x,y}}
 // Screen position to chart point (time, price), exactly where the pointer is.
-// Dec 13 2026: the magnet (snap to wick tips) is removed.
 function fromXY(x,y){if(!chart||!series)return null;const l=xl(x),p=series.coordinateToPrice(y);
   if(l==null||p==null||!Number.isFinite(+p)||+p<=0)return null;
   const t=logicalToTime(l);return t==null?null:{t,p:+p}}
 function fmtDate(t){const d=new Date(t*1000),mo=d.toLocaleString('en-US',{month:'short',timeZone:'UTC'}),y=d.getUTCFullYear();return tf==='Y'?String(y):(tf==='M'||tf==='Q')?mo+' '+y:mo+' '+d.getUTCDate()+', '+y}
 function handleDot(x,y,big){const r=big?6:4.5;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='#050505';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=DRAW_COLOR;ctx.stroke()}
-function tag(text,x,y,align){ctx.font='10.5px system-ui';ctx.textBaseline='middle';const w=ctx.measureText(text).width+10;const left=align==='right'?x-w:align==='center'?x-w/2:x;ctx.fillStyle='rgba(10,14,24,.92)';ctx.fillRect(left,y-9,w,18);ctx.strokeStyle='rgba(91,141,239,.55)';ctx.lineWidth=1;ctx.strokeRect(left+.5,y-8.5,w-1,17);ctx.fillStyle='#dfe7ff';ctx.fillText(text,left+5,y)}
+function tag(text,x,y,align){ctx.font='10.5px system-ui';ctx.textBaseline='middle';const w=ctx.measureText(text).width+10;const left=align==='right'?x-w:align==='center'?x-w/2:x;ctx.fillStyle='rgba(31,31,36,.94)';ctx.beginPath();ctx.roundRect?ctx.roundRect(left-3,y-11,w+6,22,11):ctx.rect(left-3,y-11,w+6,22);ctx.fill();ctx.fillStyle='#d4d4d8';ctx.fillText(text,left+5,y)}
 function axisTag(text,pw,y,bg){ctx.font='10.5px system-ui';ctx.textBaseline='middle';const w=Math.max(ctx.measureText(text).width+10,overlay.clientWidth-pw);ctx.fillStyle=bg||DRAW_COLOR;ctx.fillRect(pw,y-9,w,18);ctx.fillStyle='#fff';ctx.fillText(text,pw+5,y)}
 // Zones extend right forever: the left edge is anchored to a date, the right edge is the edge of the chart.
 function rectPx(d){const A=toXY(d.a),B=toXY(d.b);if(!A||!B)return null;const x0=Math.min(A.x,B.x),pw=paneWidth();return{x0,x1:Math.max(x0+1,pw),y0:Math.min(A.y,B.y),y1:Math.max(A.y,B.y)}}
@@ -1273,7 +1255,20 @@ function drawZonesBehind(c,hr,vr){for(const d of zoneRects()){if(d.type==='measu
 function repaintZones(){const sig=JSON.stringify(zoneRects().map(d=>[d.a,d.b,d.f]))+tf;if(sig===zoneSig)return;zoneSig=sig;try{series.applyOptions({color:BAR_COLOR})}catch(e){}}
 // One rule for what the crosshair shows and what gets placed, so the drawing always lands exactly on the crosshair.
 function widthStep(){return mode==='channel'&&draft&&draft.stage===2}
-function cursorPoint(){if(!cur)return null;return fromXY(cur.x,cur.y)}
+// Magnet. A point locks onto a wick tip (a bar's high or low) in two ways:
+//  hold: Ctrl or Cmd is down. The nearest tip under the pointer, at any height. Letting go frees the pointer.
+//  near: only when a tip is close, so the pointer still moves freely between wicks. Used for the points after a
+//        locked first point, for every later point while the magnet button is on, and, on a touch screen (no Ctrl key),
+//        for the first point too while the button is on.
+let magnet=false,ctrlHeld=false,lockTip=null;
+function magnetMode(){if(ctrlHeld)return 'hold';if(draft||drag)return magnet||(draft&&draft.locked)?'near':'';return magnet&&lastPtrType==='touch'?'near':''}
+function wickTip(x,y,how){const d=aggregate(),n=d.length,touch=lastPtrType==='touch';if(!n||!how)return null;const x0=lx(0),x1=lx(1);if(x0==null||x1==null||x1<=x0)return null;const sp=x1-x0,R=touch?30:16,wide=how==='hold'?Math.max(R,sp*.6):R,c=(x-x0)/sp,from=Math.max(0,Math.ceil(c-wide/sp)),to=Math.min(n-1,Math.floor(c+wide/sp));
+  let best=null,bd=Infinity;for(let i=from;i<=to;i++)for(const k of ['high','low']){const p=+d[i][k];if(!(p>0))continue;if(draft&&draft.type!=='channel'&&draft.a.t===d[i].time&&draft.a.p===p)continue;const ty=series.priceToCoordinate(p);if(ty==null)continue;const dx=x0+i*sp-x,dy=ty-y;
+    let q=Math.hypot(dx,dy);if(how==='near'&&q>(lockTip&&lockTip.t===d[i].time&&lockTip.k===k?R*1.35:R))continue;if(lockTip&&lockTip.t===d[i].time&&lockTip.k===k)q*=.75;// A tip that stands out from the bars beside it wins over a neighbour that is only slightly closer.
+    const l=i>0?+d[i-1][k]:p,rr=i<n-1?+d[i+1][k]:p;if(k==='high'?(p<l||p<rr):(p>l||p>rr))q=q*1.7+3;if(q<bd){bd=q;best={t:d[i].time,p,k}}}
+  return best}
+function snapPoint(x,y){lockTip=wickTip(x,y,magnetMode());return lockTip?{t:lockTip.t,p:lockTip.p}:fromXY(x,y)}
+function cursorPoint(){if(!cur)return null;return snapPoint(cur.x,cur.y)}
 function widthFromCursor(d){const pt=cursorPoint();if(!pt)return null;const l=timeToLogical(pt.t),base=l==null?null:linePrice(d,l,1);return base?pt.p/base:null}
 // Measure: line from A to B with the % move (B vs A), the price change and bar count.
 function drawMeasure(d,pw,H){const A=toXY(d.a),B=toXY(d.b);if(!A||!B)return;const up=d.b.p>=d.a.p,col=up?'#26a17b':'#e05260';
@@ -1298,41 +1293,42 @@ function redrawDrawings(){if(!ctx||!overlay||!series||!chart)return;repaintZones
   if(mode&&cur){const pt=cursorPoint(),xy=pt?toXY(pt):null,x=xy?xy.x:cur.x,y=xy?xy.y:cur.y;
     ctx.save();ctx.beginPath();ctx.rect(0,0,pw,H);ctx.clip();ctx.setLineDash([4,4]);ctx.lineWidth=1;ctx.strokeStyle=CROSS_COLOR;
     ctx.beginPath();ctx.moveTo(Math.round(x)+.5,0);ctx.lineTo(Math.round(x)+.5,ph);ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(pw,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);
+    if(lockTip){ctx.beginPath();ctx.arc(x,y,touch?7:5.5,0,Math.PI*2);ctx.lineWidth=2;ctx.strokeStyle='#ff944d';ctx.stroke()}
     ctx.restore();
     if(pt){axisTag(fmtP(pt.p),pw,y,'#2a2a2a');ctx.font='10.5px system-ui';const dt=fmtDate(pt.t),w=ctx.measureText(dt).width+10;ctx.fillStyle='#2a2a2a';ctx.fillRect(Math.max(0,Math.min(pw-w,x-w/2)),ph,w,18);ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(dt,Math.max(0,Math.min(pw-w,x-w/2))+5,ph+9)}
-    // Dec 13: no on-chart instructions while placing a trend channel.
-    const msg=mode==='channel'?'':mode==='measure'?(!draft?(touch?'Tap point A (or drag to aim, then tap)':'Click point A · Esc cancels'):(touch?'Tap point B':'Click point B · Esc cancels')):(!draft?(touch?'Tap the first corner (or drag to aim, then tap)':'Click the first corner · Esc cancels'):(touch?'Tap the opposite corner':'Click the opposite corner · Esc cancels'));
+    const key=/Mac/i.test(navigator.platform||'')?'Cmd':'Ctrl',lock=touch?'':' · hold '+key+' to lock onto a wick',first=!draft;
+    const msg=mode==='channel'?'':mode==='measure'?(touch?(first?'Tap point A, or drag to aim, then tap':'Tap point B'):(first?'Click point A'+lock:'Click point B')):(touch?(first?'Tap the first edge, or drag to aim, then tap':'Tap the second edge'):(first?'Click the first edge'+lock:'Move to set the thickness, then click'));
     if(msg)tag(msg,pw/2,Math.max(14,ph-16),'center')}}
 function drawTick(){if(chart&&series){let key='';try{const r=chart.timeScale().getVisibleLogicalRange(),ref=livePrice||100;key=[r?r.from.toFixed(3):'',r?r.to.toFixed(3):'',Math.round((series.priceToCoordinate(ref)||0)*10),Math.round((series.priceToCoordinate(ref*1.5)||0)*10),overlay?overlay.clientWidth:0,overlay?overlay.clientHeight:0,paneWidth()].join(',')}catch(e){}
   if(dirty||key!==drawKey){drawKey=key;dirty=false;redrawDrawings()}}requestAnimationFrame(drawTick)}
 function hitZone(x,y,tol){for(let i=drawings.length-1;i>=0;i--){if(drawings[i].type==='measure'){const A=toXY(drawings[i].a),B=toXY(drawings[i].b);if(A&&B&&distSeg(x,y,A.x,A.y,B.x,B.y)<=tol+4)return drawings[i];continue}if(drawings[i].type==='channel'){const g=chanPx(drawings[i]);if(g&&(inPoly(x,y,g.pts)||g.pts.some((p,j)=>{const q=g.pts[(j+1)%4];return distSeg(x,y,p.x,p.y,q.x,q.y)<=tol})))return drawings[i];continue}const r=rectPx(drawings[i]);if(r&&x>=r.x0-tol&&x<=r.x1+tol&&y>=r.y0-tol&&y<=r.y1+tol)return drawings[i]}return null}
 function hitHandle(d,x,y,tol){let best=null,bd=Infinity;for(const h of handlesOf(d)){const dd=Math.hypot(h.x-x,h.y-y);if(dd<=tol&&dd<bd){bd=dd;best=h.k}}return best}
 function distSeg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))}
-function widthAt(d,p,snap=true){const pt=snap?fromXY(p.x,p.y):null;if(pt){const l=timeToLogical(pt.t),base=l==null?null:linePrice(d,l,1);return base?pt.p/base:null}
+function widthAt(d,p,snap=true){const pt=snap?snapPoint(p.x,p.y):null;if(pt){const l=timeToLogical(pt.t),base=l==null?null:linePrice(d,l,1);return base?pt.p/base:null}
   const l=xl(p.x),pr=series.coordinateToPrice(p.y),base=l==null?null:linePrice(d,l,1);return base&&pr&&+pr>0?+pr/base:null}
 function applyDrag(d,p){const o=drag.orig;
-  if(d.type==='measure'&&drag.handle){const pt=fromXY(p.x,p.y);if(pt)d[drag.handle]={t:pt.t,p:pt.p};return}
-  if(d.type==='channel'&&drag.handle){if(drag.handle==='w'){const f=widthAt(o,p);if(f&&Math.abs(f-1)>0.0005)d.f=f;return}const pt=fromXY(p.x,p.y);if(pt)d[drag.handle]={t:pt.t,p:pt.p};return}
-  if(drag.handle){const pt=fromXY(p.x,p.y);if(!pt)return;const k=drag.handle;d.a={...o.a};d.b={...o.b};
+  if(d.type==='measure'&&drag.handle){const pt=snapPoint(p.x,p.y);if(pt)d[drag.handle]={t:pt.t,p:pt.p};return}
+  if(d.type==='channel'&&drag.handle){if(drag.handle==='w'){const f=widthAt(o,p);if(f&&Math.abs(f-1)>0.0005)d.f=f;return}const pt=snapPoint(p.x,p.y);if(pt)d[drag.handle]={t:pt.t,p:pt.p};return}
+  if(drag.handle){const pt=snapPoint(p.x,p.y);if(!pt)return;const k=drag.handle;d.a={...o.a};d.b={...o.b};
     if(TOP.has(k))d.a.p=pt.p;if(BOTTOM.has(k))d.b.p=pt.p;if(LEFT.has(k))d.a.t=pt.t;if(RIGHT.has(k))d.b.t=pt.t;return}
   const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
   const shift=pt=>{const xy=toXY(pt);if(!xy)return pt;return fromXY(xy.x+dx,xy.y+dy)||pt};d.a=shift(o.a);d.b=shift(o.b)}
-function placePoint(){const pt=cursorPoint();if(!pt)return;
-  if(mode==='measure'){if(!draft){draft=mkZone(pt,pt,'measure');syncDrawUi();markDirty();return}
-    draft.b=pt;const A=toXY(draft.a),B=toXY(draft.b);if(!A||!B||Math.hypot(B.x-A.x,B.y-A.y)<4)return;const d=draft;draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty();return}
-  if(mode==='channel'){if(!draft){draft=mkZone(pt,pt,'channel');draft.stage=1;syncDrawUi();markDirty();return}
+function placePoint(){const pt=cursorPoint(),locked=!!lockTip;if(!pt)return;
+  if(mode==='measure'){if(!draft){draft=mkZone(pt,pt,'measure');draft.locked=locked;syncDrawUi();markDirty();return}
+    draft.b=pt;const A=toXY(draft.a),B=toXY(draft.b);if(!A||!B||Math.hypot(B.x-A.x,B.y-A.y)<4)return;const d=draft;delete d.locked;draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty();if(window.__toolsClose)window.__toolsClose();return}
+  if(mode==='channel'){if(!draft){draft=mkZone(pt,pt,'channel');draft.stage=1;draft.locked=locked;syncDrawUi();markDirty();return}
     if(draft.stage===1){draft.b=pt;const A=toXY(draft.a),B=toXY(draft.b);if(!A||!B||Math.abs(B.x-A.x)<4)return;normChannel(draft);draft.stage=2;markDirty();return}
-    const f=widthFromCursor(draft);if(f)draft.f=f;const d=normChannel(draft);if(Math.abs(d.f-1)<0.0005)d.f=1.02;delete d.stage;draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty();return}
-  if(!draft){draft=mkZone(pt,pt);syncDrawUi();markDirty();return}
+    const f=widthFromCursor(draft);if(f)draft.f=f;const d=normChannel(draft);if(Math.abs(d.f-1)<0.0005)d.f=1.02;delete d.stage;delete d.locked;draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty();if(window.__toolsClose)window.__toolsClose();return}
+  if(!draft){draft=mkZone(pt,pt);draft.locked=locked;syncDrawUi();markDirty();return}
   draft.b=pt;const r=rectPx(draft);if(!r||r.x1-r.x0<3||r.y1-r.y0<3)return;
-  const d=norm(draft);draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty()}
+  const d=norm(draft);delete d.locked;draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty();if(window.__toolsClose)window.__toolsClose()}
 function updateDraft(){if(draft){if(draft.type==='channel'&&draft.stage===2){const f=widthFromCursor(draft);if(f)draft.f=f}else{const pt=cursorPoint();if(pt)draft.b=pt}}markDirty()}
-function syncDrawUi(){document.querySelectorAll('#drawTray [data-tool]').forEach(t=>{const on=t.dataset.tool===mode;t.classList.toggle('active',on);t.setAttribute('aria-pressed',on?'true':'false')});
+function syncDrawUi(){document.querySelectorAll('#tbPop [data-tool]').forEach(t=>{const on=t.dataset.tool===mode;t.classList.toggle('active',on);t.setAttribute('aria-pressed',on?'true':'false')});
   const del=$('drawDelete');if(del){del.style.display=selId&&!mode?'inline-flex':'none';del.title=selId?'Delete selected drawing':'Delete all drawings';del.setAttribute('aria-label',del.title)}
   const h=$('hint');if(h)h.textContent=mode?'Esc cancels':selId?'Drag to move · drag the dots to resize · Delete removes':'Drag to pan · pinch or scroll to zoom';
   const box=$('chart')&&$('chart').parentElement;if(box)box.style.cursor=mode?'none':''}
-function setMode(next){aimed=false;mode=next;draft=null;drag=null;if(next){selId=null;if(!cur&&overlay)cur={x:paneWidth()/2,y:overlay.clientHeight/2}}else cur=null;
-  try{chart.applyOptions({crosshair:{vertLine:{visible:!next},horzLine:{visible:!next}}})}catch(e){}if(next&&ohlcLabel)ohlcLabel.style.display='none';syncDrawUi();markDirty()}
+function setMode(next){aimed=false;lockTip=null;mode=next;draft=null;drag=null;if(next){selId=null;if(!cur&&overlay)cur={x:paneWidth()/2,y:overlay.clientHeight/2}}else cur=null;
+  try{chart.applyOptions({crosshair:{vertLine:{visible:!next,labelVisible:!next},horzLine:{visible:!next,labelVisible:!next}}})}catch(e){}if(next&&ohlcLabel)ohlcLabel.style.display='none';syncDrawUi();markDirty()}
 function toggleTool(name){setMode(mode===name?null:name)}
 function deleteSelected(){if(!selId){if(!drawings.length)return;if(!window.confirm('Delete all '+drawings.length+' drawing'+(drawings.length===1?'':'s')+'? Tip: tap or click one drawing first to delete just that one.'))return;drawings=[];saveDrawings();syncDrawUi();markDirty();return}drawings=drawings.filter(d=>d.id!==selId);selId=null;saveDrawings();syncDrawUi();markDirty()}
 // Pointer handling sits on the chart box in the capture phase, so a press that
@@ -1374,6 +1370,10 @@ function setupDrawing(box){
     if(pendingSel&&e.type==='pointerup'){selId=pendingSel.id;pendingSel=null;syncDrawUi();markDirty()}};
   box.addEventListener('pointerup',end,true);box.addEventListener('pointercancel',end,true);
   box.addEventListener('pointerleave',e=>{if(mode&&e.pointerType==='mouse'&&!draft){cur=null;markDirty()}});
+  const ctrl=on=>{if(on===ctrlHeld)return;ctrlHeld=on;if(mode){updateDraft()}};
+  for(const t of ['keydown','keyup'])window.addEventListener(t,e=>ctrl(!!(e.ctrlKey||e.metaKey)));window.addEventListener('blur',()=>ctrl(false));
+  for(const t of ['pointermove','pointerdown'])box.addEventListener(t,e=>ctrl(!!(e.ctrlKey||e.metaKey)),true);
+  box.addEventListener('contextmenu',e=>{if(mode)e.preventDefault()});
   window.addEventListener('keydown',e=>{const tg=(e.target&&e.target.tagName)||'';if(/INPUT|TEXTAREA/.test(tg))return;
     if(e.key==='Escape'){if(draft){draft=null;syncDrawUi();markDirty()}else if(mode)setMode(null);else if(selId){selId=null;syncDrawUi();markDirty()}}
     if((e.key==='Delete'||e.key==='Backspace')&&selId&&!mode){e.preventDefault();deleteSelected()}});
@@ -1391,7 +1391,8 @@ const a=series.coordinateToPrice(h*.25),b=series.coordinateToPrice(h*.75);if(!(a
 function cancelPriceView(){clearTimeout(priceViewTimer);priceViewTimer=null;if(priceViewRaf){cancelAnimationFrame(priceViewRaf);priceViewRaf=0}}
 function resetPriceScale(){cancelPriceView();try{series&&series.applyOptions({autoscaleInfoProvider:base=>base()})}catch(e){}try{chart&&chart.priceScale('right').applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Logarithmic})}catch(e){}}
 function applyPriceView(p,onDone){cancelPriceView();try{if(!p||!(p.hi>p.lo)||!(p.lo>0)||!series){if(onDone)onDone();return}const r=p.hi/p.lo,min=p.lo*Math.pow(r,.08),max=p.hi*Math.pow(1/r,.12);const ps=chart.priceScale('right');series.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:min,maxValue:max}})});ps.applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Logarithmic});const finish=()=>{cancelPriceView();try{ps.applyOptions({autoScale:false});series.applyOptions({autoscaleInfoProvider:base=>base()})}catch(e){}if(onDone)onDone()};priceViewTimer=setTimeout(finish,120);priceViewRaf=requestAnimationFrame(()=>{priceViewRaf=requestAnimationFrame(finish)})}catch(e){if(onDone)onDone()}}
-function defaultView(data){const narrow=window.innerWidth<600,targets=narrow?{D:60,W:48,M:28,Q:16,Y:12}:{D:100,W:78,M:48,Q:24,Y:12};const target=targets[tf]||100,last=data.length-1,vis=Math.min(data.length,target);const right=Math.max(0.6,Math.min(4,vis*0.05)),leftPad=data.length<=target?0.5:0;const from=Math.max(-leftPad,last-vis+1-leftPad),to=last+right;try{chart.timeScale().setVisibleLogicalRange({from,to})}catch(e){try{chart.timeScale().fitContent()}catch(_){}}resetPriceScale();requestAnimationFrame(resetPriceScale)}
+// First view: bars at a comfortable, even width for the time frame, so the number shown follows the screen instead of a fixed count being stretched across it. A history too short to fill the screen sits in the middle.
+function defaultView(data){const narrow=window.innerWidth<600,gap=(narrow?{D:4.4,W:5.4,M:8,Q:12,Y:22}:{D:10,W:11,M:14,Q:24,Y:48})[tf]||10,last=data.length-1,fit=Math.max(8,paneWidth()/gap),pad=Math.max(2,fit*.04);let to=last+pad,from=to-fit;if(from<-pad){const side=(fit-last)/2;from=-side;to=last+side}try{chart.timeScale().setVisibleLogicalRange({from,to})}catch(e){try{chart.timeScale().fitContent()}catch(_){}}resetPriceScale();requestAnimationFrame(resetPriceScale)}
 function restoreView(data,onDone){try{const v=JSON.parse(localStorage.getItem(VIEW_KEY(tf))||'null');if(!v)return false;const ts=chart.timeScale(),last=data.length-1;if(v.live||v.from==null){const bars=Math.max(2,Number(v.bars)||100);const maxRight=Math.max(60,bars),rawRight=Number(v.right);const right=Math.max(-0.5,Math.min(maxRight,Number.isFinite(rawRight)?rawRight:3));ts.setVisibleLogicalRange({from:last+right-bars,to:last+right});if(v.price)applyPriceView(v.price,onDone);else{resetPriceScale();if(onDone)onDone()}return true}if(!(v.to>v.from)||v.to<data[0].time||v.from>data[last].time)return false;ts.setVisibleRange({from:Math.max(v.from,data[0].time-(v.to-v.from)*0.05),to:v.to});if(v.price)applyPriceView(v.price,onDone);else{resetPriceScale();if(onDone)onDone()}return true}catch(e){return false}}
 function scheduleSaveView(){clearTimeout(viewSaveTimer);viewSaveTimer=setTimeout(saveView,200)}
 // Dec 10: empty future slots after the last bar so the time axis keeps labelling
@@ -1758,33 +1759,32 @@ async function refresh(){if(refreshInFlight)return;refreshInFlight=true;try{awai
 // source, never from when this browser fetched the copy, so a cached copy can't look fresher than it is.
 function readingTimes(q){const m={};for(const x of (q&&q.quotes)||[]){if(!x||x.status!=='ok'||!(Number(x.last)>0))continue;const ex=x.extra||{},t=parseTime(ex.received_at||ex.supabase_observed_at||x.timestamp);if(t!=null)m[String(x.provider)]=t}window.__readAt=m;if(window.__stTick)window.__stTick();if(window.__plivePaint)window.__plivePaint()}
 async function refreshOnce(){let quoteOk=false;const u0=unit;try{const q=await fetch('/quotes',{cache:'default'}).then(r=>{if(!r.ok)throw new Error('quotes HTTP '+r.status);return r.json()});if(u0!==unit)return;const b=q.benchmark||{};FX=b.fx||{};if(isFiat()&&!(fxNow()>0)){setUnit('usd');return}{const n=(b.sources||[]).length,tot=4+['THORChain','Morphit'].filter(p=>(q.quotes||[]).some(x=>x&&x.provider===p)).length,w=$('srcWarn');if(w){if(n>0&&n<tot){w.textContent=n+' of '+tot+' sources';w.title='Only '+n+' of the '+tot+' sources are reporting right now, so the price is based on fewer sources than usual. Tap for details.';w.setAttribute('aria-label',w.title);w.style.display='none'}else w.style.display='none'}window.srcPartial=n>0&&n<tot;{const dp=$('livePulse');if(dp){dp.title=window.srcPartial?n+' of '+tot+' sources reporting right now (details in About)':'';updateAge()}}}const next=Number(unit==='btc'?b.price_btc:isFiat()?(FX[CUR()]||{}).price:b.price);if(Number.isFinite(next)&&next>0){livePrice=next;trackLivePrice(next);build()}{const ph=(Number.isFinite(next)&&next>0)?fmtPriceHtml(next):'—',pe=$('price');if(pe&&pe.innerHTML!==ph)pe.innerHTML=ph}const pb=Number(b.price_btc);let stamp=parseTime(q.bridge_latest);for(const x of q.quotes||[]){const t=parseTime((x.extra||{}).received_at);if(t!=null&&(stamp==null||t>stamp))stamp=t;}if(stamp!=null&&(bridgeLatest==null||stamp>bridgeLatest))bridgeLatest=stamp;feedOk=true;updateAge();renderHeartbeat(q);renderInfo(q);renderSrcMenu(q);renderDepth(q);readingTimes(q);quoteOk=true}catch(e){feedOk=false;updateAge()}if(!raw.length||Date.now()-candlesAt>CANDLE_REFRESH_MS||new Date().getUTCDate()!==candlesDay)try{const h=await fetch('/candles?limit=10000'+(unit==='usd'?'':'&unit='+unit),{cache:'default'}).then(r=>{if(!r.ok)throw new Error('candles HTTP '+r.status);return r.json()});if(u0!==unit)return;raw=h.candles||[];liveDay=null;{const f=raw.find(x=>x.source&&!String(x.source).startsWith('Bisq historical'));LIVE_START=f?Math.floor(Date.parse(f.ts)/1000):null}candlesAt=Date.now();candlesDay=new Date().getUTCDate();build()}catch(e){if(raw.length)return;if(!quoteOk){feedOk=false;updateAge()}}}
-function applyUnitFormat(){try{const pe=$('price');if(pe)pe.dataset.pair='XMR / '+unit.toUpperCase()}catch(e){}try{series.applyOptions({priceFormat:unit==='btc'?{type:'price',precision:6,minMove:0.000001}:{type:'price',precision:2,minMove:0.01}})}catch(e){}const b=$('unitBtn');if(b){b.textContent=unit.toUpperCase();b.classList.toggle('active',unit!=='usd')}}
-const STYLE_ICON={bars:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16"/><path d="M4 8h3"/><path d="M7 15h3"/><path d="M17 3v17"/><path d="M14 16h3"/><path d="M17 8h3"/></svg>',candles:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v4"/><rect width="4" height="8" x="6" y="7" rx="1"/><path d="M8 15v5"/><path d="M16 4v3"/><rect width="4" height="9" x="14" y="7" rx="1"/><path d="M16 16v4"/></svg>'};
-function applyChartStyle(){const b=$('styleBtn');if(b){b.innerHTML=STYLE_ICON[chartStyle];b.setAttribute('aria-label','Chart style: '+chartStyle);b.title=chartStyle==='candles'?'Candles (tap for bars)':'Bars (tap for candles)'}zoneSig='';try{series&&series.applyOptions({color:BAR_COLOR})}catch(e){}}
+function applyUnitFormat(){try{const pe=$('price');if(pe)pe.dataset.pair='XMR / '+unit.toUpperCase()}catch(e){}try{series.applyOptions({priceFormat:unit==='btc'?{type:'price',precision:6,minMove:0.000001}:{type:'price',precision:2,minMove:0.01}})}catch(e){}const b=$('unitBtn');if(b)b.setAttribute('aria-checked',String(unit==='btc'))}
+function applyChartStyle(){document.querySelectorAll('#tbPop [data-v]').forEach(b=>{const on=b.dataset.v===chartStyle;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});zoneSig='';try{series&&series.applyOptions({color:BAR_COLOR})}catch(e){}}
 loadSrcHist();setInterval(()=>{if(!document.hidden)loadSrcHist()},600000);
-$('styleBtn').addEventListener('click',()=>{chartStyle=chartStyle==='candles'?'bars':'candles';try{localStorage.setItem('xmr_style',chartStyle)}catch(e){}applyChartStyle()});
+document.querySelectorAll('#tbPop [data-v]').forEach(b=>b.addEventListener('click',()=>{chartStyle=b.dataset.v;try{localStorage.setItem('xmr_style',chartStyle)}catch(e){}applyChartStyle()}));
 applyChartStyle();
 // Unit button cycles USD -> each currency with a live P2P rate (EUR first) -> BTC.
 // Dec 12 2026: USD and BTC only.
 function unitCycle(){return ['usd','btc']}
-$('unitBtn').addEventListener('click',()=>{const c=unitCycle();setUnit(c[(c.indexOf(unit)+1)%c.length]);const ub=$('unitBtn');ub.classList.remove('uflip');void ub.offsetWidth;ub.classList.add('uflip')});
+$('unitBtn').addEventListener('click',()=>{const c=unitCycle();setUnit(c[(c.indexOf(unit)+1)%c.length])});
 function setUnit(u){clearTimeout(viewSaveTimer);clearTimeout(viewReadyTimer);saveView();viewReady=false;unit=u;try{localStorage.setItem('xmr_unit',unit)}catch(e){}applyUnitFormat();selId=null;loadDrawings();raw=[];liveDay=null;livePrice=null;candlesAt=0;initialZoomApplied=false;useSavedView=false;resetPriceScale();$('price').textContent='—';renderSrcMenu(null);try{series.setData([])}catch(e){}{const l=$('chartLoad');if(l)l.classList.add('on')}markDirty();refreshInFlight=false;refresh()}
 $('timeframes').addEventListener('click',e=>{let btn=e.target.closest('button[data-tf]');if(!btn)return;clearTimeout(viewSaveTimer);clearTimeout(viewReadyTimer);saveView();viewReady=false;tf=btn.dataset.tf;initialZoomApplied=false;useSavedView=false;resetPriceScale();try{localStorage.setItem('xmr_tf',tf)}catch(e){}document.querySelectorAll('#timeframes button[data-tf]').forEach(x=>x.classList.toggle('active',x===btn));build()});document.querySelectorAll('#timeframes button[data-tf]').forEach(x=>x.classList.toggle('active',x.dataset.tf===tf));
-document.querySelectorAll('#drawTray [data-tool]').forEach(b=>b.addEventListener('click',()=>toggleTool(b.dataset.tool)));
+document.querySelectorAll('#tbPop [data-tool]').forEach(b=>b.addEventListener('click',e=>{lastPtrType=e.pointerType||(matchMedia('(hover:none)').matches?'touch':'mouse');toggleTool(b.dataset.tool)}));$('magnetBtn').addEventListener('click',()=>{magnet=!magnet;$('magnetBtn').setAttribute('aria-pressed',String(magnet));$('magnetBtn').classList.toggle('active',magnet);syncDrawUi();markDirty()});
 
 $('drawDelete').addEventListener('click',deleteSelected);
 init();syncDrawUi();requestAnimationFrame(drawTick);updateAge();refresh();scheduleQuotes();if(!ageTimer)ageTimer=setInterval(()=>{if(!document.hidden)updateAge()},1000);window.addEventListener('pagehide',()=>{clearTimeout(viewSaveTimer);saveView()});window.addEventListener('beforeunload',()=>{clearTimeout(viewSaveTimer);saveView()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(viewSaveTimer);saveView();clearInterval(quoteTimer);quoteTimer=null;}else{updateAge();refresh();scheduleQuotes();}});
 // Shown until agreed, and again whenever the Terms or Privacy text changes: the server fills in a hash of both pages.
 const TERMS_VERSION=(v=>v.indexOf("POLICY_VERSION")<0?v:"2026-12-09")("__POLICY_VERSION__");try{if(localStorage.getItem("xmr_ack")!==TERMS_VERSION)$("ack").style.display="flex"}catch(e){$("ack").style.display="flex"}$("ackOk").addEventListener("click",()=>{$("ack").style.display="none";try{localStorage.setItem("xmr_ack",TERMS_VERSION)}catch(e){}});
 ;try{localStorage.removeItem("xmr_seen")}catch(e){}  // leftover from a removed visit counter
-</script><script>(()=>{const btn=document.getElementById('toolsBtn'),tray=document.getElementById('drawTray');if(!btn||!tray)return;function place(){if(tray.hidden)return;const mb=document.getElementById('moreBtn'),anc=mb&&mb.offsetParent?(mb.parentElement||mb):btn,r=anc.getBoundingClientRect(),w=tray.offsetWidth,vw=document.documentElement.clientWidth,m=8;let left=mb&&mb.offsetParent?r.right-w:r.left+r.width/2-w/2;left=Math.max(m,Math.min(left,vw-w-m));tray.style.left=left+'px';tray.style.top=(r.bottom+6)+'px'}function sync(){const open=!tray.hidden;btn.classList.toggle('open',open);btn.setAttribute('aria-expanded',open?'true':'false');btn.classList.toggle('busy',!!tray.querySelector('.tool-btn.active'))}function setOpen(o){tray.hidden=!o;if(o)place();else if(typeof mode!=='undefined'&&mode&&typeof setMode==='function')setMode(null);sync()}btn.addEventListener('click',e=>{e.stopPropagation();setOpen(tray.hidden)});['infoBtn','srcWarn'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',()=>{if(!tray.hidden)setOpen(false)})});new MutationObserver(sync).observe(tray,{subtree:true,attributes:true,attributeFilter:['class']});window.addEventListener('resize',place);window.addEventListener('orientationchange',()=>setTimeout(place,150));if(window.visualViewport)visualViewport.addEventListener('resize',place);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tray.hidden&&!(typeof mode!=='undefined'&&mode))setOpen(false)});document.addEventListener('pointerdown',e=>{if(tray.hidden||tray.contains(e.target)||btn.contains(e.target)||(typeof mode!=='undefined'&&mode))return;setOpen(false)},true)})();</script><script>(()=>{const btn=document.getElementById('priceBtn'),menu=document.getElementById('srcMenu');if(!btn||!menu)return;
+</script><script>(()=>{const btn=document.getElementById('priceBtn'),menu=document.getElementById('srcMenu');if(!btn||!menu)return;
 function place(){menu.style.top=(btn.offsetTop+btn.offsetHeight+4)+'px'}
 function setOpen(o){if(o&&!menu.childElementCount)return;menu.hidden=!o;btn.setAttribute('aria-expanded',o?'true':'false');if(o)place()}
 btn.addEventListener('click',()=>setOpen(menu.hidden));
 document.addEventListener('pointerdown',e=>{if(menu.hidden||menu.contains(e.target)||btn.contains(e.target))return;setOpen(false)},true);
 window.addEventListener('keydown',e=>{if(e.key!=='Escape'||menu.hidden)return;const inside=btn.contains(document.activeElement)||menu.contains(document.activeElement);setOpen(false);if(inside)btn.focus()});
 window.addEventListener('resize',()=>{if(!menu.hidden)place()});
-['infoBtn','depthBtn','statusLink','toolsBtn','unitBtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',()=>setOpen(false))})})();</script><script>
+['infoBtn','depthBtn','statusLink','moreBtn','unitBtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',()=>setOpen(false))})})();</script><script>
 // Dec 15. Where there's room (at least
 // 900 px wide and landscape) Depth sits beside the chart; the Depth button shows or hides it, kept on this device (xmr_depth).
 // Dec 15: on phones and portrait tablets the chart has the
@@ -1793,12 +1793,12 @@ window.addEventListener('resize',()=>{if(!menu.hidden)place()});
 let mq=null;try{mq=matchMedia('(min-width:900px) and (min-aspect-ratio:1/1)')}catch(e){}
 const wide=()=>false;// Dec 15: one layout at every width; Depth opens over the chart from the bar or the tab.
 let wideOn=true,narrowOn=false;try{wideOn=localStorage.getItem('xmr_depth')!=='off'}catch(e){}
-const bar=document.getElementById('depthBar'),tray=document.getElementById('drawTray'),tools=document.getElementById('toolsBtn');
+const bar=document.getElementById('depthBar');
 const sc=pane.querySelector('.dp-sc');let touched=false;
 if(sc)['touchstart','wheel','pointerdown'].forEach(ev=>sc.addEventListener(ev,()=>{touched=true},{passive:true}));
 // Once the slide (and the control row folding away) has finished, centre the middle again unless the reader has already scrolled.
 pane.addEventListener('transitionend',e=>{if(e.target===pane&&e.propertyName==='transform'&&!pane.classList.contains('off')&&!touched&&window.__depthCentre)window.__depthCentre()});
-function apply(centre){const on=wide()?wideOn:narrowOn,cover=on&&!wide();document.documentElement.classList.toggle('dopen',on);if(on&&centre)touched=false;if(cover&&tray&&!tray.hidden&&tools)tools.click();pane.classList.toggle('off',!on);pane.setAttribute('aria-hidden',String(!on));try{pane.inert=!on}catch(e){}if(on)void pane.offsetHeight;btn.setAttribute('aria-expanded',String(on));if(bar)bar.setAttribute('aria-expanded',String(on));
+function apply(centre){const on=wide()?wideOn:narrowOn,cover=on&&!wide();document.documentElement.classList.toggle('dopen',on);if(on&&centre)touched=false;if(cover&&window.__toolsClose)window.__toolsClose();pane.classList.toggle('off',!on);pane.setAttribute('aria-hidden',String(!on));try{pane.inert=!on}catch(e){}if(on)void pane.offsetHeight;btn.setAttribute('aria-expanded',String(on));if(bar)bar.setAttribute('aria-expanded',String(on));
   if(on&&centre&&window.__depthCentre)requestAnimationFrame(window.__depthCentre)}
 function show(on){if(wide()){wideOn=on;try{localStorage.setItem('xmr_depth',on?'on':'off')}catch(e){}}else narrowOn=on;apply(true)}
 apply(false);
@@ -1901,12 +1901,6 @@ if(bar){const g=document.createElement('span');g.className='tf-glide instant';g.
   bar.addEventListener('transitionend',e=>{if(e.target===bar&&e.propertyName==='max-height')place(true)});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>place(true));
   place(true);
-  // Currency label rolls in when it changes (USD, EUR, BTC).
-  const u=document.getElementById('unitBtn');
-  if(u){let last=u.textContent;new MutationObserver(()=>{const t=u.textContent;if(t===last||u.querySelector('.ulbl'))return;last=t;
-      if(reduce.matches)return;u.textContent='';const sp=document.createElement('span');sp.className='ulbl roll';sp.textContent=t;u.appendChild(sp);
-      sp.addEventListener('animationend',()=>{if(u.firstChild===sp&&u.childNodes.length===1){u.textContent=sp.textContent;last=u.textContent}},{once:true});
-    }).observe(u,{childList:true,characterData:true,subtree:true})}
 }
 // 2. Back-to-latest arrow: shows only after panning back in time.
 const box=document.querySelector('.chartbox');
@@ -2031,13 +2025,12 @@ setInterval(pc,1500);
 </script><script>
 (function(){
   var $=function(id){return document.getElementById(id)},pop=$('tbPop'),btn=$('moreBtn');if(!pop||!btn)return;
-  function styleNow(){return /candles/i.test($('styleBtn').getAttribute('aria-label')||'')?'candles':'bars'}
-  function sync(){pop.querySelectorAll('.tbseg button').forEach(function(b){b.classList.toggle('on',b.dataset.v===styleNow())})}
-  function show(on){pop.hidden=!on;btn.setAttribute('aria-expanded',String(on));if(on)sync()}
+  // One strip of icons: chart style, drawing tools, magnet. It stays open while a tool is in use and closes when the drawing is done.
+  function show(on){pop.hidden=!on;btn.setAttribute('aria-expanded',String(on));if(!on&&mode)setMode(null)}
+  window.__toolsClose=function(){if(!pop.hidden)show(false)};
   btn.addEventListener('click',function(e){e.stopPropagation();show(pop.hidden)});
-  pop.addEventListener('click',function(e){e.stopPropagation()});
-  pop.querySelectorAll('.tbseg button').forEach(function(b){b.addEventListener('click',function(){if(styleNow()!==b.dataset.v)$('styleBtn').click();sync()})});
-  pop.querySelector('[data-k="draw"]').addEventListener('click',function(){show(false);$('toolsBtn').click()});
+  document.addEventListener('pointerdown',function(e){if(pop.hidden||mode||pop.contains(e.target)||btn.contains(e.target))return;show(false)},true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!pop.hidden&&!mode){show(false);btn.focus()}});
   // Dec 17 2026: it draws the visible chart, the price,
   // the time frame and "chartxmr.com" into one image on this device (nothing is uploaded or stored), then opens the
   // phone's share sheet, or downloads the PNG where sharing files isn't supported.
@@ -2085,12 +2078,9 @@ setInterval(pc,1500);
   }
   // Dec 16 2026. The chart swallows touch taps, so no click reaches
   // the page; close on any pointer press outside the menu and its button, caught before the chart sees it.
-  document.addEventListener('pointerdown',function(e){if(!pop.hidden&&!pop.contains(e.target)&&!btn.contains(e.target))show(false)},true);
-  document.addEventListener('click',function(e){if(e.isTrusted&&!pop.hidden)show(false)});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!pop.hidden){show(false);btn.focus()}});
 })();
 </script><script>
-(function(){var t=document.getElementById('drawTray'),x=t&&t.querySelector('.trayx');if(x)x.addEventListener('click',function(){var b=document.getElementById('toolsBtn');if(b&&!t.hidden)b.click()})})();
+
 </script><script>
 (function(){
   // Dec 19 2026: "Support" in the footer with the ticker's Monero icon; opens the address with a copy button.
