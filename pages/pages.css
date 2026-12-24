@@ -2,8 +2,8 @@
 @font-face{font-family:"Geist Mono";font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/GeistMono-Regular.woff2) format("woff2")}
 @font-face{font-family:"Geist Mono";font-weight:500 700;font-style:normal;font-display:swap;src:url(/fonts/GeistMono-Medium.woff2) format("woff2")}
 *{box-sizing:border-box}
-html{background:#050505}
-body{margin:0;background:#050505;color:#d9d9d9;font:15px/1.7 "Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:-.02em;-webkit-text-size-adjust:100%}
+html{background:#101011}
+body{margin:0;background:#101011;color:#d9d9d9;font:15px/1.7 "Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:-.02em;-webkit-text-size-adjust:100%}
 main{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 22px) 20px calc(env(safe-area-inset-bottom,0px) + 56px)}
 nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;padding-bottom:14px;border-bottom:1px solid #1c1c1c;margin-bottom:28px}
 nav span{display:flex;gap:16px}
@@ -32,7 +32,7 @@ h2{display:flex;align-items:center;gap:12px}h2::after{content:"";flex:1 1 auto;b
 main a{overflow-wrap:anywhere}
 
 /* 5-step dark tonal surface ramp and typography shared with the chart and /lite. */
-:root{color-scheme:dark;--s-bg:#050505;--s-low:#0e0e11;--s-mid:#151519;--s-high:#1f1f24;--s-top:#28282f;--t-1:#f4f4f5;--t-2:#a1a1aa;--t-3:#92929b;--og:#ff944d;--og-box:rgba(255,138,61,.16);--spring-spatial:cubic-bezier(.22,1.08,.36,1);--spring-effects:cubic-bezier(.2,0,0,1)}
+:root{color-scheme:dark;--s-bg:#101011;--s-low:#161618;--s-mid:#19191b;--s-high:#222225;--s-top:#2a2a2e;--t-1:#f4f4f5;--t-2:#a1a1aa;--t-3:#92929b;--og:#ff944d;--og-box:rgba(255,138,61,.16);--spring-spatial:cubic-bezier(.22,1.08,.36,1);--spring-effects:cubic-bezier(.2,0,0,1)}
 @supports(transition-timing-function:linear(0,1)){:root{--spring-spatial:linear(0,.009,.035 2.1%,.141 4.9%,.723 15.9%,.938 23.7%,1.017 30.4%,1.025 35.1%,1.014 43.6%,1.003 54.4%,.999 67%,1)}}
 html,body{background:var(--s-bg)}
 body{font:13.5px/1.62 "Geist",system-ui,-apple-system,sans-serif;letter-spacing:-.01em;color:var(--t-2);font-feature-settings:"tnum" 1}
@@ -65,7 +65,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--og);outline-offset
 p code,li code,td code{overflow-wrap:anywhere}pre.w code{white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Same frame as the chart page: hairlines, plain-text navigation, one accent. */
-:root{--line:#1d1d21;--t-3:#8b8b94}
+:root{--line:#262629;--t-3:#8b8b94}
 body{font-size:15px;line-height:1.65}
 main{max-width:720px;padding-top:0}
 nav,main>nav{min-height:48px;margin-bottom:40px;box-shadow:0 1px 0 var(--line);font-size:13px;padding-top:env(safe-area-inset-top,0px)}
@@ -80,7 +80,7 @@ h2{font-size:17px;margin:38px 0 8px;letter-spacing:-.015em}
 h3{font-size:15px;margin:26px 0 6px}
 .lede{font-size:16.5px;line-height:1.6}
 .muted{font-size:13.5px}
-pre{background:#0a0a0b;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+pre{background:#141415;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
 pre code{font-size:12.5px;background:none}
 code{border-radius:5px}
 th,td{border-bottom:1px solid var(--line)}

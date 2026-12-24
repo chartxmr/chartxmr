@@ -2621,8 +2621,8 @@ async def manifest():
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#050505",
-  "theme_color": "#050505",
+  "background_color": "#101011",
+  "theme_color": "#101011",
   "icons": [
     { "src": "/icon-192.png?v=12", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png?v=12", "sizes": "512x512", "type": "image/png", "purpose": "any" },
@@ -2823,10 +2823,10 @@ def _render_lite(q,candles,unit,rng):
           f'<a href="{_lite_path("btc",rng)}" class="pill{" active" if unit=="btc" else ""}">BTC</a></span>')
  st_cls="idle" if latest is None else ("warn" if delayed else "ok")
  return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>ChartXMR · Decentralized Monero price (No-JS)</title>
-<link rel="stylesheet" href="/pages.css?v=9">
+<link rel="stylesheet" href="/pages.css?v=10">
 <style>
 .top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
 .big-p{{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.04em;color:var(--t-1,#f4f4f5);font-variant-numeric:tabular-nums;line-height:1.08}}
@@ -2844,19 +2844,19 @@ def _render_lite(q,candles,unit,rng):
 .warn-pill{{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(201,162,39,.14);color:#ecc965;font-size:12px;font-weight:620}}
 .bar-nav{{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 10px}}
 .pgrp{{display:inline-flex;gap:2px;align-items:center}}
-.pill{{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;border:0;border-radius:6px;background:var(--s-low,#0e0e11);color:var(--t-2,#a1a1aa);text-decoration:none;font-size:12.5px;font-weight:530;transition:border-radius 260ms var(--spring-spatial,ease-out),transform 260ms var(--spring-spatial,ease-out),background-color 180ms var(--spring-effects,ease-out),color 180ms var(--spring-effects,ease-out),font-weight 180ms var(--spring-effects,ease-out)}}
+.pill{{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;border:0;border-radius:6px;background:var(--s-low,#161618);color:var(--t-2,#a1a1aa);text-decoration:none;font-size:12.5px;font-weight:530;transition:border-radius 260ms var(--spring-spatial,ease-out),transform 260ms var(--spring-spatial,ease-out),background-color 180ms var(--spring-effects,ease-out),color 180ms var(--spring-effects,ease-out),font-weight 180ms var(--spring-effects,ease-out)}}
 .pgrp .pill:first-child{{border-radius:999px 6px 6px 999px}}
 .pgrp .pill:last-child{{border-radius:6px 999px 999px 6px}}
 .pgrp .pill:only-child,.pill.refresh{{border-radius:999px}}
-.pill:hover{{color:var(--t-1,#f4f4f5);background:var(--s-high,#1f1f24)}}
+.pill:hover{{color:var(--t-1,#f4f4f5);background:var(--s-high,#222225)}}
 .pill:active{{border-radius:8px!important;transform:scale(.97)}}
-.pill.active{{border-radius:999px!important;color:var(--og,#ff944d);background:var(--s-top,#28282f);font-weight:660}}
+.pill.active{{border-radius:999px!important;color:var(--og,#ff944d);background:var(--s-top,#2a2a2e);font-weight:660}}
 .pill.refresh{{margin-left:auto}}
-.chart-svg{{display:block;width:100%;height:auto;background:var(--s-low,#0e0e11);border:0;border-radius:16px}}
-.chart-empty{{padding:36px 16px;text-align:center;color:var(--t-3,#92929b);background:var(--s-low,#0e0e11);border:0;border-radius:16px;font-size:14px}}
+.chart-svg{{display:block;width:100%;height:auto;background:var(--s-low,#161618);border:0;border-radius:16px}}
+.chart-empty{{padding:36px 16px;text-align:center;color:var(--t-3,#92929b);background:var(--s-low,#161618);border:0;border-radius:16px;font-size:14px}}
 .cmeta{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--t-3,#92929b);margin:8px 2px 22px;font-variant-numeric:tabular-nums}}
 .vtable{{display:table;width:100%;border-collapse:separate;border-spacing:0 2px;margin:8px 0 12px;overflow:visible}}
-.vtable td,.vtable th{{padding:10px 14px;border:0;background:var(--s-mid,#151519);vertical-align:baseline}}
+.vtable td,.vtable th{{padding:10px 14px;border:0;background:var(--s-mid,#19191b);vertical-align:baseline}}
 .vtable thead th{{background:transparent;padding:4px 14px 6px;color:var(--t-3,#92929b);font-size:12px}}
 .vtable td:first-child{{border-radius:4px 0 0 4px;white-space:normal;overflow-wrap:break-word}}
 .vtable td:last-child{{border-radius:0 4px 4px 0}}
@@ -2870,11 +2870,11 @@ def _render_lite(q,candles,unit,rng):
 .vtable small{{display:block;color:var(--t-3,#92929b);font-size:12px;margin-top:2px}}
 .vtable tr.off td,.vtable tr.off strong{{color:var(--t-3,#92929b)}}
 .eq{{font:12.5px "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t-2,#a1a1aa);margin:8px 0 14px}}
-.notice-box{{padding:13px 15px;border:0;border-radius:16px;background:var(--s-mid,#151519);font-size:13px;color:var(--t-2,#a1a1aa);line-height:1.55;margin:18px 0}}
+.notice-box{{padding:13px 15px;border:0;border-radius:16px;background:var(--s-mid,#19191b);font-size:13px;color:var(--t-2,#a1a1aa);line-height:1.55;margin:18px 0}}
 .notice-box strong{{color:var(--og,#ff944d)}}
-.xmr-well{{display:block;margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--s-low,#0e0e11);color:var(--t-1,#f4f4f5);font:12px/1.5 "Geist Mono",ui-monospace,monospace;word-break:break-all;user-select:all;-webkit-user-select:all}}
+.xmr-well{{display:block;margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--s-low,#161618);color:var(--t-1,#f4f4f5);font:12px/1.5 "Geist Mono",ui-monospace,monospace;word-break:break-all;user-select:all;-webkit-user-select:all}}
 .dgrp-list{{display:flex;flex-direction:column;gap:2px;margin:8px 0 14px}}
-details.dsec{{border:0;border-radius:4px;background:var(--s-mid,#151519);padding:0 14px;font-size:13.5px;transition:border-radius 320ms var(--spring-spatial,ease-out),margin 320ms var(--spring-spatial,ease-out),background-color 180ms var(--spring-effects,ease-out)}}
+details.dsec{{border:0;border-radius:4px;background:var(--s-mid,#19191b);padding:0 14px;font-size:13.5px;transition:border-radius 320ms var(--spring-spatial,ease-out),margin 320ms var(--spring-spatial,ease-out),background-color 180ms var(--spring-effects,ease-out)}}
 .dgrp-list details.dsec:first-child{{border-radius:16px 16px 4px 4px}}
 .dgrp-list details.dsec:last-child{{border-radius:4px 4px 16px 16px}}
 .dgrp-list details.dsec:only-child{{border-radius:16px}}
@@ -2888,7 +2888,7 @@ details.dsec summary::-webkit-details-marker{{display:none}}
 details.dsec summary::after{{content:"";flex:0 0 auto;width:7px;height:7px;margin-right:3px;border-right:1.5px solid var(--t-3,#92929b);border-bottom:1.5px solid var(--t-3,#92929b);transform:translateY(-2px) rotate(45deg);transition:transform 260ms var(--spring-spatial,ease-out)}}
 details.dsec[open]>summary::after{{transform:translateY(2px) rotate(-135deg)}}
 details.dsec p{{margin:2px 0 12px;font-size:13px;color:var(--t-2,#a1a1aa)}}
-details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
+details.dsec .vtable td{{background:var(--s-high,#222225)}}
 @media(max-width:420px){{.bar-nav{{gap:5px}}.pill{{padding:0 8px;min-height:32px;font-size:12px}}.vtable td,.vtable th{{padding:9px 10px}}details.dsec{{padding:0 11px}}}}
 @media(prefers-reduced-motion:reduce){{.pill,details.dsec,details.dsec summary::after{{transition:none}}.pill:active{{transform:none}}}}
 /* Same frame as the chart page. */
@@ -2897,7 +2897,7 @@ details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
 .pgrp .pill:first-child{{padding-left:0}}.pill.refresh{{padding-right:0}}.pill:hover{{background:none}}.pill.active{{color:var(--og)}}
 .pgrp+.pgrp{{margin-left:12px}}
 .status-pill,.status-pill.ok,.status-pill.warn,.warn-pill{{background:none;padding:0}}
-.chart-svg,.chart-empty,.notice-box,.xmr-well{{background:#0a0a0b;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}}
+.chart-svg,.chart-empty,.notice-box,.xmr-well{{background:#141415;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}}
 .vtable{{border-spacing:0}}.vtable td,.vtable td:first-child,.vtable td:last-child,details.dsec .vtable td{{background:none!important;border-radius:0!important;padding:11px 0;border-bottom:1px solid var(--line)}}.vtable thead th{{padding:4px 0 8px;border-bottom:1px solid var(--line)}}.vtable td.num,.vtable th.num{{padding-left:14px}}
 .dgrp-list{{gap:0}}.dgrp-list details.dsec,details.dsec[open]{{background:none;border-radius:0!important;margin:0!important;padding:0;box-shadow:0 1px 0 var(--line)}}
 @media(max-width:420px){{.pill,.pgrp .pill:last-child{{padding:0 7px}}.pgrp+.pgrp{{margin-left:4px}}}}

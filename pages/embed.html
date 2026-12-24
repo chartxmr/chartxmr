@@ -4,21 +4,21 @@
 <style>
 @font-face{font-family:"Geist";src:url(/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:dark;--x:18px}*{box-sizing:border-box}
-html,body{height:100%;margin:0;background:#050505}
+html,body{height:100%;margin:0;background:#101011}
 body{display:flex;flex-direction:column;color:#a1a1aa;font:13px/1.4 "Geist",system-ui,sans-serif;font-feature-settings:"tnum" 1;letter-spacing:-.01em;overflow:hidden}
 a{color:inherit;text-decoration:none}a:hover{color:#f4f4f5}a:focus-visible,button:focus-visible{outline:2px solid #ff944d;outline-offset:2px;border-radius:6px}
 header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:12px var(--x) 4px}
 .mk{display:flex;align-items:center;gap:9px;flex:1 1 auto;min-width:0}.mk img{height:34px;width:auto;display:block}
 .pr{display:flex;align-items:baseline;gap:7px;font-size:12px}.pr b{font-size:21px;line-height:1.15;font-weight:680;letter-spacing:-.03em;color:#f4f4f5}
 .sm{font-size:12px;display:block}
-.tf{display:flex;gap:2px}.tf button{appearance:none;border:0;border-radius:999px;background:none;color:#a1a1aa;font-family:inherit;font-weight:550;font-size:12.5px;line-height:1;height:32px;min-width:34px;padding:0 8px;cursor:pointer}
-.tf button[aria-pressed=true]{background:#28282f;color:#ff944d;font-weight:670}
+.tf{display:flex;gap:2px}.tf button{appearance:none;border:0;border-radius:0;background:none;color:#a1a1aa;font-family:inherit;font-weight:550;font-size:12.5px;line-height:1;height:32px;min-width:34px;padding:0 8px;cursor:pointer}
+.tf button[aria-pressed=true]{color:#ff944d;box-shadow:inset 0 -2px 0 -0px #ff944d}
 #c{flex:1 1 auto;min-height:0;position:relative}#m{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:10px var(--x) 14px;font-size:12px;color:#92929b}footer b{color:#ff944d;font-weight:620}
 @media(max-width:340px){.tf button{min-width:29px;padding:0 5px}.tf{margin-left:-7px!important}}
 footer button{appearance:none;border:0;background:none;color:inherit;font:inherit;padding:4px 0;margin:-4px 0;cursor:pointer}footer button:hover{color:#f4f4f5}
-footer{position:relative}#info{position:absolute;z-index:3;left:var(--x);right:var(--x);bottom:calc(100% - 2px);max-height:calc(100vh - 54px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;background:#151519;border-radius:12px;font-size:12.5px;line-height:1.5}#info p{margin:0}#info p+p{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 16px}#info a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}
-#ok{appearance:none;border:0;border-radius:999px;background:#f4f4f5;color:#050505;font-family:inherit;font-size:13px;font-weight:620;min-height:36px;padding:0 18px;margin:12px 0 0;cursor:pointer}
+footer{position:relative}#info{position:absolute;z-index:3;left:var(--x);right:var(--x);bottom:calc(100% - 2px);max-height:calc(100vh - 54px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;background:#19191b;border-radius:10px;box-shadow:0 0 0 1px #262629;font-size:12.5px;line-height:1.5}#info p{margin:0}#info p+p{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 16px}#info a{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}
+#ok{appearance:none;border:0;border-radius:6px;background:#f4f4f5;color:#101011;font-family:inherit;font-size:13px;font-weight:620;min-height:36px;padding:0 18px;margin:12px 0 0;cursor:pointer}
 #back{align-self:flex-start;padding:calc(env(safe-area-inset-top,0px) + 10px) var(--x) 4px;font-size:13px;line-height:24px}
 #c{touch-action:none}html.solo{--x:24px}html.solo body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}html.solo footer{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
 .tf{margin-left:-10px}@media(min-width:560px){.tf{margin:0 -8px 0 0}}
@@ -65,7 +65,7 @@ function drawCandles(c,hr,vr,d,toY){const sp=d.barSpacing,ww=Math.max(1,Math.rou
     else{c.fillRect(wx,top,ww,Math.max(1,bot-top));c.fillRect(bx,bt,bw,bh)}}}
 const L=LightweightCharts,fmt=v=>unit==='btc'?v.toFixed(6):v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 $('pair').textContent='XMR / '+unit.toUpperCase();
-const chart=L.createChart($('c'),{autoSize:true,layout:{background:{color:'#050505'},textColor:'#8b8b93',fontFamily:'"Geist",system-ui,sans-serif',attributionLogo:false},grid:{vertLines:{visible:false},horzLines:{visible:false}},rightPriceScale:{mode:L.PriceScaleMode.Logarithmic,borderVisible:false,scaleMargins:{top:.08,bottom:.06}},timeScale:{borderVisible:false,rightOffset:2},crosshair:{mode:L.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
+const chart=L.createChart($('c'),{autoSize:true,layout:{background:{color:'#101011'},textColor:'#a6a6ae',fontFamily:'"Geist",system-ui,sans-serif',attributionLogo:false},grid:{vertLines:{visible:false},horzLines:{visible:false}},rightPriceScale:{mode:L.PriceScaleMode.Logarithmic,borderVisible:true,borderColor:'#262629',scaleMargins:{top:.08,bottom:.06}},timeScale:{borderVisible:true,borderColor:'#262629',ticksVisible:true,rightOffset:2},crosshair:{mode:L.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
 const pf={type:'custom',formatter:fmt,minMove:unit==='btc'?.000001:.01},s=chart.addCustomSeries(ohlcBarView('#ececec'),{priceFormat:pf,priceLineVisible:false,lastValueVisible:false});
 function start(t){const d=new Date(t*1000),y=d.getUTCFullYear(),m=d.getUTCMonth();if(tf==='1d')return Math.floor(t/86400)*86400;if(tf==='1w'){const x=Math.floor(t/86400)*86400;return x-((d.getUTCDay()+6)%7)*86400}return Date.UTC(y,tf==='1m'?m:tf==='3m'?Math.floor(m/3)*3:0,1)/1000}
 function draw(){const m=new Map(),days=raw.slice();if(live){const t=Math.floor(NOW()/864e5)*86400,z=days[days.length-1];if(z&&z.t===t)days[days.length-1]={t,o:z.o,h:Math.max(z.h,live),l:Math.min(z.l,live),c:live};else if(z&&t>z.t)days.push({t,o:live,h:live,l:live,c:live})}
