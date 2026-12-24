@@ -1811,8 +1811,7 @@ function poolGrowth(ord,days,live){const first={};for(const n of ord){const x=da
 function poolLive(d,names){const live={};for(const n of names){let t=0;for(const k of ['bid','ask'])for(const v of d.venues[n][k]||[])t+=v||0;live[n]=t}return live}
 function poolDays(names,on,d){
   const live=poolLive(d,names),{mode,days,bars}=poolBars(live);
-  // The section stays in place without history and says why, so a failed read is never silent.
-  if(days.length<2)return `<div class="pdays"><div class="pdh">Offer pool over time</div><p class="fine pgn">${poolHistNote?'The daily history could not be read. It will be tried again. ('+esc(poolHistNote)+')':poolHist&&poolHistWait>6000?'Daily bars appear here once two days are saved.':'Loading the daily history\u2026'}</p></div>`;
+  if(days.length<2)return poolHistNote||(poolHist&&poolHistWait>6000)?'':'<div class="pdays"><div class="pdh">Offer pool over time</div><p class="fine pgn">Loading the daily history\u2026</p></div>';
   const ord=Object.keys(DCOL).filter(n=>on(n)||(DEPTH_ST.hl.size===0)),sum=x=>ord.reduce((a,n)=>a+(+x.pool[n]||0),0),max=Math.max(...bars.map(sum));if(!(max>0))return '';
   if(poolPick&&!bars.some(x=>x.key===poolPick))poolPick=null;
   const top=poolNice(max),sel=bars.find(x=>x.key===poolPick),W=300,H=120,bw=W/Math.max(bars.length,10),gap=bw*(bars.length>24?.4:.55);let g='';

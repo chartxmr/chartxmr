@@ -34,7 +34,7 @@ def test_days_are_saved_once_and_pruning_leaves_them(monkeypatch):
             deleted.append(p); return httpx.Response(204)
         if req.method == "POST":
             import json
-            r = json.loads(req.content); store[r["id"]] = r; return httpx.Response(201)
+            r = json.loads(req.content); assert "id" not in r; store[r["metadata"]["day"]] = r; return httpx.Response(201)
         if p["source"] == "eq." + app.POOL_SOURCE:
             return httpx.Response(200, json=[{"day": r["metadata"]["day"], "pool": r["metadata"]["pool"]} for r in store.values()])
         return httpx.Response(200, json=[row("Bisq", 400, 10, 20, app.BISQ_NODE_FEED)])
@@ -49,7 +49,7 @@ def test_days_are_saved_once_and_pruning_leaves_them(monkeypatch):
 
     monkeypatch.setattr(app.s, "supabase_url", "https://x.test"); monkeypatch.setattr(app.s, "supabase_service_role_key", "k")
     monkeypatch.setattr(app, "C", None, raising=False)
-    monkeypatch.setattr(app, "POOL_STATE", {"done": None, "retry_at": 0.0, "empty": set()}); monkeypatch.setattr(app, "POOL_CACHE", {"at": 0.0, "days": None})
+    monkeypatch.setattr(app, "POOL_STATE", {"done": None, "retry_at": 0.0, "empty": set(), "unsaved": {}}); monkeypatch.setattr(app, "POOL_CACHE", {"at": 0.0, "days": None})
     days = asyncio.run(go())
     assert [d["day"] for d in days] == [(datetime(2026, 12, 11) + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(12)]
     assert days[0]["pool"] == {"Bisq": 30.0} and len(store) == 12
@@ -66,7 +66,7 @@ def test_reading_the_history_fills_missing_days_and_reports_a_failure(monkeypatc
         if req.method == "POST":
             if broken["on"]:
                 return httpx.Response(400, text="secret detail")
-            r = json.loads(req.content); store[r["id"]] = r; return httpx.Response(201)
+            r = json.loads(req.content); assert "id" not in r; store[r["metadata"]["day"]] = r; return httpx.Response(201)
         if p["source"] == "eq." + app.POOL_SOURCE:
             return httpx.Response(200, json=[{"day": r["metadata"]["day"], "pool": r["metadata"]["pool"]} for r in store.values()])
         return httpx.Response(200, json=[row("Bisq", 400, 10, 20, app.BISQ_NODE_FEED)])
@@ -81,10 +81,10 @@ def test_reading_the_history_fills_missing_days_and_reports_a_failure(monkeypatc
 
     monkeypatch.setattr(app.s, "supabase_url", "https://x.test"); monkeypatch.setattr(app.s, "supabase_service_role_key", "k")
     monkeypatch.setattr(app, "C", None, raising=False); monkeypatch.setattr(app, "POOL_LOCK", None)
-    fresh = lambda: (monkeypatch.setattr(app, "POOL_STATE", {"done": None, "retry_at": 0.0, "empty": set()}), monkeypatch.setattr(app, "POOL_CACHE", {"at": 0.0, "days": None}))
+    fresh = lambda: (monkeypatch.setattr(app, "POOL_STATE", {"done": None, "retry_at": 0.0, "empty": set(), "unsaved": {}}), monkeypatch.setattr(app, "POOL_CACHE", {"at": 0.0, "days": None}))
     fresh(); broken["on"] = True
     body, cache = asyncio.run(go(1))[0]
-    assert body["days"] == [] and body["fault"] == "HTTP 400" and body["complete"] is False and "s-maxage=5" in cache
+    assert len(body["days"]) == 3 and body["fault"] == "HTTP 400" and "secret" not in str(body) and body["complete"] is False and "s-maxage=5" in cache
     fresh(); broken["on"] = False
     first, last = (lambda o: (o[0], o[-1]))(asyncio.run(go(7)))
     assert len(first[0]["days"]) == 3 and first[0]["complete"] is False

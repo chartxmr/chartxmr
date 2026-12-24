@@ -1733,7 +1733,7 @@ SUPABASE_RETENTION_DAYS=14
 # lost connection does not look like offers leaving. Display only: nothing here feeds the price.
 POOL_SOURCE="pool day";POOL_HOURS=(1,4,7,10,13,16,19,22);POOL_FROM="2026-12-11"
 POOL_MIN_SAMPLES=3;POOL_DAYS_PER_RUN=1;POOL_DAYS_PER_READ=3
-POOL_STATE={"done":None,"retry_at":0.0,"empty":set()};POOL_CACHE={"at":0.0,"days":None};POOL_LOCK=asyncio.Lock()
+POOL_STATE={"done":None,"retry_at":0.0,"empty":set(),"unsaved":{}};POOL_CACHE={"at":0.0,"days":None};POOL_LOCK=asyncio.Lock()
 async def supabase_prune_snapshots():
  # Dec 2 2026: once a day, delete raw readings older than 14
  # days. Daily candles live in xmr_daily_candles and are never touched here.
@@ -1960,28 +1960,34 @@ async def pool_days_load():
   if len(items)<1000:break
  return out
 async def pool_daily_maintenance(now_utc=None,per_run=None):
- import time as _t,uuid
+ import time as _t
  now=now_utc or datetime.now(timezone.utc);today=now.strftime("%Y-%m-%d")
  if not _sb_ready() or POOL_STATE["done"]==today or _t.time()<POOL_STATE["retry_at"]:return 0
  POOL_STATE["retry_at"]=_t.time()+60
  saved=await pool_days_load();midnight=now.replace(hour=0,minute=0,second=0,microsecond=0);missing=[]
  for k in range(SUPABASE_RETENTION_DAYS,0,-1):
   d=midnight-timedelta(days=k);key=d.strftime("%Y-%m-%d")
-  if key>=POOL_FROM and key not in saved and key not in POOL_STATE["empty"]:missing.append((d,key))
+  if key>=POOL_FROM and key not in saved and key not in POOL_STATE["empty"] and key not in POOL_STATE["unsaved"]:missing.append((d,key))
  if not missing:POOL_STATE["done"]=today;return 0
  url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots";n=0
  async def at(moment):
   params=[("select","source,price_usd_per_xmr,price_btc_per_xmr,btc_usd,observed_at,feed:metadata->>feed,liquidity:metadata->liquidity"),("source","in.("+",".join(SRC_NAMES)+")"),("metadata->>ingest_method","eq.raspberry_pi_pusher"),("observed_at","gte."+_hour_iso(moment-timedelta(seconds=BRIDGE_FRESHNESS_SECONDS))),("observed_at","lte."+_hour_iso(moment)),("order","observed_at.desc"),("limit","200")]
   r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();return pool_totals(r.json())
- batch=missing[:per_run or POOL_DAYS_PER_RUN]
+ batch=missing[:per_run or POOL_DAYS_PER_RUN];failed=None
  for d,key in batch:
   pool=pool_day(await asyncio.gather(*(at(d+timedelta(hours=h)) for h in POOL_HOURS)))
   if not pool:POOL_STATE["empty"].add(key);continue
-  # The id is derived from the day, so two servers saving the same day write one row.
-  row={"id":str(uuid.uuid5(uuid.NAMESPACE_URL,"chartxmr-pool-"+key)),"source":POOL_SOURCE,"pair":"XMR","metadata":{"day":key,"pool":pool},"observed_at":_hour_iso(d+timedelta(hours=12))}
-  r=await C.post(url+"?on_conflict=id",json=row,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}))
-  if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
+  # The table assigns the row id itself (its type differs between databases). Should two servers save
+  # the same day at once, both rows hold the same figures and the reader keeps one per day.
+  row={"source":POOL_SOURCE,"pair":"XMR","matched_offers":0,"parsed_price_count":0,"metadata":{"day":key,"pool":pool},"observed_at":_hour_iso(d+timedelta(hours=12))}
+  try:
+   r=await C.post(url,json=row,headers=_sb_headers({"Content-Type":"application/json","Prefer":"return=minimal"}))
+   if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
+  except Exception as e:
+   # The day is still shown from memory; another server or a later start tries the save again.
+   POOL_STATE["unsaved"][key]=pool;failed=e;continue
   n+=1;POOL_CACHE["at"]=0.0
+ if failed:raise failed
  POOL_STATE["retry_at"]=_t.time()+5  # more days may be missing; a failed run waits the full minute instead
  return n
 def pool_fault(exc):
@@ -1989,6 +1995,8 @@ def pool_fault(exc):
  code=getattr(getattr(exc,"response",None),"status_code",None)
  if code is None:
   m=re.match(r"HTTP (\d{3})",str(exc));code=m.group(1) if m else None
+  c=re.search(r'"code":"([0-9A-Z]{5,8})"',str(exc))
+  if code and c:code+=" "+c.group(1)  # the database's own error code
  return "HTTP "+str(code) if code else type(exc).__name__
 async def pool_fill():
  # Runs when the history is read and closed days are still missing, so it does not depend on the
@@ -1998,12 +2006,12 @@ async def pool_fill():
  if not POOL_LOCK.locked():
   async with POOL_LOCK:
    try:await asyncio.wait_for(pool_daily_maintenance(per_run=POOL_DAYS_PER_READ),8);POOL_STATE["fault"]=None
-   except Exception as e:POOL_STATE["fault"]=pool_fault(e);print("Pool day save failure:",exception_text(e)[:160])
+   except Exception as e:POOL_STATE["fault"]=pool_fault(e);POOL_CACHE["at"]=0.0;print("Pool day save failure:",exception_text(e)[:160])
  return POOL_STATE["done"]==day,POOL_STATE.get("fault")
 async def pool_history():
  import time as _t
  if POOL_CACHE["days"] is None or _t.time()-POOL_CACHE["at"]>600:
-  days=await pool_days_load() if _sb_ready() else {}
+  days={**POOL_STATE["unsaved"],**(await pool_days_load() if _sb_ready() else {})}
   POOL_CACHE.update(at=_t.time(),days=[{"day":k,"pool":days[k]} for k in sorted(days)])
  return POOL_CACHE["days"]
 async def refresh_after_ingest():
@@ -2597,7 +2605,7 @@ async def pool_history_endpoint():
  except Exception as e:
   print("Pool history read failure:",exception_text(e)[:160])
   return JSONResponse({"notice":DATA_NOTICE,"within_pct":DEPTH_MAX_PCT,"days":[],"complete":False,"fault":pool_fault(e)},headers={"Cache-Control":"no-store"})
- return JSONResponse({"notice":DATA_NOTICE,"within_pct":DEPTH_MAX_PCT,"days":days,"complete":complete,"fault":fault,"days_without_enough_readings":sorted(POOL_STATE["empty"])},headers={"Cache-Control":"public, max-age=0, s-maxage=600, stale-while-revalidate=1200" if complete else "public, max-age=0, s-maxage=5"})
+ return JSONResponse({"notice":DATA_NOTICE,"within_pct":DEPTH_MAX_PCT,"days":days,"complete":complete,"fault":fault,"days_without_enough_readings":sorted(POOL_STATE["empty"]),"days_not_saved":sorted(POOL_STATE["unsaved"])},headers={"Cache-Control":"public, max-age=0, s-maxage=600, stale-while-revalidate=1200" if complete else "public, max-age=0, s-maxage=5"})
 @app.get("/sources/history")
 async def sources_history_endpoint():
  try:body=await source_history()
