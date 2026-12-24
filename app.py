@@ -2895,7 +2895,7 @@ details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
 @media(max-width:420px){{.bar-nav{{gap:5px}}.pill{{padding:0 8px;min-height:32px;font-size:12px}}.vtable td,.vtable th{{padding:9px 10px}}details.dsec{{padding:0 11px}}}}
 @media(prefers-reduced-motion:reduce){{.pill,details.dsec,details.dsec summary::after{{transition:none}}.pill:active{{transform:none}}}}
 /* Same frame as the chart page. */
-.big-p,.sub-p,.vtable td.num{{font-family:"Geist Mono",ui-monospace,Menlo,monospace;letter-spacing:-.04em}}.big-p{{font-size:clamp(28px,5vw,38px);font-weight:600}}
+.big-p{{font-size:clamp(24px,4vw,30px);font-weight:620;letter-spacing:-.03em}}
 .pill,.pgrp .pill:first-child,.pgrp .pill:last-child,.pgrp .pill:only-child,.pill.refresh,.pill.active{{border-radius:0!important;background:none;padding:0 10px;font-size:13px;font-weight:560}}
 .pgrp .pill:first-child{{padding-left:0}}.pill.refresh{{padding-right:0}}.pill:hover{{background:none}}.pill.active{{color:var(--og)}}
 .pgrp+.pgrp{{margin-left:12px}}
