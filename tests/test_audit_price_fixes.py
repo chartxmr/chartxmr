@@ -9,7 +9,7 @@ import app
 BTC = {"Bisq": 0.0083, "Eigenwallet": 0.0084}
 
 
-def aggregate(monkeypatch, rate, quotes):
+def aggregate(monkeypatch, rate, quotes, agreed=(385.0, 0.0084)):
     async def none(*a, **k):
         return None
 
@@ -29,6 +29,7 @@ def aggregate(monkeypatch, rate, quotes):
     monkeypatch.setattr(app, "bisq_from_own_node", lambda r: True)
     monkeypatch.setattr(app, "BISQ_PAUSED", False)
     a = app.Aggregator()
+    a.agreed = {u: (v, app.ts()) for u, v in zip(("usd", "btc"), agreed)}
     for name, attr in (("BasicSwap", "pi_basicswap"), ("Eigenwallet", "pi_eigenwallet"), ("Haveno", "pi_haveno"), ("Bisq", "pi_bisq")):
         if name in quotes:
             setattr(a, attr, {"received_at": app.ts(), "quote": quotes[name]})

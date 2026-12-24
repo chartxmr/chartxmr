@@ -276,9 +276,44 @@ def test_btc_usd_averages_haveno_and_bisq_when_close():
     assert rate == pytest.approx((90100 + 90500) / 2) and parts == {"Haveno": 90100, "Bisq": 90500}
 
 
-def test_btc_usd_uses_haveno_when_bisq_disagrees():
-    rate, basis, _ = app.combine_btc_usd([90000], [96000], [], [], 0)
-    assert rate == 90000 and "Bisq more than 3% away" in basis
+def test_btc_usd_counts_both_up_to_five_percent_apart():
+    assert app.combine_btc_usd([47591], [46000], [], [], 0, 46000)[0] == pytest.approx(46795.5)  # 3.5% apart
+
+
+def test_btc_usd_further_apart_uses_the_one_closer_to_the_last_agreed_rate():
+    assert app.combine_btc_usd([50000], [46000], [], [], 0, 46100)[:2] == (46000, "Bisq (closer to the last agreed rate)")
+    assert app.combine_btc_usd([46000], [40000], [], [], 0, 46100)[0] == 46000
+    assert app.combine_btc_usd([90000], [96000], [], [], 0)[0] == 93000  # nothing on record: neither is preferred
+
+
+@pytest.fixture
+def rates(monkeypatch):
+    saved = {}
+    async def history(): return {"Haveno": [], "Bisq": []}
+    async def last(): return dict(saved)
+    monkeypatch.setattr(app, "btc_usd_part_history", history); monkeypatch.setattr(app, "supabase_last_agreed", last)
+    monkeypatch.setattr(app, "BTCUSD_AGREED", {"rate": None, "time": None, "read": 0.0})
+
+    def read(haveno, bisq):
+        async def h(): return haveno
+        async def b(): return bisq
+        monkeypatch.setattr(app, "haveno_implied_btc_usd", h); monkeypatch.setattr(app, "bisq_node_btc_usd", b)
+        monkeypatch.setattr(app, "P2P_BTCUSD", {"rate": None, "at": 0.0, "parts": {}, "basis": ""})
+        return asyncio.run(app.btc_usd_reference())
+    return read, saved
+
+
+def test_a_moved_rate_never_becomes_the_agreed_one(rates):
+    read, _ = rates
+    assert read(46200, 46000) == 46100
+    for _ in range(5): assert read(50000, 46000) == 46000
+    assert app.BTCUSD_AGREED["rate"] == 46100
+
+
+def test_a_new_server_reads_the_saved_agreed_rate(rates):
+    read, saved = rates
+    saved["btcusd"] = (46100.0, "2026-12-23T20:00:00Z")
+    assert read(50000, 46000) == 46000
 
 
 def test_btc_usd_uses_whichever_part_reports():
@@ -700,3 +735,20 @@ def test_status_coverage_counts_minutes_with_a_reading():
     body = app.status_payload({}, cov)
     assert body["now"]["Eigenwallet"] == {"text": "No reading in the last 2 hours", "state": "idle"}
     assert body["windows"]["7d"]["minutes"] < 7 * 1440  # 7-day column not shown yet (the panel hides it)
+
+# ---------- tiny offers (Dec 23 2026) ----------
+
+def test_a_tiny_offer_never_counts_beside_a_larger_one():
+    import haveno_book as hb
+    book = [("buy", 370, 2), ("buy", 392, .05), ("sell", 385, 2), ("sell", 386, 2)]
+    b = hb.book_midpoint(list(book))
+    assert b["bid"] == 370 and b["bid_count"] == 1 and b["ask_count"] == 2
+    assert bp.book_rule([(370, 2), (392, .05)], [(385, 2), (386, 2)])[0] == 377.5
+    assert bp.sell_only_price([], [(380, .05), (384, 1), (386, .3)])[0] == 385
+
+
+def test_small_honest_offers_still_count():
+    import haveno_book as hb
+    assert bp.book_rule([(350, 2), (375, .3)], [(385, 2), (386, 2)])[0] == 380
+    b = hb.book_midpoint([("buy", 370, .05), ("buy", 372, .06), ("sell", 385, 2), ("sell", 386, 2)])
+    assert b["bid"] == 372 and b["bid_count"] == 2  # only tiny ones on this side: they are all there is

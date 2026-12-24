@@ -25,6 +25,7 @@ from typing import Any
 # Haveno amounts are atomic units: 1 XMR = 1e12 piconero.
 ATOMIC_PER_XMR = 1e12
 MIN_OFFER_XMR = float(os.environ.get("MIN_OFFER_XMR", "0.5"))
+TINY_OFFER_XMR = 0.1  # same as basicswap_pusher.py: never counts while a larger offer is on its side
 FAR_OFFER_LIMIT = 0.5
 STUB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "haveno_grpc")
 
@@ -89,7 +90,9 @@ def without_far_levels(
 
 def _filter_small(items: list[tuple[float, float]], min_xmr: float) -> list[float]:
     big = [p for p, a in items if a >= min_xmr]
-    return big if len(big) >= 2 else [p for p, _ in items]
+    if len(big) >= 2:
+        return big
+    return [p for p, a in items if a >= TINY_OFFER_XMR] or [p for p, _ in items]
 
 
 def book_midpoint(
@@ -122,8 +125,9 @@ def book_midpoint(
         "bid": bid,
         "ask": ask,
         "mid": (bid + ask) / 2,
-        "bid_count": len(raw_buys),
-        "ask_count": len(raw_sells),
+        # Offers that may set the price: a side with one real offer and one tiny one has one.
+        "bid_count": len(raw_buys) if len(bids) >= 2 else len(bids),
+        "ask_count": len(raw_sells) if len(asks) >= 2 else len(asks),
     }
 
 

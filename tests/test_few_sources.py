@@ -33,8 +33,10 @@ def test_one_source():
     assert out[0]["reason"] == "last_agreed" and out[0]["provider"] == "Eigenwallet"
 
 
-def test_nothing_on_record_keeps_the_earlier_rule():
-    assert kept({"Eigenwallet": 392}) == ["Eigenwallet"] and kept({"Bisq": 384, "Eigenwallet": 230}, None) == ["Bisq", "Eigenwallet"]
+def test_nothing_on_record_means_nothing_unconfirmed_counts():
+    assert kept({"Eigenwallet": 392}) == [] and kept({"Bisq": 384, "Eigenwallet": 230}, None) == []
+    assert C({"Eigenwallet": 392})[1][0]["reason"] == "no_agreed"
+    assert kept({"Bisq": 384, "Eigenwallet": 390}) == ["Bisq", "Eigenwallet"]  # two that agree confirm each other
     assert C({}, 385) == ({}, [])
 
 
@@ -96,12 +98,14 @@ def test_an_older_saved_price_never_replaces_a_newer_one(site):
     assert price(a, Eigenwallet=.0048)[0] is None and a.agreed["usd"][0] == 384.0
 
 
-def test_a_failed_lookup_still_gives_a_price(site, monkeypatch):
+def test_a_failed_lookup_never_shows_an_unconfirmed_price(site, monkeypatch):
     a, price = site
 
     async def down(): raise RuntimeError("down")
     monkeypatch.setattr(app, "supabase_last_agreed", down)
-    assert price(a, Eigenwallet=.00805)[0] == 386.4
+    assert price(a, Eigenwallet=.00805) == (None, None, [])
+    assert price(a, Bisq=.008, Eigenwallet=.0081)[2] == ["Bisq", "Eigenwallet"]
+    assert price(a, Eigenwallet=.00805)[0] == 386.4  # this server now has one of its own
 
 
 def test_the_price_api_needs_two_sources(site):

@@ -91,7 +91,7 @@ def test_after_a_failed_refresh_nobody_retries_for_ten_seconds(site, monkeypatch
 
 
 def test_a_refresh_cut_short_while_saving_keeps_price_and_time_together(monkeypatch):
-    a = app.Aggregator(); a.last = "2026-01-01T00:00:00+00:00"; monkeypatch.setattr(app, "A", a)
+    a = app.Aggregator(); a.last = "2026-01-01T00:00:00+00:00"; a.agreed = {"usd": (388.0, app.ts())}; monkeypatch.setattr(app, "A", a)
 
     class One:
         name = "Eigenwallet"

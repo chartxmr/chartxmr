@@ -297,6 +297,9 @@ def merge_depth(combined: dict[str, Any], liq: dict[str, Any]) -> None:
 # sell (offers on these books never match automatically). A one-sided book, or a
 # larger overlap, is skipped.
 MIN_OFFER_XMR = float(os.environ.get("MIN_OFFER_XMR", "0.5"))
+# Dec 23 2026: with only one offer of MIN_OFFER_XMR or more on a side, a throwaway offer could still set the
+# price. An offer under TINY_OFFER_XMR never counts while a larger one is on its side.
+TINY_OFFER_XMR = 0.1
 MAX_BOOK_CROSS = 0.02
 # Dec 9 2026: a book whose best buy and best sell are more than
 # MAX_BOOK_WIDTH apart (relative to their midpoint) gives no meaningful middle
@@ -320,7 +323,9 @@ def too_wide(bid: float, ask: float) -> bool:
 
 def without_small_offers(offers: list[tuple[float, float | None]]) -> list[tuple[float, float | None]]:
     big = [(p, a) for p, a in offers if a is not None and a >= MIN_OFFER_XMR]
-    return big if len(big) >= 2 else offers
+    if len(big) >= 2:
+        return big
+    return [(p, a) for p, a in offers if a is not None and a >= TINY_OFFER_XMR] or offers
 
 
 # Dec 5 2026: a single absurd offer (a buy at 1.0 BTC per XMR, ~170x the market)
@@ -348,7 +353,7 @@ def book_rule(buys: list[tuple[float, float | None]], sells: list[tuple[float, f
     buys, sells, far = without_far_offers(buys, sells)
     kb, ks = without_small_offers(buys), without_small_offers(sells)
     ignored = (len(buys) - len(kb)) + (len(sells) - len(ks))
-    note = f"; {ignored} offers under {MIN_OFFER_XMR:g} XMR ignored" if ignored else ""
+    note = f"; {ignored} small offers ignored" if ignored else ""
     if far:
         note += f"; {far} offers >{FAR_OFFER_LIMIT:.0%} from the book median ignored"
     if not kb or not ks:
@@ -374,8 +379,7 @@ SELL_ONLY_BASIS = "sell_only"
 def sell_only_price(buys, sells) -> tuple[float, float] | None:
     """(average of the two lowest sell offers, lowest sell offer), or None."""
     _, far_sells, _ = without_far_offers(buys, sells)
-    big = [p for p, a in far_sells if a is not None and a >= MIN_OFFER_XMR]
-    prices = sorted(p for p in (big if len(big) >= 2 else [p for p, _ in far_sells]) if p > 0)
+    prices = sorted(p for p, _ in without_small_offers(far_sells) if p > 0)
     return ((prices[0] + prices[1]) / 2, prices[0]) if len(prices) >= 2 else None
 
 
