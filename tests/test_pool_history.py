@@ -55,3 +55,37 @@ def test_days_are_saved_once_and_pruning_leaves_them(monkeypatch):
     assert days[0]["pool"] == {"Bisq": 30.0} and len(store) == 12
     assert deleted[0]["source"] == "neq." + app.POOL_SOURCE
     assert app.POOL_SOURCE not in app.SRC_NAMES
+
+
+def test_reading_the_history_fills_missing_days_and_reports_a_failure(monkeypatch):
+    store = {}; broken = {"on": False}
+
+    def handler(req):
+        import json
+        p = dict(req.url.params)
+        if req.method == "POST":
+            if broken["on"]:
+                return httpx.Response(400, text="secret detail")
+            r = json.loads(req.content); store[r["id"]] = r; return httpx.Response(201)
+        if p["source"] == "eq." + app.POOL_SOURCE:
+            return httpx.Response(200, json=[{"day": r["metadata"]["day"], "pool": r["metadata"]["pool"]} for r in store.values()])
+        return httpx.Response(200, json=[row("Bisq", 400, 10, 20, app.BISQ_NODE_FEED)])
+
+    async def go(times):
+        import json
+        app.C = httpx.AsyncClient(transport=httpx.MockTransport(handler)); app.POOL_LOCK = asyncio.Lock(); out = []
+        for _ in range(times):
+            app.POOL_STATE["retry_at"] = 0
+            r = await app.pool_history_endpoint(); out.append((json.loads(r.body), r.headers["cache-control"]))
+        return out
+
+    monkeypatch.setattr(app.s, "supabase_url", "https://x.test"); monkeypatch.setattr(app.s, "supabase_service_role_key", "k")
+    monkeypatch.setattr(app, "C", None, raising=False); monkeypatch.setattr(app, "POOL_LOCK", None)
+    fresh = lambda: (monkeypatch.setattr(app, "POOL_STATE", {"done": None, "retry_at": 0.0, "empty": set()}), monkeypatch.setattr(app, "POOL_CACHE", {"at": 0.0, "days": None}))
+    fresh(); broken["on"] = True
+    body, cache = asyncio.run(go(1))[0]
+    assert body["days"] == [] and body["fault"] == "HTTP 400" and body["complete"] is False and "s-maxage=5" in cache
+    fresh(); broken["on"] = False
+    first, last = (lambda o: (o[0], o[-1]))(asyncio.run(go(7)))
+    assert len(first[0]["days"]) == 3 and first[0]["complete"] is False
+    assert last[0]["complete"] is True and last[0]["fault"] is None and "s-maxage=600" in last[1]

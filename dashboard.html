@@ -1780,7 +1780,8 @@ function depthRing(d,names,on,rowsN,cv,cl){
   return `<svg class="dring${DEPTH_ST.row!=null?' sel':''}" viewBox="0 0 380 380" role="group" tabindex="0" aria-label="Offers by distance from the midpoint. Arrow keys move between rings.">${h}<text class="dr-t" x="190" y="196" text-anchor="middle" style="font-size:${cFs}px">${cHtml}</text><text class="dr-s" x="190" y="219" text-anchor="middle">${esc(cl)}</text></svg>`}
 // Offer pool history: one bar per UTC day (the typical amount listed that day), the live total last.
 let poolHist=null,poolHistAt=0,poolPick=null;
-async function loadPoolHist(){if(poolHist&&Date.now()-poolHistAt<600000)return;poolHistAt=Date.now();try{const h=await fetch('/pool/history',{cache:'default'}).then(r=>r.ok?r.json():null);if(h&&Array.isArray(h.days)){poolHist=h.days;if(DEPTH_ST.q)renderDepth(DEPTH_ST.q)}}catch(e){}}
+let poolHistWait=600000,poolHistTries=0;
+async function loadPoolHist(){if(Date.now()-poolHistAt<(poolHist?poolHistWait:5000))return;poolHistAt=Date.now();try{const h=await fetch('/pool/history',{cache:'default'}).then(r=>r.ok?r.json():null);if(h&&Array.isArray(h.days)){poolHist=h.days;poolHistWait=h.complete===false?6000:600000;if(h.complete===false&&poolHistTries++<20)setTimeout(()=>{const p=document.getElementById('depthPane');if(p&&!p.classList.contains('off'))loadPoolHist()},7000);if(DEPTH_ST.q)renderDepth(DEPTH_ST.q)}}catch(e){}}
 const poolDate=k=>new Date(k+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 // Every saved day is shown. Past 45 days the bars become weeks, past 45 weeks months; each is the average of its days, source by source.
 function poolBars(live){const today=new Date().toISOString().slice(0,10),days=(poolHist||[]).filter(x=>x&&x.pool&&x.day<today);
