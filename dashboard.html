@@ -1112,6 +1112,8 @@ html body .chartbox:not(#_)::after{content:"";position:absolute;top:0;right:0;wi
 /* One typeface: Geist for words and figures, with equal-width digits. Geist Mono is only for the donation address. */
 html body #price:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){font-size:21px;line-height:1.2;font-weight:620;letter-spacing:-.025em}
 html body #priceBtn .pchg:not(#_):not(#__):not(#___){font-size:12.5px}
+/* the menu arrow is centred on the percentage beside it, with the same gap as between the price and the percentage */
+html body #priceBtn .chev:not(#_):not(#__):not(#___):not(#____){align-self:baseline;margin:0 0 0 -3px;position:relative;top:3.5px}
 html body #priceBtn .plive .plv:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){font-size:12px}
 /* phones: the tools open as a second toolbar row, not a box over the price */
 @media(max-width:500px){html body #timeframes .tbpop:not(#_):not(#__):not(#___):not(#____){top:48px;left:0;right:0;width:100%;height:48px;justify-content:space-between;padding:0 calc(var(--g) - 8px);border-radius:0;background:#141415!important;box-shadow:0 1px 0 var(--line)}}
