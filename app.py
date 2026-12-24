@@ -64,9 +64,9 @@ def clean_liquidity(value):
  return out or None
 # Each source's summary carries XMR per 0.25% slice of distance from that source's own middle (bid/ask_buckets). The site lines them up against one
 # centre price: a slice centred d% from a source priced p sits at p*(1-+d) and is counted in the DEPTH_ROW_PCT row of its distance from the centre, out
-# to DEPTH_MAX_PCT. Only sources in the price are shown. Display only: nothing here feeds the price. The centre is the middle of the best buy and best
-# sell offer across those sources, not the headline price: the headline averages in sell-only prices (Eigenwallet, BasicSwap's fallback), which can put
-# it above the cheapest real sell offer. With one side missing, the headline price is the centre. "reference" keeps the headline price.
+# to DEPTH_MAX_PCT. Only sources in the price are shown. Display only: nothing here feeds the price. The centre is the price itself, so the
+# Offer pool and the chart show one number. The price is an average, so a source's cheapest sell offer can be below it (or its best buy above it); the
+# distance counts the same on both sides.
 DEPTH_SOURCE_BUCKETS=60
 DEPTH_ROW_PCT=0.5
 DEPTH_MAX_PCT=5.0
@@ -88,7 +88,7 @@ def depth_view(contributors,quotes,reference):
     if side=="bid" and (best_bid is None or p>best_bid["price"]):best_bid={"price":round(p,2),"provider":name}
     if side=="ask" and (best_ask is None or p<best_ask["price"]):best_ask={"price":round(p,2),"provider":name}
  if not books:return None
- centre=(best_bid["price"]+best_ask["price"])/2 if best_bid and best_ask else float(reference)
+ centre=float(reference)
  venues={}
  for name,price,liq,step in books:
   side_rows={"bid":[0.0]*rows,"ask":[0.0]*rows}
@@ -96,14 +96,13 @@ def depth_view(contributors,quotes,reference):
    for i,x in enumerate(liq.get(key) or []):
     if not x:continue
     at=price*(1+sign*(i+0.5)*step/100)
-    dist=(at/centre-1)*100*sign
-    r=int(max(dist,0.0)/DEPTH_ROW_PCT)
+    r=int(abs(at/centre-1)*100/DEPTH_ROW_PCT)
     if r<rows:side_rows[side][r]+=float(x)
   upto="max swap" in str(liq.get("basis") or "")
   venues[name]={"bid":[round(v,4) for v in side_rows["bid"]],"ask":[round(v,4) for v in side_rows["ask"]],"up_to":upto}
   la=positive_number(liq.get("largest_ask_xmr"))
   if la:venues[name]["largest_ask"]=round(la,4)
- return {"row_pct":DEPTH_ROW_PCT,"max_pct":DEPTH_MAX_PCT,"reference":round(float(reference),4),"centre":round(centre,4),"centre_basis":("best_offers" if best_bid and best_ask else "price"),"venues":venues,"best_bid":best_bid,"best_ask":best_ask}
+ return {"row_pct":DEPTH_ROW_PCT,"max_pct":DEPTH_MAX_PCT,"reference":round(float(reference),4),"centre":round(centre,4),"centre_basis":"price","venues":venues,"best_bid":best_bid,"best_ask":best_ask}
 def exception_text(exc):
  detail=str(exc).strip()
  return type(exc).__name__+((": "+detail) if detail else "")

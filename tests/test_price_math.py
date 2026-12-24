@@ -667,20 +667,22 @@ def test_depth_view_lines_sources_up_against_reference():
     assert view["best_ask"] == {"price": 100.1, "provider": "Bisq"}
 
 
-def test_depth_view_centres_on_best_offers_not_sell_only_price():
-    # A sell-only source can pull the headline above the cheapest
-    # real sell offer; Depth is measured from the middle of the best buy and best sell.
+def test_depth_view_is_measured_from_the_price():
+    # The Offer pool shows the same price as the chart. A sell-only source can pull that price above
+    # another source's cheapest sell offer; its distance then counts the same as on the other side.
     liq = app.clean_liquidity(bp.book_liquidity([("buy", 99.1, 1.0), ("sell", 100.9, 2.0)], 100.0, "x"))
     eig = app.clean_liquidity(bp.book_liquidity([("sell", 106.0, 5.0)], 106.0, "maker max swap size (stated)"))
     view = app.depth_view([{"provider": "Bisq", "price": 100.0}, {"provider": "Eigenwallet", "price": 106.0}],
                           [{"provider": "Bisq", "extra": {"liquidity": liq}},
                            {"provider": "Eigenwallet", "extra": {"liquidity": eig}}], 103.0)
-    assert view["reference"] == 103.0 and view["centre"] == 100.0 and view["centre_basis"] == "best_offers"
-    # 99.1 sits in Bisq's 0.75-1.0% slice (centre 99.125): 0.875% under the 100 middle -> row 1.
-    assert view["venues"]["Bisq"]["bid"][1] == 1.0 and sum(view["venues"]["Bisq"]["bid"]) == 1.0
+    assert view["reference"] == view["centre"] == 103.0 and view["centre_basis"] == "price"
+    # 99.1 sits in Bisq's 0.75-1.0% slice (centre 99.125), 3.76% under 103 -> row 7.
+    assert view["venues"]["Bisq"]["bid"][7] == 1.0 and sum(view["venues"]["Bisq"]["bid"]) == 1.0
+    # The 100.9 sell offer (slice centre 100.875) is 2.06% below 103 -> row 4, not row 0.
+    assert view["venues"]["Bisq"]["ask"][4] == 2.0 and sum(view["venues"]["Bisq"]["ask"]) == 2.0
 
 
-def test_depth_view_falls_back_to_price_with_one_side():
+def test_depth_view_with_one_side():
     eig = app.clean_liquidity(bp.book_liquidity([("sell", 102.0, 5.0)], 102.0, "maker max swap size (stated)"))
     view = app.depth_view([{"provider": "Eigenwallet", "price": 102.0}],
                           [{"provider": "Eigenwallet", "extra": {"liquidity": eig}}], 100.0)
