@@ -76,9 +76,13 @@ if [ -d "$HAVENO_DIR/.git" ]; then
 else
   git clone --quiet "$HAVENO_GIT" "$HAVENO_DIR"
 fi
-tag="$(git -C "$HAVENO_DIR" tag --sort=-v:refname | head -1)"
-[ -n "$tag" ] || die "no release tag found in $HAVENO_GIT"
-git -C "$HAVENO_DIR" checkout --quiet "$tag"
+# One reviewed release, checked by its commit, so a moved tag or an unexpected release is never built.
+tag="${HAVENO_TAG:-v1.15.0-reto}"; want="${HAVENO_COMMIT:-7e73734b942e8962de0c63b2b9cca2d51c8f8664}"
+got="$(git -C "$HAVENO_DIR" rev-parse --verify --quiet "$tag^{commit}")" || die "release $tag not found in $HAVENO_GIT"
+[ "$got" = "$want" ] || die "$tag points to $got, expected $want; nothing was built"
+git -C "$HAVENO_DIR" checkout --quiet "$got"
+newest="$(git -C "$HAVENO_DIR" tag --sort=-v:refname | head -1)"
+[ "$newest" = "$tag" ] || echo "Note: a newer release exists ($newest). Review it, then update the tag and commit in this script."
 echo "Using RetoSwap $tag"
 
 say "Building (skipping RetoSwap's self-tests; daemon only; 10-30 minutes on a Pi)"

@@ -48,7 +48,6 @@ ALLOWED_PATHS: dict[str, float] = {
     "/lite/btc/all": 12.0,
     "/quotes": 8.0,
     "/candles": 60.0,
-    "/history": 45.0,
     "/sources/history": 300.0,
     "/pool/history": 300.0,
     "/health": 15.0,
@@ -89,6 +88,8 @@ BASE_HEADERS = {
     "X-Permitted-Cross-Domain-Policies": "none",
 }
 
+EMBED_OPTIONS = {'unit': ('btc', 'usd'), 'tf': ('1d', '1m', '1w', '1y', '3m'), 'style': ('bars', 'candles')}
+
 _CACHE: dict[str, tuple[float, int, dict[str, str], bytes]] = {}
 _CACHE_LOCK = threading.Lock()
 _KEY_LOCKS: dict[str, threading.Lock] = {}
@@ -110,15 +111,9 @@ def canonical_target(raw_target: str) -> tuple[str, float] | None:
         unit = unit if unit in ("usd", "btc", "eur", "gbp", "cad", "aud", "chf", "jpy") else "usd"
         return f"/candles?limit=10000&unit={unit}", ttl
     if path in ("/api/v1/price", "/embed") and qs.get("accept_terms") == ["yes"]:
-        return f"{path}?accept_terms=yes", ttl
-    if path == "/history":
-        pair = (qs.get("pair") or ["XMR/USD"])[0].upper()
-        if pair not in ("XMR/USD", "XMR/BTC"):
-            pair = "XMR/USD"
-        src = (qs.get("source") or [""])[0]
-        src = "aggregate" if src == "aggregate" else ""
-        q = f"pair={pair}&limit=2000" + (f"&source={src}" if src else "")
-        return f"/history?{q}", ttl
+        # The embed page's own options, in one fixed order, so there are few cache keys.
+        keep = [f"&{k}={qs[k][0].lower()}" for k in EMBED_OPTIONS if path == "/embed" and k in qs and qs[k][0].lower() in EMBED_OPTIONS[k]]
+        return f"{path}?accept_terms=yes" + "".join(keep), ttl
     return path, ttl
 
 
@@ -133,10 +128,10 @@ def _key_lock(key: str) -> threading.Lock:
 
 def _price_too_old(key: str, body: bytes) -> bool:
     # The gateway never repeats a price whose own reading time is over 10 minutes old.
-    if not key.startswith("/api/v1/price"):
+    if not key.startswith(("/api/v1/price", "/quotes")):
         return False
     try:
-        at = json.loads(body).get("updated_at")
+        at = json.loads(body).get("price_read_at" if key.startswith("/quotes") else "updated_at")
         if not at:
             return False
         return time.time() - datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp() > 600

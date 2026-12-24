@@ -24,9 +24,11 @@ SCALE = 100_000_000
 
 
 def _num(v: Any) -> float | None:
+    if isinstance(v, bool):
+        return None
     try:
         x = float(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return x if x == x and x not in (float("inf"), float("-inf")) else None
 
@@ -151,22 +153,3 @@ async def fetch_price(client: Any, base_urls: list[str], asset: str, min_xmr: fl
         rec["node"] = host
         return rec
     return {"live": False, "usable": False, "why": "no THORNode answered (" + "; ".join(tried)[:300] + ")" if tried else "THORNODE_URL not set"}
-
-
-async def fetch_pool(client: Any, base_url: str, asset: str, min_xmr: float) -> dict[str, Any]:
-    if not base_url:
-        return {"live": False, "usable": False, "why": "THORNODE_URL not set"}
-    url = base_url.rstrip("/") + "/thorchain/pool/" + asset
-    try:
-        r = await client.get(url, headers={"Accept": "application/json"})
-    except Exception as exc:
-        return {"live": False, "usable": False, "why": f"THORNode unreachable: {type(exc).__name__}"}
-    if r.status_code == 404:
-        return parse_pool(None, min_xmr)
-    if r.status_code != 200:
-        return {"live": False, "usable": False, "why": f"THORNode HTTP {r.status_code}"}
-    try:
-        data = r.json()
-    except ValueError:
-        return {"live": False, "usable": False, "why": "THORNode sent invalid JSON"}
-    return parse_pool(data, min_xmr)

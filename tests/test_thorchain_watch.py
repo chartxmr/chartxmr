@@ -31,18 +31,6 @@ class _R:
     def __init__(self, code, data=None): self.status_code = code; self._d = data
     def json(self): return self._d
 
-class _C:
-    def __init__(self, resp): self.resp = resp; self.url = None
-    async def get(self, url, headers=None): self.url = url; return self.resp
-
-def test_fetch_uses_pool_endpoint_and_404_means_no_pool():
-    c = _C(_R(404))
-    r = asyncio.run(tw.fetch_pool(c, "https://thornode.example/", "XMR.XMR", 1000))
-    assert c.url == "https://thornode.example/thorchain/pool/XMR.XMR" and r["usable"] is False
-
-def test_fetch_without_url():
-    assert asyncio.run(tw.fetch_pool(None, "", "XMR.XMR", 1000))["why"] == "THORNODE_URL not set"
-
 
 # The minimum is a setting; these cases use 10. The site itself uses 100 (last test).
 def btcpool(btc=10, rune=6_000_000, status="Available"):

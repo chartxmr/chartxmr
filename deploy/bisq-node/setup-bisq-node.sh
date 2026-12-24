@@ -117,7 +117,7 @@ if [ ! -f "$ENV_FILE" ]; then
   umask 027
   printf 'INGEST_URL=%s\nBASICSWAP_INGEST_KEY=%s\nBISQ_DATA_DIR=%s\nDRY_RUN=1\n' \
     "$url" "$key" "$DATA_ROOT/bisq-statsnode/btc_mainnet/db" > "$ENV_FILE"
-  chown root:bisq "$ENV_FILE"; chmod 640 "$ENV_FILE"
+  chown root:root "$ENV_FILE"; chmod 600 "$ENV_FILE"  # systemd reads it as root before starting the reader
 fi
 shred -u /root/chartxmr-ingest.env 2>/dev/null || rm -f /root/chartxmr-ingest.env
 

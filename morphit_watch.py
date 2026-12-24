@@ -21,9 +21,11 @@ from typing import Any
 
 
 def _num(v: Any) -> float | None:
+    if isinstance(v, bool):
+        return None
     try:
         x = float(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return x if x == x and x not in (float("inf"), float("-inf")) and x > 0 else None
 

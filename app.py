@@ -35,10 +35,11 @@ def ts():return datetime.now(timezone.utc).isoformat()
 def quote(src,pair,bid=None,ask=None,last=None,currency="USD",status="ok",error=None,extra=None):return dict(provider=src,pair=pair,bid=bid,ask=ask,last=last,currency=currency,status=status,error=error,timestamp=ts(),extra=extra or {})
 def positive_number(*values):
  for value in values:
+  if isinstance(value,bool):continue
   try:
    number=float(value)
    if math.isfinite(number) and number>0:return number
-  except (TypeError,ValueError):pass
+  except (TypeError,ValueError,OverflowError):pass  # OverflowError: a whole number too long for a float
  return None
 # Venue liquidity reported by the Pi: XMR on each side of the book and how much
 # sits within 5% of the venue midpoint. Only known numeric keys are kept.
@@ -221,10 +222,6 @@ def basicswap_dollar_price(values):
  return statistics.median(kept) if kept else vals[0]
 def sell_only_extra(src):
  return {"price_basis":SELL_ONLY_TEXT} if isinstance(src,dict) and src.get("price_basis")=="sell_only" else {}
-def depth_weight(depth):return 1.0+math.log(depth) if depth and depth>=1 else 1.0
-def weighted_average(prices,weights):
- total=sum(weights.get(n,1.0) for n in prices)
- return sum(p*weights.get(n,1.0) for n,p in prices.items())/total if total>0 else None
 # Ingest key check. Fails closed when no key is configured. Compared as bytes so a
 # non-ASCII header can't raise (compare_digest refuses non-ASCII str) and turn a
 # wrong key into a 500. Repeated wrong keys from one address get 429 for a while
@@ -671,6 +668,7 @@ async def fx_rates():
  # {code: units of that currency per USD}; a currency with no reading in 30 min is left out.
  import time
  now=time.time()
+ if not FX_CODES:return {}  # no other currency is offered, so nothing to read
  if now-FX_CACHE["at"]<=60:return FX_CACHE["rates"]
  hist=[]
  try:hist=await fx_history()
@@ -687,7 +685,10 @@ async def fx_rates():
  FX_CACHE.update(at=now,rates=rates)
  return rates
 async def store(price,time,source="aggregate"):
- async with aiosqlite.connect(s.database_path) as db:await db.execute("INSERT INTO snapshots(pair,price,timestamp,source) VALUES(?,?,?,?)",("XMR/USD",price,time,source));await db.commit()
+ # A local copy only. If this disk write fails, the reading is still saved in Supabase and still used.
+ try:
+  async with aiosqlite.connect(s.database_path) as db:await db.execute("INSERT INTO snapshots(pair,price,timestamp,source) VALUES(?,?,?,?)",("XMR/USD",price,time,source));await db.commit()
+ except Exception as e:print("Local snapshot write failure:",exception_text(e)[:160])
 # Closed daily P2P bars built from our own periodic four-source snapshots.
 # Pre-Dec-3-2026 history comes from Bisq's bundled public trade history; every
 # UTC day from Dec 3 2026 onward is stored here once readings cover >=20 hours.
@@ -1306,14 +1307,6 @@ async def seed_daily_history():
    await db.commit()
   print("Bisq trade history (bundled archive):",len(rows),"daily candles")
  except Exception as e:print("Historical seed error:",exception_text(e)[:200])
-async def history(pair,limit,source=None):
- async with aiosqlite.connect(s.database_path) as db:
-  db.row_factory=aiosqlite.Row
-  if source:
-   cur=await db.execute("SELECT pair,price,timestamp,source FROM snapshots WHERE pair=? AND source=? ORDER BY timestamp DESC LIMIT ?",(pair,source,limit))
-  else:
-   cur=await db.execute("SELECT pair,price,timestamp,source FROM snapshots WHERE pair=? ORDER BY timestamp DESC LIMIT ?",(pair,limit))
-  return [dict(x) for x in reversed(await cur.fetchall())]
 class Adapter:
  name="Adapter"
  async def fetch(self):return []
@@ -1416,20 +1409,7 @@ class Eigenwallet(Adapter):
      try:
       if m.get("testnet") is True or str(m.get("network","")).lower() in ("testnet","stagenet"):continue
       if not _bp.eigenwallet_maker_usable(m):continue  # Dec 13: no size (max 0) or a version Eigenwallet's app can't trade with
-      # Prefer explicitly BTC-denominated fields; the legacy registry's
-      # "price" field is satoshis per XMR.
-      explicit_btc=positive_number(m.get("price_btc_per_xmr"))
-      raw_price=m.get("price",m.get("rate",m.get("exchangeRate")))
-      if isinstance(raw_price,dict):
-       raw_price=raw_price.get("price",raw_price.get("rate",raw_price.get("value")))
-      p=positive_number(raw_price)
-      if explicit_btc is not None:
-       p_btc=explicit_btc
-      elif p is not None and m.get("price_unit") in ("BTC/XMR","BTC per XMR","btc_per_xmr"):
-       p_btc=p
-      elif p is not None:
-       p_btc=p/100000000
-      else:continue
+      p_btc=_bp.maker_price_btc(m)  # the pusher's own rule, so both read a maker the same way
       if p_btc is None or not (0<p_btc<100):continue
       usd.append({"peerId":m.get("peerId",m.get("peer_id",m.get("id"))),"btc_per_xmr":p_btc,"minSwapAmount":m.get("minSwapAmount",m.get("min_amount")),"maxSwapAmount":m.get("maxSwapAmount",m.get("max_amount")),"relevancy":m.get("relevancy")})
      except (TypeError,ValueError):continue
@@ -1993,21 +1973,20 @@ async def refresh_after_ingest():
  # Serverless hosts only poll when someone visits. The Pi pushes every 30 s, so
  # use those pushes to keep the aggregate snapshots (and the daily bar) going
  # with zero visitors. At most one refresh per staleness window.
+ import time as _t
  if A is None:return
+ began=_t.monotonic()
  try:
   if quotes_stale():
    async with REFRESH_LOCK:
     if quotes_stale():await asyncio.wait_for(A.refresh(),12)
  except Exception as e:print("Post-ingest refresh failed:",exception_text(e))
+ # The sender gives up after 10 seconds. No new job starts once 7 have passed; the next push carries on.
  now=datetime.now(timezone.utc);day_start=now.replace(hour=0,minute=0,second=0,microsecond=0)
- try:await asyncio.wait_for(p2p_hourly_maintenance(now),6)
- except Exception as e:print("Post-ingest hourly rollup skipped:",exception_text(e)[:160])
- try:await asyncio.wait_for(p2p_daily_maintenance(day_start,day_start.strftime("%Y-%m-%d"),from_ingest=True),8)
- except Exception as e:print("Post-ingest daily rebuild skipped:",exception_text(e)[:160])
- try:await asyncio.wait_for(source_hourly_maintenance(now),6)
- except Exception as e:print("Post-ingest source hourly rollup skipped:",exception_text(e)[:160])
- try:await asyncio.wait_for(pool_daily_maintenance(now),8)
- except Exception as e:print("Post-ingest pool day skipped:",exception_text(e)[:160])
+ for name,job,limit in (("hourly rollup",lambda:p2p_hourly_maintenance(now),6),("daily rebuild",lambda:p2p_daily_maintenance(day_start,day_start.strftime("%Y-%m-%d"),from_ingest=True),8),("source hourly rollup",lambda:source_hourly_maintenance(now),6),("pool day",lambda:pool_daily_maintenance(now),8)):
+  if _t.monotonic()-began>7:break
+  try:await asyncio.wait_for(job(),limit)
+  except Exception as e:print("Post-ingest "+name+" skipped:",exception_text(e)[:160])
 REFRESH_RETRY={"at":0.0}
 async def refresh_if(needed,limit):
  # One refresh at a time. After a failed or slow one, nobody tries again for 10 seconds.
@@ -2236,9 +2215,8 @@ async def quotes():
  # Serverless hosts (Vercel) can freeze the background poll between requests, so
  # refresh on demand when the last poll is stale. The lock makes concurrent
  # requests share one refresh instead of each hitting every venue.
- if quotes_stale():
-  async with REFRESH_LOCK:
-   if quotes_stale():await A.refresh()
+ await refresh_if(quotes_stale,12)
+ if A.last is None:raise HTTPException(status_code=503,detail="Price data is loading",headers={"Cache-Control":"no-store"})
  out=A.payload()
  out["notice"]=DATA_NOTICE
  # Dec 16 2026: lets the price dropdown say "No reading" (BasicSwap answered with no usable book) instead of "Disconnected".
@@ -2927,9 +2905,7 @@ details.dsec .vtable td{{background:var(--s-high,#1f1f24)}}
 </main></body></html>"""
 async def _serve_lite(request:Request,unit:str,rng:str):
  if request.url.query:return RedirectResponse(_lite_path(unit,rng),status_code=308)
- if quotes_stale():
-  async with REFRESH_LOCK:
-   if quotes_stale():await A.refresh()
+ await refresh_if(quotes_stale,12)
  q=A.payload()
  CANDLES_DEGRADED.set(False)
  candles=await (daily_candles_btc(10000) if unit=="btc" else daily_candles(10000))
@@ -3050,9 +3026,7 @@ def status_payload(q,cov):
  if note and now.get("BasicSwap",{}).get("state")=="idle":now["BasicSwap"]["note"]="no_offers";now["BasicSwap"]["note_kind"]=note.get("kind") or "empty"
  return {"as_of":cov.get("as_of"),"from":cov.get("from"),"windows":cov.get("windows"),"days":cov.get("days"),"now":now}
 async def _status_data():
- if quotes_stale():
-  async with REFRESH_LOCK:
-   if quotes_stale():await A.refresh()
+ await refresh_if(quotes_stale,12)
  q=A.payload()
  try:await source_history();rows=SRC_HIST_CACHE.get("rows") or []
  except Exception as e:print("Status read failure:",exception_text(e)[:160]);rows=[]

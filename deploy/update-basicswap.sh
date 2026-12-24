@@ -31,7 +31,7 @@ if [ "${1:-}" = "--undo" ]; then
 fi
 
 free_kb=$(df -Pk / | awk 'NR==2 {print $4}'); [ "$free_kb" -ge 1048576 ] || stop "less than 1 GB free on the disk"
-mkdir -p "$BK"; PREV=$(sudo -u "$SUSER" git -C "$SRC" rev-parse HEAD)
+umask 077; mkdir -p "$BK"; chmod 700 "$BK"; chmod 600 "$BK"/settings-*.tgz 2>/dev/null || true; PREV=$(sudo -u "$SUSER" git -C "$SRC" rev-parse HEAD)
 sudo -u "$SUSER" git -C "$SRC" diff --quiet || stop "the code folder has local edits"
 echo "$PREV" > "$BK/prev_ref"
 { find "$DATADIR" -maxdepth 1 -type f; [ -f "$DATADIR/particl/particl.conf" ] && echo "$DATADIR/particl/particl.conf"; } | tar czf "$BK/settings-$(date +%Y%m%d-%H%M).tgz" -T - 2>/dev/null

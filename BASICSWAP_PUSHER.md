@@ -42,13 +42,13 @@ The older `POST /api/basicswap/ingest`, `POST /api/eigenwallet/ingest`, `POST /a
    export HAVENO_ENABLED=true
    export POLL_INTERVAL_SECONDS=60
    ```
-   `INGEST_URL` may be either the base site URL or a full ingest endpoint; the pusher trims any known ingest path and appends the per-venue path (`/api/ingest/basicswap`, `/api/ingest/eigenwallet`, `/api/ingest/haveno`, `/api/ingest/bisq`). Set any `<VENUE>_ENABLED=0` to skip that venue; only BasicSwap is unconditional.
+   `INGEST_URL` may be either the base site URL or a full ingest endpoint; the pusher trims any known ingest path and appends the per-venue path (`/api/ingest/basicswap`, `/api/ingest/eigenwallet`, `/api/ingest/haveno`, `/api/ingest/bisq`). Set any `<VENUE>_ENABLED=0` to skip that venue.
 3. Run it:
    ```bash
    python3 basicswap_pusher.py
    ```
 
-The pusher polls every 60 seconds with a 10-second timeout (local BasicSwap reads wait up to 90 seconds, since the node can be slow after a restart), follows redirects, and logs one line per attempt per venue. An empty order book (`[]`), expired/revoked offers, an all-testnet registry, a one-sided Bisq book, unavailable Haveno tickers, and temporary local or cloud errors are logged and retried on the next interval without crashing. A failure on one venue never skips the others.
+The pusher polls every 60 seconds with a 10-second timeout (local BasicSwap reads wait up to 90 seconds, since the node can be slow after a restart), follows redirects only to HTTPS on the same site, and logs one line per attempt per venue. An empty order book (`[]`), expired/revoked offers, an all-testnet registry, a one-sided Bisq book, unavailable Haveno tickers, and temporary local or cloud errors are logged and retried on the next interval without crashing. A failure on one venue never skips the others.
 
 ## Optional systemd unit
 Adjust the paths and user, then install:

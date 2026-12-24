@@ -3,6 +3,8 @@ import importlib.util
 import time
 from pathlib import Path
 
+import pytest
+
 spec = importlib.util.spec_from_file_location("onion_proxy_stale", Path(__file__).resolve().parents[1] / "deploy" / "onion" / "onion_proxy.py")
 proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
@@ -15,7 +17,7 @@ class Down:
 
 def served(monkeypatch, key, ttl, expired_for):
     monkeypatch.setattr(proxy, "_CLIENT", Down())
-    monkeypatch.setattr(proxy, "_CACHE", {key: (time.monotonic() - expired_for, 200, {}, b'{"updated_at": null}')})
+    monkeypatch.setattr(proxy, "_CACHE", {key: (time.monotonic() - expired_for, 200, {}, b'{"updated_at": null, "price_read_at": null}')})
     return proxy.fetch_cached(key, ttl)[0]
 
 
@@ -28,15 +30,15 @@ def test_old_data_is_not_repeated_forever(monkeypatch):
     assert served(monkeypatch, "/static/x.png", proxy.STATIC_TTL, 90000) == 200
 
 
-def test_a_price_over_ten_minutes_old_is_never_repeated(monkeypatch):
+@pytest.mark.parametrize("price,field", [("/api/v1/price?accept_terms=yes", "updated_at"), ("/quotes", "price_read_at")])
+def test_a_price_over_ten_minutes_old_is_never_repeated(monkeypatch, price, field):
     import json
     from datetime import datetime, timedelta, timezone
-    price = "/api/v1/price?accept_terms=yes"
 
     def kept(age, expired_for):
         at = (datetime.now(timezone.utc) - timedelta(seconds=age)).isoformat().replace("+00:00", "Z")
         monkeypatch.setattr(proxy, "_CLIENT", Down())
-        monkeypatch.setattr(proxy, "_CACHE", {price: (time.monotonic() - expired_for, 200, {}, json.dumps({"updated_at": at}).encode())})
+        monkeypatch.setattr(proxy, "_CACHE", {price: (time.monotonic() - expired_for, 200, {}, json.dumps({field: at}).encode())})
         return proxy.fetch_cached(price, 15.0)[0]
     assert kept(570, 30) == 200
     assert kept(610, 30) == 502
