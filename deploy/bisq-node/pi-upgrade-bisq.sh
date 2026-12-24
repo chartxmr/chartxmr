@@ -1,7 +1,7 @@
 #!/bin/bash
 # Upgrade the Pi's Bisq stats node to a pinned release, keep the no-DAO patch, rebuild, restart.
 #   sudo bash deploy/bisq-node/pi-upgrade-bisq.sh
-# Bisq v1.10.13 (Dec 9 2026): Tor security release. From Jan 7 2027 00:00 UTC peers close
+# Bisq v1.10.13: Tor security release. From Jan 7 2027 00:00 UTC peers close
 # connections without a signed sender-address claim, so an older node would lose its peers.
 # Bisq is out of the price for ~20-40 min while this runs; the other sources keep working.
 # The reader's DRY_RUN setting is left as it is.

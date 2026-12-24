@@ -81,8 +81,8 @@ fi
 
 hr "Verdict"
 if [ "${FREE_KB:-0}" -lt 1048576 ]; then echo "Disk is nearly full (<1 GB). Free space first; BasicSwap can't run reliably like this."
-elif [ "$(systemctl is-active basicswap)" != active ]; then echo "BasicSwap service is not running. Run this script with --fix, then send the output."
+elif [ "$(systemctl is-active basicswap)" != active ]; then echo "BasicSwap service is not running. Run this script with --fix."
 elif [ "${API:-0}" = 0 ]; then echo "BasicSwap is running but its API doesn't answer. It may still be starting; wait 5 minutes and re-run, or use --fix."
 elif [ "${XMRBTC:--1}" = 0 ]; then echo "BasicSwap works but sees 0 XMR/BTC offers. After a restart the network's offers take a while to arrive (often 10-30 min). Re-run later; if still 0, check the wallets above are synced."
-elif [ "${XMRBTC:--1}" -gt 0 ] 2>/dev/null; then echo "BasicSwap sees $XMRBTC XMR/BTC offers. If the pusher lines above don't say 'pushed BasicSwap ... HTTP 200', send this output."
-else echo "Couldn't read the offers list. Send this whole output."; fi
+elif [ "${XMRBTC:--1}" -gt 0 ] 2>/dev/null; then echo "BasicSwap sees $XMRBTC XMR/BTC offers. If the pusher lines above don't say 'pushed BasicSwap ... HTTP 200', check the pusher's log."
+else echo "Couldn't read the offers list. See the messages above."; fi

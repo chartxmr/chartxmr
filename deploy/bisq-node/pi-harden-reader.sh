@@ -1,8 +1,7 @@
 #!/bin/bash
-# Security (Dec 5 2026): Bisq's Tor runs without its sandbox on the Pi, and the
-# reader's ingest key sat in a file the bisq user could read. Now: key file is
-# root-only (systemd reads it before starting the reader), and the reader runs
-# as its own throwaway user, so a compromised Bisq/Tor cannot read the key.
+# Security: Bisq's Tor runs without its sandbox on the Pi, so the ingest key must not be
+# readable by the bisq user. The key file is root-only (systemd reads it before starting the
+# reader), and the reader runs as its own throwaway user, so a compromised Bisq/Tor cannot read the key.
 # Bisq resets appDataDir (/var/lib/bisq/data/bisq-statsnode) to 0700 on every
 # 24h restart (CommonSetup.restrictAppDataDirToOwner), so systemd bind-mounts
 # only the db folder read-only at /run/bisq-db before dropping privileges.

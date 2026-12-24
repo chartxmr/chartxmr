@@ -1,4 +1,4 @@
--- ChartXMR: Supabase default-access lockdown (December 11 2026)
+-- ChartXMR: Supabase default-access lockdown
 -- Paste into Supabase -> SQL Editor -> Run. Safe to run more than once.
 -- The site reaches Supabase only server-side with the service-role key, so the
 -- public anon/authenticated roles need nothing. Each table file already locks

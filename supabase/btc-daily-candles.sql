@@ -1,6 +1,6 @@
--- ChartXMR: Permanent daily P2P XMR/BTC candles (December 2026)
+-- ChartXMR: Permanent daily XMR/BTC candles
 -- Paste into Supabase -> SQL Editor -> Run. Safe to run more than once.
--- Mirrors xmr_daily_candles so closed XMR/BTC daily bars survive 30-day
+-- Mirrors xmr_daily_candles so closed XMR/BTC daily bars survive 14-day
 -- pruning of raw xmr_quote_snapshots. Service-role only; RLS forced.
 
 begin;

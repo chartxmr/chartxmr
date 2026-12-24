@@ -16,7 +16,7 @@
 set -euo pipefail
 
 BISQ_TAG="v1.10.13"
-BISQ_COMMIT="acdcc1dc6f80b473f53e7b3879e64f4b26fcd5ae"   # git rev-parse v1.10.13^{commit} (released 2026-12-09)
+BISQ_COMMIT="acdcc1dc6f80b473f53e7b3879e64f4b26fcd5ae"   # git rev-parse v1.10.13^{commit}
 SRC=/opt/bisq-src
 APP=/opt/chartxmr
 DATA_ROOT=/var/lib/bisq
@@ -158,5 +158,5 @@ receive the offer book. Watch the reader (Ctrl+C stops watching, not the service
   journalctl -u chartxmr-bisq-reader -f
 
 When it shows "DRY RUN, would push Bisq ...", check a few of those lines
-to check before switching it on.
+before switching it on.
 EOF

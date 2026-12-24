@@ -1,7 +1,7 @@
--- ChartXMR: permanent per-source hourly prices (Dec 2026)
+-- ChartXMR: permanent per-source hourly prices
 -- Paste into Supabase -> SQL Editor -> Run. Safe to run more than once.
--- One row per UTC hour per source (median of that hour's Pi readings, USD and
--- BTC). Feeds the chart's source overlay and the spread history in About, and
+-- One row per UTC hour per source (median of that hour's readings, USD and
+-- BTC). Feeds the source history in About, and
 -- survives the 14-day pruning of raw xmr_quote_snapshots. The site fills it in
 -- automatically (backfilling from Dec 3 2026 over the first ~30 minutes).
 -- Service-role only; RLS forced.

@@ -37,7 +37,7 @@ Indicative reference only. The price is not executable. ChartXMR is not an excha
 ## How it runs
 
 ```text
-Raspberry Pi 5 (own nodes)                              Vercel (cloud)                 Browser
+Raspberry Pi (own nodes)                                Vercel (cloud)                 Browser
 -----------------------------------------------         ------------------------       ---------
 BasicSwap node  (127.0.0.1)       --\                    app.py (FastAPI)
 Haveno daemon   (local gRPC)      ---> basicswap_pusher  /api/ingest/*  -> aggregate --> /quotes, /candles
@@ -45,7 +45,7 @@ Eigenwallet public maker registry --/                    Supabase (market data o
 Bisq statsnode  (own node, no DAO) --> bisq_node_reader
 ```
 
-Three of the four venues are read from ChartXMR's own nodes on a Raspberry Pi 5. Only Eigenwallet is read from a public online source.
+Three of the four venues are read from ChartXMR's own nodes, which run on Raspberry Pi computers. Only Eigenwallet is read from a public online source.
 
 | Venue | Where the Pi reads it | Pushed to |
 |---|---|---|
@@ -54,12 +54,12 @@ Three of the four venues are read from ChartXMR's own nodes on a Raspberry Pi 5.
 | Bisq | Own Bisq statsnode (v1.10.13, DAO data skipped so it fits in Pi memory), read from its offer/trade dumps ([deploy/bisq-node/](deploy/bisq-node/)) | `/api/ingest/bisq` |
 | Eigenwallet | Public maker registry, `https://api.eigenwallet.org/api/list` | `/api/ingest/eigenwallet` |
 
-- `basicswap_pusher.py` polls BasicSwap, Haveno and Eigenwallet about every 30 seconds (`POLL_INTERVAL_SECONDS=30` on the Pi), one venue at a time. One failing venue never skips the others. Its old public-Bisq poll (markets.bisq.network) is off by default, and the site accepts Bisq only from the own node (Dec 12 2026); when the node isn't reporting, Bisq is left out.
+- `basicswap_pusher.py` polls BasicSwap, Haveno and Eigenwallet about every 30 seconds (`POLL_INTERVAL_SECONDS=30` on the Pi), one venue at a time. One failing venue never skips the others. Its old public-Bisq poll (markets.bisq.network) is off by default, and the site accepts Bisq only from the own node; when the node isn't reporting, Bisq is left out.
 - `deploy/bisq-node/bisq_node_reader.py` reads the Bisq node's data and pushes about every 30 seconds. It sends nothing if the node's data is stale.
 - Every push is authenticated with the shared ingest key (`Authorization: Bearer` or `X-API-Key`).
 - The Vercel app aggregates the pushes, stores market data in Supabase, and serves the dashboard.
 
-Because three venues share one Pi, a Pi outage removes them together. The site then shows that fewer sources are reporting, and computes the reference from whatever is still reporting.
+Venues can share a machine, so one outage can remove several together. The site then shows that fewer sources are reporting, and computes the reference from whatever is still reporting.
 
 ## How the reference is calculated
 The About panel on the site has the full, user-facing explanation. In short:
@@ -74,10 +74,10 @@ The About panel on the site has the full, user-facing explanation. In short:
 
 Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD rate described below.
 
-- **Per venue:** the midpoint of best bid and best sell, used only with a two-sided book (up to 2% overlap tolerated; best buy and best sell at most 10% apart, the same limit for BasicSwap, Bisq and each Haveno market). When BasicSwap's best buy and best sell are more than 10% apart, or it has no buys, its price is the average of its two lowest sell offers, so it stays in. BasicSwap's USD price also counts its XMR/USDT0 (Stable) and XMR/USDC (Arc) books (BasicSwap 0.19.4+), each stablecoin = $1, by the Haveno dollar-market rule: a book needs ≥2 offers per side (≥3 per side when BasicSwap also has an XMR/BTC reading, Dec 21 2026) and best buy/sell ≤10% apart, books >15% from the median of BasicSwap's books are dropped, and its USD price is the median of the rest (XMR/BTC converted with the BTC/USD rate counts as one book; two books → their average). Its BTC price is its XMR/BTC reading only; with no usable XMR/BTC book it reports USD only. Eigenwallet lists only asks, so it uses the average of its two lowest maker asks, ignoring dust-size makers (< 0.005 BTC max swap when ≥2 larger makers exist). Makers quoting a max swap of 0 (no XMR available) or running a version below 5.0.0 (which Eigenwallet's own app treats as incompatible) are left out entirely. All four sources ignore offers more than 50% from that source's middle (when ≥3 offers remain); Bisq, Haveno and BasicSwap also ignore offers under 0.5 XMR (when ≥2 larger offers remain on that side), and an offer under 0.1 XMR never counts while a larger one is on its side.
-- **THORChain (Dec 19 2026):** read on the site's server (not the Pi) from a public THORNode (`THORNODE_URL`, comma-separated fallbacks; default Liquify gateway, then thornode.thorchain.network, then api.redacted.money). Its XMR pool joins the price only while its status is `Available`, it holds at least 100 XMR (`THORCHAIN_MIN_XMR`), and THORChain reports trading open on both the Monero and Bitcoin chains. Price: XMR/BTC = (pool RUNE ÷ pool XMR) ÷ (BTC pool RUNE ÷ BTC pool BTC), converted to USD with the same BTC/USD rate as the other BTC sources; the 5% outlier check applies like any other source. It is a pool priced partly by arbitrage, not posted offers, so it adds nothing to Depth. Until it qualifies it has no price here; the source list shows it as "coming soon". `/api/thorchain/xmr-pool` shows its current status.
+- **Per venue:** the midpoint of best bid and best sell, used only with a two-sided book (up to 2% overlap tolerated; best buy and best sell at most 10% apart, the same limit for BasicSwap, Bisq and each Haveno market). When BasicSwap's best buy and best sell are more than 10% apart, or it has no buys, its price is the average of its two lowest sell offers, so it stays in. BasicSwap's USD price also counts its XMR/USDT0 (Stable) and XMR/USDC (Arc) books (BasicSwap 0.19.4+), each stablecoin = $1, by the Haveno dollar-market rule: a book needs ≥2 offers per side (≥3 per side when BasicSwap also has an XMR/BTC reading) and best buy/sell ≤10% apart, books >15% from the median of BasicSwap's books are dropped, and its USD price is the median of the rest (XMR/BTC converted with the BTC/USD rate counts as one book; two books → their average). Its BTC price is its XMR/BTC reading only; with no usable XMR/BTC book it reports USD only. Eigenwallet lists only asks, so it uses the average of its two lowest maker asks, ignoring dust-size makers (< 0.005 BTC max swap when ≥2 larger makers exist). Makers quoting a max swap of 0 (no XMR available) or running a version below 5.0.0 (which Eigenwallet's own app treats as incompatible) are left out entirely. All four sources ignore offers more than 50% from that source's middle (when ≥3 offers remain); Bisq, Haveno and BasicSwap also ignore offers under 0.5 XMR (when ≥2 larger offers remain on that side), and an offer under 0.1 XMR never counts while a larger one is on its side.
+- **THORChain:** read on the site's server from a public THORNode (`THORNODE_URL`, comma-separated fallbacks; default Liquify gateway, then thornode.thorchain.network, then api.redacted.money). Its XMR pool joins the price only while its status is `Available`, it holds at least 100 XMR (`THORCHAIN_MIN_XMR`), and THORChain reports trading open on both the Monero and Bitcoin chains. Price: XMR/BTC = (pool RUNE ÷ pool XMR) ÷ (BTC pool RUNE ÷ BTC pool BTC), converted to USD with the same BTC/USD rate as the other BTC sources; the 5% outlier check applies like any other source. It is a pool priced partly by arbitrage, not posted offers, so it adds nothing to Depth. Until it qualifies it has no price here; the source list shows it as "coming soon". `/api/thorchain/xmr-pool` shows its current status.
 - **Outliers:** with three or more venues reporting, a venue more than 5% from the median is left out (checked independently in USD and BTC).
-- **Fewer than three venues (Dec 22 2026):** a median can't show which one is wrong, so the check is the last price that two or more venues agreed on (`checked_sources()` in `app.py`). Two venues up to 5% apart both count; further apart, only the one closer to that price counts. A single venue counts only within 10% of it; otherwise there is no price until a second venue returns. With no agreed price on record, one venue alone, or two that disagree, give no price. A price set by one venue never becomes the last agreed price, so it can't be walked away from it step by step. USD and BTC are checked separately. The price API (and so the embedded chart's live price) is stricter: it gives a price only when at least two venues count and, with exactly two, only when they are within 5% of each other.
+- **Fewer than three venues :** a median can't show which one is wrong, so the check is the last price that two or more venues agreed on (`checked_sources()` in `app.py`). Two venues up to 5% apart both count; further apart, only the one closer to that price counts. A single venue counts only within 10% of it; otherwise there is no price until a second venue returns. With no agreed price on record, one venue alone, or two that disagree, give no price. A price set by one venue never becomes the last agreed price, so it can't be walked away from it step by step. USD and BTC are checked separately. The price API (and so the embedded chart's live price) is stricter: it gives a price only when at least two venues count and, with exactly two, only when they are within 5% of each other.
 - **Reference:** the plain average (equal weight) of the remaining venues. A venue with no fresh reading in the last 10 minutes is left out. Saved candles keep the price as recorded, so a day when a venue was down reflects only the venues that were reporting.
 - **BTC/USD conversion:** two readings of decentralized markets, each the median of its last 10 minutes: the rate implied by Haveno's own offers (USD price ÷ BTC price; its XMR/BTC book needs ≥2 offers per side) and the BTC/USD offers read by the site's own Bisq node (the middle of its median buy and median sell, with ≥3 offers per side, ignoring offers more than 50% from the book's middle when ≥3 remain and offers under 0.005 BTC when ≥3 larger ones remain on that side). Averaged when within 5% of each other; further apart, the one closer to the last rate the two agreed on (with none on record, still their average). With neither in 10 minutes, the latest reading within 30 minutes; never older. BTC-priced readings are converted with the current rate each time the price is worked out, so every source uses the same one. No exchange rate is used. If no BTC/USD rate is available, pure XMR/BTC ingest and the BTC chart continue running without interruption.
 - **Currencies:** USD and BTC only.
@@ -119,7 +119,6 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `supabase/`: SQL for the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
 - `vercel.json`, `api/index.py`: Vercel entry point and the edge rule that refuses break-in probes.
 - `tests/`: price-math tests. Run `python3 -m pytest -q` (after `pip install -r requirements.txt pytest`) before changing any price rule.
-- `AGENTS.md`: working rules for people and coding tools changing this code.
 - `CONTRIBUTING.md`, `SECURITY.md`, `TRADEMARKS.md`, `THIRD_PARTY_NOTICES.md`: contributing, reporting a security problem, name and logo, third-party licenses.
 
 ## Endpoints
@@ -154,7 +153,7 @@ You can run a modified copy under the license below. Before you publish it:
 - Link to your version's source code where users can find it, keep the existing copyright and license notices, and state that you changed the code and when. AGPL-3.0 requires this.
 - Follow the terms of any source you read and the laws that apply to you, including financial, privacy, tax and sanctions rules. You are responsible for your own copy.
 
- A new copy starts with the bundled Bisq history only; ChartXMR's recorded bars from December 3, 2026 are not in this repository.
+A new copy starts with the bundled Bisq history only; ChartXMR's recorded bars from December 3, 2026 are not in this repository.
 
 ## Contact
 [@chartxmr](mailto:@chartxmr) or [@chartxmr on X](https://x.com/chartxmr).

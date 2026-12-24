@@ -1,5 +1,5 @@
--- Lets xmr_quote_snapshots hold two kinds of rows that carry no price: the Offer pool's
--- daily totals ('pool day') and BasicSwap's no-offers notes ('BasicSwap note').
+-- Lets xmr_quote_snapshots hold two kinds of rows that carry no price: BasicSwap's
+-- no-offers notes ('BasicSwap note') and saved Offer pool totals ('pool day').
 -- Only needed on a database whose table limits source names or requires price_usd_per_xmr.
 -- Every other row still needs a dollar price. No data is changed. Safe to run again.
 begin;

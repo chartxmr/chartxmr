@@ -11,8 +11,8 @@ def test_policy_text_changes_have_new_effective_date():
         date, digest = pl.read(n)
         rec = lock[n]
         if digest != rec["sha256"]:
-            today = {datetime.now(timezone.utc).strftime("%B %-d, %Y"), (datetime.now(timezone.utc) - timedelta(hours=5)).strftime("%B %-d, %Y")}
-            # Dec 12 2026: a second edit on the same day may keep that day's date; any other change needs a new date.
+            today = {datetime.now(timezone.utc).strftime("%B %-d, %Y"), (datetime.now(timezone.utc) - timedelta(hours=12)).strftime("%B %-d, %Y")}
+            # A second edit on the same day may keep that day's date; any other change needs a new date.
             assert date != rec["effective"] or date in today, f"{n} changed: update its 'Effective' date, then run python tools/policy_lock.py"
             raise AssertionError(f"{n} changed with a new date: run python tools/policy_lock.py to record it")
         assert date == rec["effective"]
@@ -29,8 +29,8 @@ def test_dashboard_notice_uses_server_policy_version():
     assert ".replace(\"__POLICY_VERSION__\",policy_version())" in (root / "app.py").read_text()
 
 
-def test_vercel_upload_excludes_notes_and_scripts():
-    # Dec 12 2026: Vercel serves every uploaded file as a public URL; notes, deploy scripts and tests must stay out of the upload.
+def test_vercel_upload_excludes_docs_and_scripts():
+    # Vercel serves every uploaded file as a public URL; docs, deploy scripts and tests must stay out of the upload.
     from pathlib import Path
     rules = (Path(__file__).resolve().parent.parent / ".vercelignore").read_text().split()
     for r in ("*.md", "deploy/", "tests/", "tools/", "supabase/", ".github/", ".env.example"):

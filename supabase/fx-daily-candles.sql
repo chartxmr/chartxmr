@@ -1,6 +1,6 @@
--- ChartXMR: permanent daily P2P bars in other currencies (EUR etc., Dec 2026)
+-- ChartXMR: permanent daily bars in other currencies (not used while the site offers USD and BTC only)
 -- Paste into Supabase -> SQL Editor -> Run. Safe to run more than once.
--- Each bar = the combined USD price x the P2P currency rate stored with it, so
+-- Each bar = the combined USD price x the currency rate stored with it, so
 -- closed days survive the 14-day pruning of raw xmr_quote_snapshots.
 -- Service-role only; RLS forced. Until this runs, the site rebuilds closed
 -- days from the raw readings it still has (the last 14 days).

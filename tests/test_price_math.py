@@ -25,7 +25,7 @@ def test_book_rule_midpoint_of_best_bid_and_best_ask():
 
 
 def test_book_rule_ignores_offer_far_from_median():
-    # The Dec 5 incident: one buy at 1.0 BTC/XMR crossed the whole book.
+    # One buy at 1.0 BTC/XMR crossed the whole book.
     buys = [(0.0071, 2.0), (0.0070, 2.0), (1.0, 5.0)]
     sells = [(0.0073, 2.0), (0.0074, 2.0)]
     mid, bid, ask, why = bp.book_rule(buys, sells)
@@ -62,8 +62,8 @@ def test_book_rule_tolerates_small_cross_rejects_large_cross():
     assert bad[0] is None and "crossed book" in bad[3]
 
 
-def test_book_rule_dec9_stuck_buys_book_is_skipped():
-    # Dec 9 2026: stuck BasicSwap buys 3-4% above the market crossed a 78-offer
+def test_book_rule_stuck_buys_book_is_skipped():
+    # Stuck BasicSwap buys 3-4% above the market crossed a 78-offer
     # book. A crossed book (>2%) is skipped, no offers set aside.
     buys = [(0.00736231, 1.0), (0.00733015, 1.0), (0.00704, 2.0), (0.00700, 3.0)]
     sells = [(0.00709476, 1.0), (0.00712608, 1.0), (0.00718745, 2.0)]
@@ -142,7 +142,7 @@ def test_eigenwallet_drops_far_maker_and_testnet():
 
 
 def test_eigenwallet_skips_makers_with_no_size():
-    # Dec 13 2026: a maker quoting max 0 can't trade (Eigenwallet's app: out of liquidity),
+    # A maker quoting max 0 can't trade (Eigenwallet's app: out of liquidity),
     # so its cheap price must not set Eigenwallet's price, even with few real makers.
     makers = [_maker(700_000, max_sats=0), _maker(730_000), _maker(740_000, max_sats=200_000)]
     snap, mainnet, parsed = bp.normalize_eigenwallet(makers)
@@ -213,7 +213,7 @@ def test_haveno_dollar_price_is_median_of_qualifying_markets():
 
 
 def test_haveno_btc_book_needs_two_offers_per_side():
-    # Its midpoint sets the BTC/USD rate for every BTC-priced source (Dec 11 2026).
+    # Its midpoint sets the BTC/USD rate for every BTC-priced source.
     books = {"USD": [_hv("BUY", 349, 1), _hv("BUY", 348, 1), _hv("SELL", 351, 1), _hv("SELL", 352, 1)],
              "BTC": [_hv("BUY", 1 / 0.0071, 1), _hv("SELL", 1 / 0.0073, 1), _hv("SELL", 1 / 0.0074, 1)]}
     snaps = bp.normalize_haveno_book(books)
@@ -229,7 +229,7 @@ def test_outlier_more_than_5_percent_from_median_is_left_out():
 
 
 def test_source_within_5_percent_is_kept():
-    # Tonight's Pi log in BTC: Bisq 0.00742, Haveno 0.00747, BasicSwap 0.00757, Eigenwallet 0.00760.
+    # Prices in BTC: Bisq 0.00742, Haveno 0.00747, BasicSwap 0.00757, Eigenwallet 0.00760.
     kept, dropped = app.split_outlier_venues({"Bisq": 0.00742, "Haveno": 0.00747, "BasicSwap": 0.00757, "Eigenwallet": 0.00760})
     assert len(kept) == 4 and dropped == []
     kept, dropped = app.split_outlier_venues({"Bisq": 350, "Haveno": 352, "BasicSwap": 348, "Eigenwallet": 364})
@@ -341,7 +341,7 @@ def test_fiat_mid_sent_only_for_tight_two_sided_books(monkeypatch):
 
 
 def test_other_currencies_are_off():
-    # Dec 12 2026: USD and BTC only; any currency rate the Pi sends is ignored.
+    # USD and BTC only; any currency rate a pusher sends is ignored.
     assert app.FX_CODES == ()
     assert app.clean_fx({"EUR": "0.98", "usd": 1, "XYZ": 2, "GBP": -1}) == {}
 
@@ -376,7 +376,7 @@ def test_readings_received_share_of_hours():
     from datetime import datetime, timezone
     now = datetime(2026, 12, 9, 12, 30, tzinfo=timezone.utc)
     rows = []
-    for h in range(24):  # Dec 8: Haveno every hour, Bisq half of them
+    for h in range(24):  # Haveno every hour, Bisq half of them
         stamp = f"2026-12-08T{h:02d}:00:00Z"
         rows.append({"hour": stamp, "source": "Haveno", "price_usd": 350.0, "price_btc": None})
         if h % 2 == 0:
@@ -389,7 +389,7 @@ def test_readings_received_share_of_hours():
     assert cov["pct"]["Eigenwallet"] == 0.0
 
 
-def test_book_rule_dec9_wide_book_is_left_out():
+def test_book_rule_wide_book_is_left_out():
     # BasicSwap best buy 0.0062, best sell 0.00741784 (~18% wide).
     buys = [(0.0062, 1.0), (0.0061, 2.0), (0.0060, 1.0)]
     sells = [(0.00741784, 1.0), (0.0075, 2.0), (0.0076, 1.0)]
@@ -398,15 +398,15 @@ def test_book_rule_dec9_wide_book_is_left_out():
 
 
 def test_book_rule_normal_width_kept():
-    # Earlier Dec 9: bid 0.00694541 / ask 0.0071231 (~2.5% wide) still counts.
+    # Bid 0.00694541 / ask 0.0071231 (~2.5% wide) still counts.
     mid, _, _, why = bp.book_rule([(0.00694541, 1.0), (0.0069, 1.0)], [(0.0071231, 1.0), (0.0072, 1.0)])
     assert why == "" and mid == pytest.approx((0.00694541 + 0.0071231) / 2)
 
 
-# ---------- one book-width limit for every source book (Dec 11 2026) ----------
+# ---------- one book-width limit for every source book ----------
 
 def test_book_rule_keeps_book_under_10_percent_wide():
-    # Haveno USD was 8.96% wide in the Dec 11 scan; the same width counts everywhere.
+    # Haveno USD was 8.96% wide here; the same width counts everywhere.
     mid, _, _, why = bp.book_rule([(332.84, 1.0), (330, 1.0)], [(364.05, 1.0), (366, 1.0)])
     assert why == "" and mid == pytest.approx((332.84 + 364.05) / 2)
 
@@ -432,7 +432,7 @@ def test_haveno_btc_book_over_10_percent_wide_is_left_out():
     assert [s["pair"] for s in bp.normalize_haveno_book(books)] == []
 
 
-# ---------- BasicSwap falls back to its sell offers (Dec 11 2026) ----------
+# ---------- BasicSwap falls back to its sell offers ----------
 
 def test_sell_only_price_averages_two_lowest_real_size_sells():
     buys = [(0.00533333, 1.0), (0.0052, 1.0)]
@@ -442,7 +442,7 @@ def test_sell_only_price_averages_two_lowest_real_size_sells():
 
 
 def test_basicswap_wide_book_uses_sell_offers():
-    # Dec 11 Pi log: best buy 0.00533333, best sell 0.00759986, 35% apart (2 buy, 39 sell).
+    # Best buy 0.00533333, best sell 0.00759986, 35% apart (2 buy, 39 sell).
     buys = [(0.00533333, 1.0), (0.0052, 1.0)]
     sells = [(0.00759986, 1.0), (0.0076, 2.0), (0.0077, 1.0)]
     assert bp.book_rule(buys, sells)[0] is None
@@ -460,7 +460,7 @@ def test_server_marks_basicswap_sell_only():
     assert app.sell_only_extra(None) == {}
 
 
-# ---------- BasicSwap stablecoin books (Dec 11 2026) ----------
+# ---------- BasicSwap stablecoin books ----------
 
 def _offer(a, b, rate, amt_from=None, amt_to=None):
     return {"coin_from": a, "coin_to": b, "rate": str(rate),
@@ -468,7 +468,7 @@ def _offer(a, b, rate, amt_from=None, amt_to=None):
             "amount_to": None if amt_to is None else str(amt_to)}
 
 
-# The Pi's XMR/USDC (Arc) book on Dec 11 2026 (buys priced as USDC per XMR).
+# A real XMR/USDC (Arc) book (buys priced as USDC per XMR).
 DEC11_USDC = [
     _offer("USDC (Arc)", "Monero", 1 / 326.69238, amt_to=1.38356),
     _offer("USDC (Arc)", "Monero", 1 / 326.69238, amt_to=0.306098),
@@ -481,7 +481,7 @@ DEC11_USDC = [
 ]
 
 
-def test_dec11_usdc_book_counts_and_usdt0_does_not():
+def test_usdc_book_counts_and_usdt0_does_not():
     books = bp.dollar_books(DEC11_USDC)
     assert list(books) == ["USDC (Arc)"]  # USDT0: one sell offer, no buys
     b = books["USDC (Arc)"]
@@ -570,7 +570,7 @@ def test_ingest_averages_xmr_btc_and_usdc_books(monkeypatch):
 
 
 def test_ingest_ignores_two_offer_stablecoin_book_next_to_xmr_btc(monkeypatch):
-    # Dec 21 2026 live case: XMR/BTC 0.0081670721 at 46953.3006 = 383.47; USDC (Arc) 2x2 at 370.99 no longer pulls it to 377.23.
+    # XMR/BTC 0.0081670721 at 46953.3006 = 383.47; USDC (Arc) 2x2 at 370.99 no longer pulls it to 377.23.
     rec = _ingest(monkeypatch, {"pair": "XMR/BTC", "btc_per_xmr": 0.0081670721,
                                 "dollar_books": {"USDC (Arc)": {"mid": 370.988088, "bid_count": 2, "ask_count": 2}}},
                   rate=46953.3006)
@@ -624,7 +624,7 @@ def test_dollar_offers_off_when_filter_ignored(monkeypatch):
     assert bp.DOLLAR_CACHE["off"] is True
 
 
-# ---------- depth view (display only, Dec 11 2026) ----------
+# ---------- depth view (display only) ----------
 
 def test_depth_buckets_slice_by_distance_from_middle():
     lv = [("buy", 99.9, 1.0), ("buy", 99.6, 2.0), ("sell", 100.1, 3.0), ("sell", 100.3, 0.2), ("sell", 120.0, 9.0)]
@@ -668,7 +668,7 @@ def test_depth_view_lines_sources_up_against_reference():
 
 
 def test_depth_view_centres_on_best_offers_not_sell_only_price():
-    # Dec 14 2026: a sell-only source can pull the headline above the cheapest
+    # A sell-only source can pull the headline above the cheapest
     # real sell offer; Depth is measured from the middle of the best buy and best sell.
     liq = app.clean_liquidity(bp.book_liquidity([("buy", 99.1, 1.0), ("sell", 100.9, 2.0)], 100.0, "x"))
     eig = app.clean_liquidity(bp.book_liquidity([("sell", 106.0, 5.0)], 106.0, "maker max swap size (stated)"))
@@ -693,7 +693,7 @@ def test_depth_view_absent_without_buckets():
 
 
 def test_bisq_ingest_accepts_only_own_node(monkeypatch):
-    # Dec 12 2026: a Bisq push built from Bisq's public data service is ignored.
+    # A Bisq push built from Bisq's public data service is ignored.
     from fastapi.testclient import TestClient
     monkeypatch.setattr(app, "ingest_authorized", lambda *a: True)
     r = TestClient(app.app).post("/api/ingest/bisq", json={"pair": "XMR/BTC", "btc_per_xmr": 0.0072, "details": {"feed": "public"}})
@@ -736,7 +736,7 @@ def test_status_coverage_counts_minutes_with_a_reading():
     assert body["now"]["Eigenwallet"] == {"text": "No reading in the last 2 hours", "state": "idle"}
     assert body["windows"]["7d"]["minutes"] < 7 * 1440  # 7-day column not shown yet (the panel hides it)
 
-# ---------- tiny offers (Dec 23 2026) ----------
+# ---------- tiny offers ----------
 
 def test_a_tiny_offer_never_counts_beside_a_larger_one():
     import haveno_book as hb

@@ -1,9 +1,8 @@
 """Status uptime: the hourly save must see every saved row.
 
-Supabase returns at most 1000 rows per request. Before Dec 15 2026 the hourly
-save read its saved hours in one request, so once the table passed 1000 rows
-the newest hours never looked saved, new hours were never written, and they
-counted as 0 on Status. No network, Pi or Supabase needed.
+Supabase returns at most 1000 rows per request. The hourly
+save must page through them, or new hours are never written once the table
+passes 1000 rows and count as 0 on Status. No network, Pi or Supabase needed.
 """
 import asyncio
 from datetime import datetime, timedelta, timezone

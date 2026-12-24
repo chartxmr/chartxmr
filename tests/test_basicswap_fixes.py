@@ -1,4 +1,4 @@
-"""BasicSwap fixes from Dec 15 2026 (1, 2 and 4).
+"""BasicSwap: slow answers, no-offers notes and connection status.
 No network, Pi or Supabase needed."""
 import asyncio
 from datetime import datetime, timezone

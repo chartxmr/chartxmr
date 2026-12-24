@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 ChartXMR
-"""THORChain XMR pool watcher (Dec 18 2026).
+"""THORChain XMR pool watcher.
 
 Reads one public THORNode endpoint, GET {THORNODE_URL}/thorchain/pool/{asset},
 and reports whether THORChain's XMR pool is live and deep enough to be
-considered as a price source. Dec 19 2026:
-a usable pool joins the price as a fifth source (see app.py ThorChain adapter).
+considered as a price source. A usable pool joins the price as a fifth source (see app.py ThorChain adapter).
 Its XMR/BTC price is the pool ratio (RUNE per XMR) divided by the BTC pool
 ratio (RUNE per BTC); USD uses the same BTC/USD rate as the other BTC sources.
 
@@ -14,7 +13,7 @@ THORNode pool fields used (all amounts are strings scaled by 1e8):
   balance_asset    XMR held by the pool
   balance_rune     RUNE held by the pool
   asset_tor_price  USD price of the asset from THORChain's own TOR index
-Runs on the site's server, never on the Pi.
+Runs on the site's server.
 """
 from __future__ import annotations
 
@@ -109,7 +108,7 @@ async def _get_json(client: Any, url: str) -> tuple[int, Any]:
 async def fetch_price(client: Any, base_urls: list[str], asset: str, min_xmr: float) -> dict[str, Any]:
     """Readiness record plus btc_per_xmr when the pool is usable. Never raises.
 
-    Dec 19 2026: each node is first checked with the BTC.BTC pool (always exists). A node that
+    Each node is first checked with the BTC.BTC pool (always exists). A node that
     answers that is working, so a 400 or 404 for the XMR pool then means "no XMR pool yet"
     (THORNode answers 400 for an asset/chain it does not list). The record names the node used.
     """

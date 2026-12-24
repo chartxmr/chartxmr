@@ -72,4 +72,4 @@ locked = [w.get("ticker") or w.get("name") for w in items if isinstance(w, dict)
 print("locked wallets:", ", ".join(map(str, locked)) or "none")
 '
 echo
-echo "Done. Nothing was changed. Send this whole output."
+echo "Done. Nothing was changed."

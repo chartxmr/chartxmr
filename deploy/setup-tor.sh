@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Route the pusher's PUBLIC price requests (Bisq, Eigenwallet) through Tor so
-# those operators never see this Pi's home IP. Uploads to the site and the local
+# those operators never see this machine's IP address. Uploads to the site and the local
 # BasicSwap/Haveno connections are unchanged.
 #
 # Run on the Pi:   bash ~/chartxmr/deploy/setup-tor.sh
@@ -54,4 +54,4 @@ sleep 45
 journalctl -u basicswap-pusher -n 25 --no-pager | grep -E "go through|proxy setup failed|Bisq|Eigenwallet" | tail -8
 echo
 echo "Look for: 'public price requests (Bisq, Eigenwallet) go through socks5://127.0.0.1:9050'"
-echo "and Bisq / Eigenwallet lines ending in HTTP 200. If you see 'proxy setup failed', send this output."
+echo "and Bisq / Eigenwallet lines ending in HTTP 200. If you see 'proxy setup failed', run this script again."

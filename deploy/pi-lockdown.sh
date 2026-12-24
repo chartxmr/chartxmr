@@ -1,11 +1,10 @@
 #!/bin/bash
-# Pi lockdown (Dec 11 2026). Run on the Pi with: sudo bash deploy/pi-lockdown.sh
+# Pi lockdown. Run on the Pi with: sudo bash deploy/pi-lockdown.sh
 # Safe to run more than once. It only touches the three things below and says
 # what it did. Nothing the site needs listens for incoming connections: the
 # readers only reach out (local nodes on 127.0.0.1, Tor, and the site's HTTPS).
 #  1. Turns off the old xmr-aggregator service (the whole app on port 8080). The
-#     Pi doesn't need it; the site runs on Vercel. If it was on, anyone on the
-#     home network could open it.
+#     Pi doesn't need it; the site runs on Vercel.
 #  2. Locks the pusher's key file(s) to their owner only.
 #  3. Firewall: blocks all incoming connections except SSH and mDNS (ufw). Outgoing
 #     traffic (Tor, Bisq, BasicSwap, Haveno, pushes to the site) is unaffected.
@@ -37,7 +36,7 @@ if ! command -v ufw >/dev/null; then echo "installing ufw (can take a few minute
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
 ufw allow OpenSSH >/dev/null
-# Keep raspberrypi.local working for other devices on the home network (mDNS).
+# Keep raspberrypi.local working for other devices on the local network (mDNS).
 ufw allow 5353/udp >/dev/null
 ufw --force enable >/dev/null
 ufw status verbose | sed -n '1,12p'

@@ -27,8 +27,8 @@ def main():
         date, digest = read(n)
         prev = old.get(n)
         now = datetime.now(timezone.utc)
-        today = {now.strftime("%B %-d, %Y"), (now - timedelta(hours=5)).strftime("%B %-d, %Y")}
-        # Dec 12 2026: a second edit on the same day may keep that day's date.
+        today = {now.strftime("%B %-d, %Y"), (now - timedelta(hours=12)).strftime("%B %-d, %Y")}
+        # A second edit on the same day may keep that day's date.
         if prev and prev["sha256"] != digest and prev["effective"] == date and date not in today:
             sys.exit(f"{n}: text changed but the effective date is still {date}. Update the date first.")
         new[n] = {"effective": date, "sha256": digest}

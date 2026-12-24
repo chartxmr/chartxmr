@@ -1,4 +1,4 @@
--- XMR Reference: Supabase hardening + permanent P2P daily candles (December 2026)
+-- ChartXMR: Supabase hardening + permanent daily candles
 -- Paste the whole file into Supabase -> SQL Editor -> Run. Safe to run more than once.
 -- The website talks to Supabase only with the service-role key, server-side.
 -- Nobody using the public anon key can read or write these tables after this.
@@ -25,7 +25,7 @@ create index if not exists xmr_quote_snapshots_source_observed_idx
 create index if not exists xmr_quote_snapshots_pair_observed_idx
   on public.xmr_quote_snapshots (pair, observed_at desc);
 
--- 2. Permanent daily P2P candles (one row per UTC day, written by the site)
+-- 2. Permanent daily candles (one row per UTC day, written by the site)
 create table if not exists public.xmr_daily_candles (
   day date primary key,
   open numeric(30,10) not null check (open > 0),
@@ -80,36 +80,13 @@ grant select, insert, update, delete on table public.xmr_quote_snapshots to serv
 grant select, insert, update, delete on table public.xmr_daily_candles to service_role;
 grant select, insert, update, delete on table public.xmr_daily_candles_btc to service_role;
 
--- 4. DISABLED Dec 2 2026: this backfill would turn pre-launch test snapshots (including a day when
---    exchange prices were briefly mixed in) into chart candles. Do not run it.
--- insert into public.xmr_daily_candles (day, open, high, low, close, first_at, last_at, snapshot_count, source, updated_at)
--- with s as (
---   select (observed_at at time zone 'utc')::date as day, observed_at, price_usd_per_xmr::float8 as p
---   from public.xmr_quote_snapshots
---   where source = 'aggregate' and price_usd_per_xmr > 0
---     and observed_at < date_trunc('day', now() at time zone 'utc') at time zone 'utc'
--- ), m as (
---   select day, percentile_disc(0.5) within group (order by p) as med from s group by day
--- ), f as (
---   select s.* from s join m using (day) where s.p between m.med * 0.8 and m.med * 1.2
--- )
--- select day,
---        (array_agg(p order by observed_at asc))[1],
---        max(p), min(p),
---        (array_agg(p order by observed_at desc))[1],
---        min(observed_at), max(observed_at), count(*), 'p2p-backfill', now()
--- from f
--- group by day
--- having max(observed_at) - min(observed_at) >= interval '20 hours'
--- on conflict (day) do nothing;
-
 commit;
 
--- 5. Optional housekeeping: raw snapshots older than 30 days are no longer needed
---    (closed days live in xmr_daily_candles). Run by hand now and then, or skip.
--- delete from public.xmr_quote_snapshots where observed_at < now() - interval '30 days';
+-- 4. Optional housekeeping: raw snapshots older than 14 days are no longer needed
+--    (closed days live in xmr_daily_candles). The site prunes them itself; this is only for doing it by hand.
+-- delete from public.xmr_quote_snapshots where observed_at < now() - interval '14 days';
 
--- 6. Check: every table in the public schema and whether RLS is on.
+-- 5. Check: every table in the public schema and whether RLS is on.
 --    Anything showing rls_enabled = false is readable with the public anon key.
 select c.relname as table_name, c.relrowsecurity as rls_enabled, c.relforcerowsecurity as rls_forced,
        (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname) as policies
@@ -117,6 +94,6 @@ from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r'
 order by rls_enabled, table_name;
 
--- Dec 2 2026: index for the daily cleanup (DELETE ... WHERE observed_at < cutoff)
+-- Index for the daily cleanup (DELETE ... WHERE observed_at < cutoff)
 create index if not exists xmr_quote_snapshots_observed_idx
   on public.xmr_quote_snapshots (observed_at);

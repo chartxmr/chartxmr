@@ -60,11 +60,8 @@ INGEST_PATHS = (
     "/api/bisq/ingest",
 )
 REQUEST_TIMEOUT = 10.0
-# Dec 15 2026: 20 -> 60 s. After a node restart BasicSwap can take
-# 20-40 s to answer; a 20 s wait dropped those readings. Two reads per cycle, so
-# the worst case delays the other sources ~2 min, well inside the 10-minute cutoff.
-# Dec 19 2026: 60 -> 90 s. BasicSwap logged "Broken pipe" (pusher hung up at 60 s while
-# it was still answering) during heavy SD-card load. Worst case now ~3 min per cycle.
+# After a restart or under heavy disk load BasicSwap can take longer than a minute to answer. The wait stays well inside the 10-minute cutoff for the
+# other sources.
 LOCAL_BASICSWAP_TIMEOUT = 90.0
 BASICSWAP_EVERY_SECONDS = max(30.0, float(os.environ.get("BASICSWAP_EVERY_SECONDS", "60")))
 
@@ -84,31 +81,23 @@ BASICSWAP_ENABLED = _enabled("BASICSWAP_ENABLED")
 EIGENWALLET_URL = _env("EIGENWALLET_URL", DEFAULT_EIGENWALLET_URL) or DEFAULT_EIGENWALLET_URL
 EIGENWALLET_ENABLED = _enabled("EIGENWALLET_ENABLED")
 HAVENO_ENABLED = _enabled("HAVENO_ENABLED")
-# Local RetoSwap daemon (deploy/haveno/setup-haveno.sh). When set, the full
-# Haveno offer book is read from it; the public ticker remains the fallback.
+# Local RetoSwap daemon (deploy/haveno/setup-haveno.sh). When set, the full Haveno offer book is read from it.
 HAVENO_GRPC = _env("HAVENO_GRPC", "")
 HAVENO_API_PASSWORD = _env("HAVENO_API_PASSWORD", "")
 BISQ_URL = _env("BISQ_URL", DEFAULT_BISQ_URL) or DEFAULT_BISQ_URL
-# Every request identifies itself, so a venue operator who sees this traffic
-# can tell what it is and how to reach us. Set SITE_URL when the domain changes.
+# Every request identifies itself, so a venue operator who sees this traffic can tell what it is. Set SITE_URL when the domain changes.
 SITE_URL = (_env("SITE_URL", "https://www.chartxmr.com") or "https://www.chartxmr.com").rstrip("/")
 USER_AGENT = f"XMRReferenceChart/1.0 (+{SITE_URL}/terms; read-only public price reference)"
-# Optional: send the PUBLIC price requests (Bisq, Eigenwallet) through a proxy
-# such as local Tor (socks5://127.0.0.1:9050) so those operators never see this
-# machine's home IP. Uploads to the site and local BasicSwap/Haveno stay direct.
-# No fallback to a direct connection: if the proxy is down, those two sources are
-# simply skipped (the site's own cloud readers still cover them).
+# Optional: send the public price requests (Bisq, Eigenwallet) through a proxy such as local Tor (socks5://127.0.0.1:9050) so those operators never see
+# this machine's IP address. Uploads to the site and local BasicSwap/Haveno stay direct. No fallback to a direct connection: if the proxy is down, those
+# two sources are skipped.
 PUBLIC_FETCH_PROXY = os.environ.get("PUBLIC_FETCH_PROXY", "").strip()
-# Haveno's dollar price = median of the midpoints of its dollar markets: bank/cash
-# USD plus the dollar stablecoins. The bank/cash USD book alone is thin (often
-# ~13 offers, sometimes crossed); on Dec 3 2026 it sat ~5% below the market while
-# 100+ stablecoin offers did not.
+# Haveno's dollar price = median of the midpoints of its dollar markets: bank/cash USD plus the dollar stablecoins. The bank/cash USD book alone is thin
+# and can sit several percent from the market.
 HAVENO_DOLLAR_CODES = tuple(c.strip() for c in os.environ.get(
     "HAVENO_DOLLAR_CODES", "USDT-ERC20,USDT-TRC20,USDC-ERC20,DAI-ERC20").split(",") if c.strip())
-# Other fiat currencies read from Haveno's book (Dec 8 2026). A currency is sent
-# only when its book has >=2 offers per side (after the usual filters) and its
-# best buy and best sell are within FIAT_MAX_SPREAD of the midpoint; the site
-# turns each midpoint into a P2P rate per USD.
+# Other fiat currencies read from Haveno's book. A currency is sent only when its book has >=2 offers per side (after the usual filters) and its best
+# buy and best sell are within FIAT_MAX_SPREAD of the midpoint. The site offers USD and BTC only.
 FIAT_CODES = tuple(c.strip().upper() for c in os.environ.get(
     "FIAT_CODES", "EUR,GBP,CAD,AUD,CHF,JPY").split(",") if c.strip())
 FIAT_MAX_SPREAD = 0.05
@@ -118,9 +107,8 @@ PUBLIC_CLIENT: "httpx.Client | None" = None
 class _BlockedClient:
     def get(self, *args, **kwargs):
         raise RuntimeError("public proxy unavailable; not connecting directly")
-# Dec 12 2026: Bisq comes only from the site's own Bisq node
-# (deploy/bisq-node). The public markets.bisq.network poll is off and the server
-# ignores Bisq pushes that are not from the node.
+# Bisq comes only from the site's own Bisq node (deploy/bisq-node). The public markets.bisq.network poll is off and the server ignores Bisq pushes that
+# are not from the node.
 BISQ_ENABLED = _env("BISQ_ENABLED", "false").lower() in {"1", "true", "yes", "on"}
 try:
     POLL_INTERVAL_SECONDS = max(5.0, float(_env("POLL_INTERVAL_SECONDS", "60")))
@@ -229,7 +217,7 @@ def book_liquidity(levels: list[tuple[str, float, float]], mid: float | None, ba
         out[key + "_xmr"] += amount
         out[key + "_offers"] += 1
         out["largest_xmr"] = max(out["largest_xmr"], amount)
-        if key == "ask":  # Dec 16 2026: largest single sell offer (the most XMR one buyer can take in one trade)
+        if key == "ask":  # largest single sell offer (the most XMR one buyer can take in one trade)
             out["largest_ask_xmr"] = max(out["largest_ask_xmr"], amount)
         if mid and abs(price / mid - 1) <= 0.05:
             out[key + "_xmr_5pct"] += amount
@@ -242,12 +230,9 @@ def book_liquidity(levels: list[tuple[str, float, float]], mid: float | None, ba
     return out
 
 
-# Dec 11 2026: XMR in each BUCKET_STEP_PCT slice of distance
-# from this book's middle, out to BUCKET_COUNT slices, per side. Index 0 holds
-# offers 0-0.25% from the middle, index 1 0.25-0.5%, and so on; offers further
-# out are not counted here. Also each side's best price as an offset from the
-# middle (offers >= MIN_OFFER_XMR when at least two exist on that side, else
-# all). Only these totals leave the Pi, never single offers. No price math.
+# XMR in each BUCKET_STEP_PCT slice of distance from this book's middle, out to BUCKET_COUNT slices, per side. Index 0 holds offers 0-0.25% from the
+# middle, index 1 0.25-0.5%, and so on; offers further out are not counted here. Also each side's best price as an offset from the middle (offers >=
+# MIN_OFFER_XMR when at least two exist on that side, else all). Only these totals are sent, never single offers. No price math.
 BUCKET_STEP_PCT = 0.25
 BUCKET_COUNT = 48
 
@@ -290,29 +275,17 @@ def merge_depth(combined: dict[str, Any], liq: dict[str, Any]) -> None:
             combined[k] = pick(combined[k], liq[k]) if isinstance(combined.get(k), (int, float)) else liq[k]
 
 
-# Book rule shared by BasicSwap and Bisq (Dec 3 2026): offers smaller than MIN_OFFER_XMR are ignored when
-# at least two larger offers remain on that side, so a tiny leftover offer nobody
-# will take can't set or cross the price. Then the midpoint of the best buy and
-# best sell is used, accepting a best buy up to MAX_BOOK_CROSS above the best
-# sell (offers on these books never match automatically). A one-sided book, or a
-# larger overlap, is skipped.
+# Book rule shared by BasicSwap and Bisq: offers smaller than MIN_OFFER_XMR are ignored when at least two larger offers remain on that side, so a tiny
+# leftover offer nobody will take can't set or cross the price. Then the midpoint of the best buy and best sell is used, accepting a best buy up to
+# MAX_BOOK_CROSS above the best sell (offers on these books never match automatically). A one-sided book, or a larger overlap, is skipped.
 MIN_OFFER_XMR = float(os.environ.get("MIN_OFFER_XMR", "0.5"))
-# Dec 23 2026: with only one offer of MIN_OFFER_XMR or more on a side, a throwaway offer could still set the
-# price. An offer under TINY_OFFER_XMR never counts while a larger one is on its side.
+# With only one offer of MIN_OFFER_XMR or more on a side, a throwaway offer could still set the price. An offer under TINY_OFFER_XMR never counts while
+# a larger one is on its side.
 TINY_OFFER_XMR = 0.1
 MAX_BOOK_CROSS = 0.02
-# Dec 9 2026: a book whose best buy and best sell are more than
-# MAX_BOOK_WIDTH apart (relative to their midpoint) gives no meaningful middle
-# (live: BasicSwap bid 0.0062 / ask 0.00742, 18% wide, mid ~5% below the other
-# sources). Such a book is left out.
-# Dec 11 2026: one limit for every book that sets a source price
-# (BasicSwap, Bisq, each Haveno dollar market and Haveno XMR/BTC), raised from 5%
-# to 10%. The Dec 11 scan had Haveno USD 8.96% wide, USDT-TRC20 7.95%, DAI 5.75%,
-# USDC 5.54%, USDT-ERC20 4.31%, XMR/BTC 1.66%; a 5% limit would have dropped most
-# of Haveno's dollar markets. A 10%-wide book's middle can be off by at most 5%,
-# the same as the site's 5% outlier check, and the site averages the sources.
-# Other-currency rates keep their stricter FIAT_MAX_SPREAD (they scale every
-# price shown in that currency with nothing to cross-check them).
+# A book whose best buy and best sell are more than MAX_BOOK_WIDTH apart (relative to their midpoint) gives no meaningful middle, so it is left out. One
+# limit for every book that sets a source price (BasicSwap, Bisq, each Haveno dollar market and Haveno XMR/BTC). A 10%-wide book's middle can be off by
+# at most 5%, the same as the site's 5% outlier check. Other-currency rates keep their stricter FIAT_MAX_SPREAD.
 MAX_BOOK_WIDTH = 0.10
 
 
@@ -328,10 +301,8 @@ def without_small_offers(offers: list[tuple[float, float | None]]) -> list[tuple
     return [(p, a) for p, a in offers if a is not None and a >= TINY_OFFER_XMR] or offers
 
 
-# Dec 5 2026: a single absurd offer (a buy at 1.0 BTC per XMR, ~170x the market)
-# crossed the BasicSwap book and blocked it for hours. Offers more than
-# FAR_OFFER_LIMIT away from the median of all offers on the book are ignored,
-# when at least 3 offers remain. Normal books (all within a few %) are untouched.
+# A single absurd offer (say, a buy at 1.0 BTC per XMR) can cross a whole book and block it. Offers more than FAR_OFFER_LIMIT away from the median of
+# all offers on the book are ignored, when at least 3 offers remain.
 FAR_OFFER_LIMIT = 0.5
 
 
@@ -369,10 +340,8 @@ def book_rule(buys: list[tuple[float, float | None]], sells: list[tuple[float, f
     return mid, bid, ask, ""
 
 
-# Dec 11 2026: when BasicSwap's book is
-# too wide or has no buy offers left after the filters, its price falls back to the
-# average of its two lowest sell offers (after the same far and small-offer filters),
-# the rule Eigenwallet always uses. A crossed book is still left out.
+# When BasicSwap's book is too wide or has no buy offers left after the filters, its price falls back to the average of its two lowest sell offers
+# (after the same far and small-offer filters), the rule Eigenwallet always uses. A crossed book is still left out.
 SELL_ONLY_BASIS = "sell_only"
 
 
@@ -383,13 +352,10 @@ def sell_only_price(buys, sells) -> tuple[float, float] | None:
     return ((prices[0] + prices[1]) / 2, prices[0]) if len(prices) >= 2 else None
 
 
-# Dec 11 2026: BasicSwap's stablecoin
-# books (BasicSwap 0.19.4+: XMR/USDT0 on Stable, XMR/USDC on Arc) count like
-# Haveno's dollar markets. Each stablecoin counts as $1. A book counts only with
-# at least 2 buy and 2 sell offers left after the far and small-offer filters,
-# not crossed and no more than MAX_BOOK_WIDTH wide; its price is the midpoint.
-# The server combines these with the XMR/BTC reading (converted to USD) by the
-# Haveno rule: drop any book more than 15% from their median, then the median.
+# BasicSwap's stablecoin books (BasicSwap 0.19.4+: XMR/USDT0 on Stable, XMR/USDC on Arc) count like Haveno's dollar markets. Each stablecoin counts as
+# $1. A book counts only with at least 2 buy and 2 sell offers left after the far and small-offer filters, not crossed and no more than MAX_BOOK_WIDTH
+# wide; its price is the midpoint. The server combines these with the XMR/BTC reading (converted to USD) by the Haveno rule: drop any book more than 15%
+# from their median, then the median.
 BASICSWAP_DOLLAR_COINS = {"USDT0 (Stable)": "USDT0_STABLE", "USDC (Arc)": "USDC_ARC"}
 DOLLAR_BOOK_MIN_PER_SIDE = 2
 
@@ -564,14 +530,9 @@ def is_mainnet_maker(maker: dict[str, Any]) -> bool:
     return coin_text(maker.get("network")) not in {"testnet", "stagenet"}
 
 
-# Dec 13 2026:
-# a maker counts only if it can be traded with in Eigenwallet's own app.
-# - A maker quoting a maximum swap of 0 has no XMR available to sell (the maker
-#   software quotes 0 when its balance or backends can't serve a swap); the app
-#   shows it as out of liquidity.
-# - A maker running a version below 5.0.0 is one the app treats as completely
-#   incompatible (src-gui VERSION_FLOOR_HARD "5.0.0-0").
-# A maker with no maxSwapAmount or no version field is kept (unknown, not zero).
+# A maker counts only if Eigenwallet's own app can trade with it. A maximum swap of 0 means no XMR available to sell (the app shows it as out of
+# liquidity). A version below 5.0.0 is one the app treats as incompatible (src-gui VERSION_FLOOR_HARD "5.0.0-0"). A maker with no maxSwapAmount or no
+# version field is kept (unknown, not zero).
 EIGENWALLET_MIN_MAJOR_VERSION = 5
 
 
@@ -830,7 +791,7 @@ def no_offers_kind(why: str) -> str:
 
 
 def post_no_offers_note(client: httpx.Client, endpoint: str, matched: int, parsed: int) -> None:
-    """Dec 15 2026: BasicSwap answered, but its book gives no
+    """BasicSwap answered, but its book gives no
     usable price. Say so, so Status can tell "no usable offers" from "can't reach it".
     Carries no price; the site never counts it as a reading."""
     note = {"note": "no_offers", "kind": no_offers_kind(BASICSWAP_SKIP.get("why") or ""),
@@ -944,8 +905,7 @@ def normalize_haveno_book(offers_by_currency: dict[str, list[dict[str, Any]]]) -
     for code in dollar_codes:
         levels = haveno_book.offer_levels(offers_by_currency.get(code) or [], code)
         book = haveno_book.book_midpoint(levels)
-        # At least 2 offers on each side, so one lone offer can't set a market's
-        # midpoint, and no wider than MAX_BOOK_WIDTH (Dec 11 2026).
+        # At least 2 offers on each side, so one lone offer can't set a market's midpoint, and no wider than MAX_BOOK_WIDTH.
         if (book and 10 < book["mid"] < 100000 and book["bid_count"] >= 2 and book["ask_count"] >= 2
                 and not too_wide(book["bid"], book["ask"])):
             dollar_books[code] = (book, levels)
@@ -990,9 +950,8 @@ def normalize_haveno_book(offers_by_currency: dict[str, list[dict[str, Any]]]) -
 
     btc_levels = haveno_book.offer_levels(offers_by_currency.get("BTC") or [], "BTC")
     btc_book = haveno_book.book_midpoint(btc_levels)
-    # Same minimum as the dollar markets (Dec 11 2026): at least 2 offers per side,
-    # because this midpoint also sets the BTC/USD rate that converts every
-    # BTC-priced source to USD. Same MAX_BOOK_WIDTH as every other source book.
+    # Same minimum as the dollar markets: at least 2 offers per side, because this midpoint also sets the BTC/USD rate that converts every BTC-priced source
+    # to USD. Same MAX_BOOK_WIDTH as every other source book.
     if (btc_book and 0 < btc_book["mid"] < 1 and btc_book["bid_count"] >= 2 and btc_book["ask_count"] >= 2
             and not too_wide(btc_book["bid"], btc_book["ask"])):
         _add_liq(book_liquidity(btc_levels, btc_book["mid"], "offer amounts (local Haveno daemon)"))
@@ -1051,7 +1010,7 @@ HAVENO_ALERT_STATE: dict[str, Any] = {"at": None, "last": None}
 
 
 def push_haveno_alert_once(client: httpx.Client, endpoint: str) -> None:
-    """Dec 18 2026: read the RetoSwap network alert from our own daemon about
+    """Read the RetoSwap network alert from the local daemon about
     once a minute and tell the site whether trading is halted, so Haveno shows
     "paused" by itself. Carries no price and never raises. The alert text is only
     used to set the flag; it is not sent to the site.
@@ -1156,11 +1115,9 @@ def normalize_bisq(payload: Any) -> dict[str, Any] | None:
     }
 
 
-# Bisq's public data service (markets.bisq.network) is fed by a Bisq node and can
-# stop updating while still answering requests: on Dec 4 2026 it was still serving
-# its Nov 30 snapshot. Its BTC/USD market normally trades every hour or so, so if
-# its newest BTC/USD trade is older than BISQ_MAX_SILENCE_HOURS the whole feed is
-# treated as frozen and Bisq is not sent. Checked at most every 10 minutes.
+# Bisq's public data service (markets.bisq.network) can stop updating while still answering requests. Its BTC/USD market normally trades every hour or
+# so, so if its newest BTC/USD trade is older than BISQ_MAX_SILENCE_HOURS the whole feed is treated as frozen and Bisq is not sent. Checked at most
+# every 10 minutes.
 BISQ_MAX_SILENCE_HOURS = float(os.environ.get("BISQ_MAX_SILENCE_HOURS", "12"))
 BISQ_HEARTBEAT = {"checked": 0.0, "newest": None, "ok": False}
 
@@ -1222,8 +1179,7 @@ def push_bisq_once(client: httpx.Client, endpoint: str) -> None:
         log(f"Bisq book skipped: {BISQ_SKIP.get('why') or 'no usable offers'}")
         return
 
-    # Bisq's public BTC/USD book, used by the site only to convert BTC prices to
-    # USD (peer-to-peer, no price taken from an exchange). Optional: the XMR push goes out anyway.
+    # Bisq's public BTC/USD book, used only to convert BTC prices to USD. Optional: the XMR push goes out anyway.
     btc_usd = bisq_btc_usd_mid(client)
     if btc_usd:
         snapshot["btc_usd_mid"] = btc_usd
@@ -1309,13 +1265,9 @@ def main() -> int:
                     # Never fall back to a direct connection: skip those two sources instead.
                     log(f"proxy setup failed ({type(exc).__name__}: {exc}); Bisq and Eigenwallet are skipped until it is fixed")
                     PUBLIC_CLIENT = _BlockedClient()
-            # Staggered: venues are checked one at a time, evenly spread across
-            # the interval (e.g. one every 7.5 s for 30 s), so the reference
-            # moves in small frequent steps instead of one burst. Each venue is
-            # still checked once per interval; one failing venue never skips another.
-            # Dec 19 2026: BasicSwap read at most every BASICSWAP_EVERY_SECONDS (default 60).
-            # Each read makes BasicSwap scan its offer database, which on the Pi's SD card
-            # slowed it enough to time out. Ten readings per 10-minute window.
+            # Staggered: venues are checked one at a time, evenly spread across the interval, so the reference moves in small frequent steps instead of one burst.
+            # Each venue is still checked once per interval; one failing venue never skips another. BasicSwap is read at most every BASICSWAP_EVERY_SECONDS (default
+            # 60), because each read makes it scan its offer database.
             bs_last = {"at": None}
 
             def _basicswap_gated():

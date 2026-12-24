@@ -1,10 +1,10 @@
--- ChartXMR: Permanent 1-hour (1H) P2P candles + BTC daily candles (December 2026)
+-- ChartXMR: Permanent 1-hour (1H) candles + BTC daily candles
 -- Paste this whole file into Supabase -> SQL Editor -> Run. Safe to run more than once.
 --
 -- What this does:
 --   1. Ensures xmr_daily_candles_btc exists (idempotent, if not already created).
 --   2. Creates xmr_hourly_candles (1-hour USD + BTC OHLC bars, ~1.3 MB/year) so
---      intraday P2P history (1H / 4H / 12H) is preserved permanently before raw
+--      intraday history (1H / 4H / 12H) is preserved permanently before raw
 --      xmr_quote_snapshots older than 14 days are pruned.
 --   3. Forces Row-Level Security (service_role only; zero public anon access).
 --   4. Backfills all closed UTC hours since 2026-12-03 00:00 UTC from existing
@@ -12,7 +12,7 @@
 
 begin;
 
--- 1. Permanent daily P2P XMR/BTC candles (idempotent)
+-- 1. Permanent daily XMR/BTC candles (idempotent)
 create table if not exists public.xmr_daily_candles_btc (
   day date primary key,
   open numeric(30,16) not null check (open > 0),
@@ -27,7 +27,7 @@ create table if not exists public.xmr_daily_candles_btc (
   check (low <= high)
 );
 
--- 2. Permanent 1-hour P2P candles (USD + BTC in one compact row per UTC hour)
+-- 2. Permanent 1-hour candles (USD + BTC in one compact row per UTC hour)
 create table if not exists public.xmr_hourly_candles (
   hour timestamptz primary key,
   open numeric(30,10) check (open is null or open > 0),

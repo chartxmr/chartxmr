@@ -16,14 +16,13 @@ import haveno_book  # noqa: E402
 ADDR = os.environ.get("HAVENO_GRPC", "127.0.0.1:3205")
 PW = os.environ.get("HAVENO_API_PASSWORD", "")
 CODES = ["USD", "BTC", "USDT-ERC20", "USDT-TRC20", "USDC-ERC20", "DAI-ERC20"]
-# Other fiat currencies to check for a usable book (Dec 8 2026: deciding which
-# currencies the site can show accurately).
+# Other fiat currencies to check for a usable book.
 FIAT = ["EUR", "GBP", "CAD", "AUD", "CHF", "JPY", "BRL", "MXN", "ARS", "INR", "NZD",
         "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "TRY", "ZAR", "NGN", "KRW", "SGD",
         "HKD", "THB", "RUB", "UAH", "COP", "CLP", "PEN", "PHP", "IDR", "VND", "AED"]
 
 
-# Same as MAX_BOOK_WIDTH in basicswap_pusher.py (Dec 11 2026).
+# Same as MAX_BOOK_WIDTH in basicswap_pusher.py.
 WIDTH_LIMIT = 0.10
 
 def per_xmr(code: str, price: float) -> float:

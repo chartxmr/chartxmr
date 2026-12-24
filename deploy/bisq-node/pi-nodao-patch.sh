@@ -1,5 +1,5 @@
 #!/bin/bash
-# EXPERIMENT (Dec 5 2026): run the Bisq statsnode WITHOUT the DAO (~1.5 GB of BSQ
+# Runs the Bisq statsnode WITHOUT the DAO (~1.5 GB of BSQ
 # block data it never needs for offers). Two guarded lines in Bisq's source, only
 # active with -Dchartxmr.noDao=true. Rebuilds (~15 min, close Chromium first),
 # then starts in DRY RUN. Undo: sudo bash deploy/bisq-node/pi-nodao-patch.sh --undo

@@ -153,6 +153,12 @@ def test_no_other_data_path_is_open_to_other_sites():
         assert "access-control-allow-origin" not in h and h["cross-origin-resource-policy"] == "same-origin" and h["x-frame-options"] == "DENY", path
 
 
-def test_old_address_sends_price_requests_to_the_real_one():
+def test_deployment_address_sends_visitors_to_the_real_one(monkeypatch):
+    monkeypatch.setattr(app, "PREVIEW_DEPLOY", False)
     r = TestClient(app.app, base_url="http://example.vercel.app").get("/api/v1/price?accept_terms=yes", follow_redirects=False)
     assert r.status_code == 308 and r.headers["location"] == "https://www.chartxmr.com/api/v1/price?accept_terms=yes"
+    page = TestClient(app.app, base_url="http://example.vercel.app").get("/terms", follow_redirects=False)
+    assert page.status_code == 308 and page.headers["location"] == "https://www.chartxmr.com/terms"
+    assert TestClient(app.app, base_url="http://example.vercel.app").post("/api/ingest/bisq", json={}, follow_redirects=False).status_code != 308
+    monkeypatch.setattr(app, "PREVIEW_DEPLOY", True)
+    assert TestClient(app.app, base_url="http://example.vercel.app").get("/terms", follow_redirects=False).status_code == 200

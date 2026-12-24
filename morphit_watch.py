@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 ChartXMR
-"""Morphit XMR order reader (Dec 19 2026).
+"""Morphit XMR order reader.
 
-Morphit (github.com/Agorise/morphit) is a federated, non-custodial P2P marketplace whose
+Morphit (github.com/Agorise/morphit) is a federated, non-custodial marketplace whose
 order book lives on a public chain; every instance serves the same book at
 GET {MORPHIT_URL}/v1/orderbook?asset=XMR&limit=100 -> {"items": [OrderRecord, ...], ...}.
 
@@ -12,7 +12,7 @@ Each order has side (buy/sell), fiat_currency, status and price_model:
                                     CoinGecko on Morphit's side -> NOT used (exchange data).
 Only live, fixed-price XMR orders priced in USD (XMR/USD) or BTC (XMR/BTC) count, and the
 source is used only with at least MORPHIT_MIN_OFFERS of them. Price = median of those
-prices. Off unless MORPHIT_ENABLED=1. Runs on the site's server, never on the Pi.
+prices. Off unless MORPHIT_ENABLED=1. Runs on the site's server.
 """
 from __future__ import annotations
 

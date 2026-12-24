@@ -9,7 +9,7 @@ set -u
 TAG="${BSX_TAG:-v0.19.6}"
 BK=/var/backups/chartxmr-bsx
 say(){ printf '%s\n' "$*"; }
-stop(){ say "STOPPED: $*"; say "Nothing was changed. Send a photo of this screen."; exit 1; }
+stop(){ say "STOPPED: $*"; say "Nothing was changed."; exit 1; }
 
 EXEC=$(systemctl show basicswap -p ExecStart --value 2>/dev/null | sed -n 's/.*path=\([^ ;]*\).*/\1/p' | head -1)
 SUSER=$(systemctl show basicswap -p User --value 2>/dev/null); [ -n "$SUSER" ] || stop "can't read the BasicSwap service user"

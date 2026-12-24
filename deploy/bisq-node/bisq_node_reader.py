@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 ChartXMR
-"""Read Bisq's XMR offer book from our own Bisq node and push it to the site.
+"""Read Bisq's XMR offer book from the local Bisq node and push it to the site.
 
 The Bisq stats node (bisq-statsnode.service, set up by setup-bisq-node.sh) joins
-Bisq's peer-to-peer network over Tor and, with --dumpStatistics=true, writes the
+Bisq's network over Tor and, with --dumpStatistics=true, writes the
 open offers and the trade history it receives to JSON files:
 
   <data dir>/offers_statistics.json   every open offer, rewritten whenever an
                                       offer is added or removed
   <data dir>/trade_statistics.json    every trade, newest first
 
-This reader turns those files into exactly the record the Pi used to build from
-markets.bisq.network (same book rule, same BTC/USD rule, same upload) and posts
+This reader turns those files into the same record as
+the other pushers send (same book rule, same BTC/USD rule, same upload) and posts
 it to /api/ingest/bisq every 30 seconds. It never reads any other price source.
 
 Safety:
@@ -49,7 +49,7 @@ DRY_RUN = bp._enabled("DRY_RUN")
 INTERVAL_SECONDS = 30.0
 OFFERS_MAX_AGE_MINUTES = float(os.environ.get("OFFERS_MAX_AGE_MINUTES", "30"))
 MAX_SILENCE_HOURS = float(os.environ.get("BISQ_MAX_SILENCE_HOURS", "12"))
-FEED = "bisq-node"  # tells the site this record comes from our own node, not markets.bisq.network
+FEED = "bisq-node"  # tells the site this record comes from the site's own node, not markets.bisq.network
 SATS = 100_000_000
 
 
@@ -103,11 +103,9 @@ def market_book(offers: list[dict[str, Any]], code: str) -> dict[str, list[dict[
     return book
 
 
-# Dec 21 2026: offers more than 50% from the middle of the USD book are ignored when at
-# least 3 remain, and offers under 0.005 BTC when at least 3 larger ones remain on that
-# side (the size below which Eigenwallet makers are ignored too). Tiny sell offers carry
-# larger markups: 20 of 61 sells were under 0.005 BTC but only 4 of 62 buys, which put
-# the rate at 47,175 instead of 46,431 (1.6% higher).
+# Offers more than 50% from the middle of the USD book are ignored when at least 3 remain,
+# and offers under 0.005 BTC when at least 3 larger ones remain on that side (the size below
+# which Eigenwallet makers are ignored too). Tiny offers carry larger markups.
 MIN_USD_OFFER_BTC = 0.005
 MIN_USD_OFFERS = 3
 
@@ -193,8 +191,7 @@ def main() -> int:
     except PermissionError:
         raise
     except Exception as exc:
-        # Dec 13 2026: an unclean reboot left offers_statistics.json full of zero bytes
-        # and this one-off check (outside the loop) crashed the reader. It is only a
+        # An unclean shutdown can leave offers_statistics.json damaged. This check is only a
         # printout, so a bad file is logged here and the loop below keeps retrying.
         bp.log(f"label check skipped: {type(exc).__name__}: {exc}")
     last_why = ""
@@ -219,7 +216,7 @@ def main() -> int:
                     else:
                         bp.post_snapshot(client, endpoint, snapshot, "Bisq (own node)", detail)
             except PermissionError as exc:
-                # Dec 11 2026: after a reboot Bisq can rewrite its db files owner-only
+                # After a reboot Bisq can rewrite its db files owner-only
                 # after this reader has started. Exit so systemd (Restart=always)
                 # starts the reader again, which re-runs the root chmod step first.
                 bp.log(f"Bisq reader error: PermissionError: {exc}; restarting to re-apply read access")

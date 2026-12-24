@@ -26,7 +26,7 @@ th{color:#8a8a8a;font-weight:500;font-size:13px;white-space:nowrap}
 td:first-child{color:#fff;white-space:nowrap}
 pre{background:#0d0d0d;border:1px solid #222;border-radius:6px;padding:12px;overflow-x:auto;line-height:1.45}pre code{background:none;border:0;padding:0;font-size:12px}
 
-/* Dots style (Dec 17): section headings run into a thin rule, like the chart page. */
+/* Section headings run into a thin rule, like the chart page. */
 h2{display:flex;align-items:center;gap:12px}h2::after{content:"";flex:1 1 auto;border-top:1px solid #262626}
 
 main a{overflow-wrap:anywhere}

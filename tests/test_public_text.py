@@ -12,6 +12,7 @@ NOTES = re.compile("|".join((
     r"\b(?:as|per) (?:requested|discussed|our (?:chat|conversation|discussion|call))\b",
     r"\b(?:he|she) (?:said|asked|wants|wanted|told)\b",
     r"\b(?:told|asked) me\b|\bwe (?:discussed|talked)\b",
+    r"(?:#|//|/\*|--)\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}(?: \d{4})?\s*[:.(]",  # dated diary comments
 )), re.I)
 SKIP = (".png", ".ico", ".woff2", ".svg")
 
@@ -30,8 +31,13 @@ def test_no_conversation_notes():
     assert not found, "\n".join(found)
 
 
+def test_no_agent_or_prompt_files():
+    names = {p.name.lower() for p in ROOT.rglob("*") if ".git" not in p.parts}
+    assert not names & {"agents.md", "claude.md", "gemini.md", "audit.md", ".cursorrules"}
+
+
 def test_the_check_works():
-    for bad in ("(owner: \"make it green\")", "# owner asked for this", "Dec 3 (owner):", "as we discussed, per our chat", "he said no"):
+    for bad in ("(owner: \"example\")", "# owner asked for this", "Dec 3 (owner):", "as discussed", "per our chat", "# Dec 3 2026: changed", "/* Dec 3: changed */"):
         assert NOTES.search(bad), bad
     for fine in ("the site owner must agree", "The maintainer approves every change", "chmod 600: owner-only", "The maintainer decides what is merged"):
         assert not NOTES.search(fine), fine
