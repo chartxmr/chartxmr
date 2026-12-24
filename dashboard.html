@@ -1225,14 +1225,14 @@ html body #timeframes .tbpop button svg:not(#_):not(#__){width:18px;height:18px;
 @media(max-width:500px){html body #timeframes .tbpop button:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______){padding:0 8px}html body #timeframes:not(#_):not(#__):not(#___){--tp:9px}}
 @media(max-width:400px){html body #timeframes:not(#_):not(#__):not(#___){--tp:8px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:33px}}
 @media(max-width:350px){html body #timeframes:not(#_):not(#__):not(#___){--tp:5.5px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:30px}html body #timeframes .tbpop i:not(#_):not(#__){display:none}html body #timeframes .tbpop button:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______){padding:0 6px;gap:5px;font-size:12px}}
-/* Offer pool over time: scale lines behind the bars, growth by source below */
+/* Offer pool over time: scale lines behind the bars, amounts by source below */
 html body #depthRows .pdw{position:relative}
 html body #depthRows .pdw,html body #depthRows .pdt,html body #depthRows .pdx{margin-right:38px}
 html body #depthRows .pdl{position:absolute;left:0;right:0;height:1px;background:var(--line)}
 html body #depthRows .pdl i{position:absolute;left:calc(100% + 8px);top:-7px;font-style:normal;font-size:11px;line-height:14px;color:#8b909a;font-variant-numeric:tabular-nums}
 html body #depthRows .pgr{width:100%;margin:12px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 html body #depthRows .pgr th,html body #depthRows .pgr td{padding:9px 0;text-align:right;font-weight:500;color:var(--t-1);border-top:1px solid var(--line);vertical-align:top}
-html body #depthRows .pgr th:first-child{text-align:left;width:34%}
+html body #depthRows .pgr th:first-child{text-align:left;width:46%}
 html body #depthRows .pgr thead th{border-top:0;font-size:12px;color:#8b909a}
 html body #depthRows .pgr small{display:block;font-size:11px;color:#8b909a}
 html body #depthRows .pgr .tot th,html body #depthRows .pgr .tot td{font-weight:650}
@@ -1796,18 +1796,13 @@ function poolBars(live){const today=new Date().toISOString().slice(0,10),days=(p
     return {key:k,label:mode==='day'?poolDate(k):mode==='week'?'Week of '+poolDate(k):new Date(k+'T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}),pool}});
   return {mode,days,bars:bars.concat([{key:'now',label:'Now',pool:live||{}}])}}
 function poolNice(m){const e=Math.pow(10,Math.floor(Math.log10(m)));for(const k of [1,1.2,1.5,2,2.5,3,4,5,6,8,10])if(k*e>=m)return k*e;return m}
-const poolChg=(a,b)=>{const p=Math.round((b/a-1)*100);return (p>0?'+':p<0?'\u2212':'')+Math.abs(p).toLocaleString('en-US')+'%'};
-// Growth: each source from the first day it was read to now. The total's change compares only sources read at both ends, so a source joining or missing is not counted as growth or decline.
-function poolGrowth(ord,days,live){const first={};for(const n of ord){const x=days.find(z=>+z.pool[n]>0);if(x)first[n]={day:x.day,v:+x.pool[n]}}
-  const start=days[0].day,amt=v=>v>0?esc(xmrAmt(v)||'<0.1'):'\u2013',row=(n,a,b,c,cls)=>`<tr${cls?' class="'+cls+'"':''}><th scope="row">${n}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;let h='',late=false;
-  const shown=ord.filter(n=>first[n]||live[n]>0);
-  for(const n of shown){const f=first[n],b=live[n]||0,l=f&&f.day!==start;if(l)late=true;h+=row(`<span class="kd${n==='Eigenwallet'?' h':''}" style="--kc:${dcol(n)}"></span>${esc(SRCN(n))}`,f?amt(f.v)+(l?`<small>${esc(poolDate(f.day))}</small>`:''):'\u2013',amt(b),f&&b>0?poolChg(f.v,b):'\u2013')}
-  let note='';
-  if(shown.length>1){const sum=(o,ns)=>ns.reduce((a,n)=>a+(+o[n]||0),0),both=shown.filter(n=>+days[0].pool[n]>0&&live[n]>0),a=sum(days[0].pool,both),b=sum(live,both);
-    h+=row('Total',amt(sum(days[0].pool,shown)),amt(sum(live,shown)),a>0&&b>0?poolChg(a,b):'\u2013','tot');
-    if(both.length&&both.length<shown.length)note='The total\u2019s change compares only the sources read on both dates: '+both.map(n=>esc(SRCN(n))).join(', ')+'.'}
-  if(late)note=('A date under an amount is the first day that source was read. '+note).trim();
-  return `<table class="pgr"><thead><tr><th scope="col">XMR listed</th><th scope="col">${esc(poolDate(start))}</th><th scope="col">Now</th><th scope="col">Change</th></tr></thead><tbody>${h}</tbody></table>${note?`<p class="fine pgn">${note}</p>`:''}`}
+// Amounts by source: the first day it was read and now. No percentages: a source that was not being read for a while would show up as a market move.
+function poolAmounts(ord,days,live){const first={};for(const n of ord){const x=days.find(z=>+z.pool[n]>0);if(x)first[n]={day:x.day,v:+x.pool[n]}}
+  const start=days[0].day,amt=v=>v>0?esc(xmrAmt(v)||'<0.1'):'\u2013',row=(n,a,b,cls)=>`<tr${cls?' class="'+cls+'"':''}><th scope="row">${n}</th><td>${a}</td><td>${b}</td></tr>`;let h='',late=false;
+  const shown=ord.filter(n=>first[n]||live[n]>0),sum=o=>shown.reduce((a,n)=>a+(+o[n]||0),0);
+  for(const n of shown){const f=first[n],l=f&&f.day!==start;if(l)late=true;h+=row(`<span class="kd${n==='Eigenwallet'?' h':''}" style="--kc:${dcol(n)}"></span>${esc(SRCN(n))}`,f?amt(f.v)+(l?`<small>${esc(poolDate(f.day))}</small>`:''):'\u2013',amt(live[n]||0))}
+  if(shown.length>1)h+=row('Total',amt(sum(days[0].pool)),amt(sum(live)),'tot');
+  return `<table class="pgr"><thead><tr><th scope="col">XMR listed</th><th scope="col">${esc(poolDate(start))}</th><th scope="col">Now</th></tr></thead><tbody>${h}</tbody></table>${late?'<p class="fine pgn">A date under an amount is the first day that source was read.</p>':''}`}
 function poolLive(d,names){const live={};for(const n of names){let t=0;for(const k of ['bid','ask'])for(const v of d.venues[n][k]||[])t+=v||0;live[n]=t}return live}
 function poolDays(names,on,d){
   const live=poolLive(d,names),{mode,days,bars}=poolBars(live);
@@ -1816,8 +1811,8 @@ function poolDays(names,on,d){
   if(poolPick&&!bars.some(x=>x.key===poolPick))poolPick=null;
   const top=poolNice(max),sel=bars.find(x=>x.key===poolPick),W=300,H=120,bw=W/Math.max(bars.length,10),gap=bw*(bars.length>24?.4:.55);let g='';
   bars.forEach((x,i)=>{let y=H;const X=W-(bars.length-i)*bw+gap/2;g+=`<g class="pd${sel?sel===x?' on':' off':''}">`;for(const n of ord){const v=+x.pool[n]||0,h=v/top*H;if(h<=0)continue;y-=h;g+=`<rect x="${X.toFixed(2)}" y="${y.toFixed(2)}" width="${(bw-gap).toFixed(2)}" height="${Math.max(h,.4).toFixed(2)}" fill="${dcol(n)}"/>`}g+='</g>'});
-  const read=x=>`<b>${esc(x.label)}: ${esc(xmrAmt(sum(x))||'0')} XMR</b><br>`+(ord.filter(n=>+x.pool[n]>0).map(n=>esc(SRCN(n))+' '+esc(xmrAmt(+x.pool[n])||'<0.1')).join(', ')||'none');
-  return `<div class="pdays"><div class="pdh">Offer pool over time</div><div class="pdw"><span class="pdl" style="top:0"><i>${esc(xmrAmt(top))}</i></span><span class="pdl" style="top:50%"><i>${esc(xmrAmt(top/2)||'')}</i></span><svg class="pdsvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="group" tabindex="0" data-n="${bars.length}" data-bw="${bw}" aria-label="Offer pool by ${mode}. Arrow keys move between bars.">${g}</svg></div><div class="pdt" style="background-size:${(100*bw/W).toFixed(4)}% 100%" aria-hidden="true"></div><div class="pdx"><span style="margin-left:${bars.length<10?(100-10*bars.length)+'%':0}">${esc(poolDate(days[0].day))}</span><span>Now</span></div><div class="pdr" aria-live="polite">${sel?read(sel):(mode==='day'?'The typical amount listed each day (UTC)':'The average amount listed each '+mode+' (UTC)')+', within 5% of the midpoint. Tap a bar for details.'}</div>${poolGrowth(ord,days,live)}</div>`}
+  const read=x=>`<b>${esc(x.label)}: ${esc(xmrAmt(sum(x))||'0')} XMR</b><br>`+(ord.filter(n=>+x.pool[n]>0).map(n=>esc(SRCN(n))+' '+esc(xmrAmt(+x.pool[n])||'<0.1')).join(', ')||'none')+(q=>q.length?'. Not included: '+q.map(n=>esc(SRCN(n))).join(', '):'')(ord.filter(n=>!(+x.pool[n]>0)&&bars.some(b=>+b.pool[n]>0)));
+  return `<div class="pdays"><div class="pdh">Offer pool over time</div><div class="pdw"><span class="pdl" style="top:0"><i>${esc(xmrAmt(top))}</i></span><span class="pdl" style="top:50%"><i>${esc(xmrAmt(top/2)||'')}</i></span><svg class="pdsvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="group" tabindex="0" data-n="${bars.length}" data-bw="${bw}" aria-label="Offer pool by ${mode}. Arrow keys move between bars.">${g}</svg></div><div class="pdt" style="background-size:${(100*bw/W).toFixed(4)}% 100%" aria-hidden="true"></div><div class="pdx"><span style="margin-left:${bars.length<10?(100-10*bars.length)+'%':0}">${esc(poolDate(days[0].day))}</span><span>Now</span></div><div class="pdr" aria-live="polite">${sel?read(sel):(mode==='day'?'The typical amount listed each day (UTC)':'The average amount listed each '+mode+' (UTC)')+', within 5% of the midpoint. Tap a bar for details.'}</div>${poolAmounts(ord,days,live)}</div>`}
 function poolStep(n,i){const bs=poolBars().bars;if(bs.length!==n)return;const k=bs[Math.max(0,Math.min(n-1,i))].key;poolPick=poolPick===k?null:k;renderDepth(DEPTH_ST.q)}
 document.addEventListener('keydown',e=>{const g=e.target&&e.target.closest&&e.target.closest('.pdsvg');if(!g||!/^(ArrowLeft|ArrowRight|Escape)$/.test(e.key))return;e.preventDefault();const ks=poolBars().bars.map(x=>x.key),n=ks.length,c=ks.indexOf(poolPick);
   if(e.key==='Escape')poolPick=null;else poolPick=ks[c<0?n-1:Math.max(0,Math.min(n-1,c+(e.key==='ArrowRight'?1:-1)))];renderDepth(DEPTH_ST.q);const nx=document.querySelector('.pdsvg');if(nx)nx.focus({preventScroll:true})});
