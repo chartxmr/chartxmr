@@ -1967,26 +1967,27 @@ async def pool_daily_maintenance(now_utc=None,per_run=None):
  saved=await pool_days_load();midnight=now.replace(hour=0,minute=0,second=0,microsecond=0);missing=[]
  for k in range(SUPABASE_RETENTION_DAYS,0,-1):
   d=midnight-timedelta(days=k);key=d.strftime("%Y-%m-%d")
-  if key>=POOL_FROM and key not in saved and key not in POOL_STATE["empty"] and key not in POOL_STATE["unsaved"]:missing.append((d,key))
- if not missing:POOL_STATE["done"]=today;return 0
+  if key>=POOL_FROM and key not in saved and key not in POOL_STATE["empty"]:missing.append((d,key))
+ if not missing:POOL_STATE.update(done=today,unsaved={});return 0
+ missing.sort(key=lambda x:(x[1] in POOL_STATE["unsaved"],x[1]))  # days whose save failed are tried again last
  url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots";n=0
  async def at(moment):
   params=[("select","source,price_usd_per_xmr,price_btc_per_xmr,btc_usd,observed_at,feed:metadata->>feed,liquidity:metadata->liquidity"),("source","in.("+",".join(SRC_NAMES)+")"),("metadata->>ingest_method","eq.raspberry_pi_pusher"),("observed_at","gte."+_hour_iso(moment-timedelta(seconds=BRIDGE_FRESHNESS_SECONDS))),("observed_at","lte."+_hour_iso(moment)),("order","observed_at.desc"),("limit","200")]
   r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();return pool_totals(r.json())
  batch=missing[:per_run or POOL_DAYS_PER_RUN];failed=None
  for d,key in batch:
-  pool=pool_day(await asyncio.gather(*(at(d+timedelta(hours=h)) for h in POOL_HOURS)))
+  pool=POOL_STATE["unsaved"].get(key) or pool_day(await asyncio.gather(*(at(d+timedelta(hours=h)) for h in POOL_HOURS)))
   if not pool:POOL_STATE["empty"].add(key);continue
-  # The table assigns the row id itself (its type differs between databases). Should two servers save
+  # The table assigns the row id itself. Should two servers save
   # the same day at once, both rows hold the same figures and the reader keeps one per day.
   row={"source":POOL_SOURCE,"pair":"XMR","matched_offers":0,"parsed_price_count":0,"metadata":{"day":key,"pool":pool},"observed_at":_hour_iso(d+timedelta(hours=12))}
   try:
    r=await C.post(url,json=row,headers=_sb_headers({"Content-Type":"application/json","Prefer":"return=minimal"}))
    if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
   except Exception as e:
-   # The day is still shown from memory; another server or a later start tries the save again.
+   # The day is still shown from memory; a later run tries the save again.
    POOL_STATE["unsaved"][key]=pool;failed=e;continue
-  n+=1;POOL_CACHE["at"]=0.0
+  POOL_STATE["unsaved"].pop(key,None);n+=1;POOL_CACHE["at"]=0.0
  if failed:raise failed
  POOL_STATE["retry_at"]=_t.time()+5  # more days may be missing; a failed run waits the full minute instead
  return n
