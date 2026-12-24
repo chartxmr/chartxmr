@@ -1118,7 +1118,7 @@ html body footer a[href="/developers"]:not(#_):not(#__):not(#___):not(#____){col
 @media(max-width:350px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){gap:14px}}
 html body #fSupport .supw:not(#_):not(#__){display:inline}
 /* Frame. The page is one instrument: toolbar, chart, Offer pool row and footer, edge to edge, split by one hairline.
-   Controls are plain text and icons with no fill; the selected one is orange, with a clear glass rim on the two switches. One gutter (--g) lines up every left and right edge.
+   Controls are plain text and icons with no fill; the selected one is orange, with a thin line under it on the two switches. One gutter (--g) lines up every left and right edge.
    Panels use one radius (--r); buttons that commit to something are solid white. */
 :root{--g:16px;--r:10px;--line:#1d1d21;--t-3:#8b8b94}
 @media(max-width:500px){:root{--g:12px}}
@@ -1204,19 +1204,18 @@ html body #ackOk:not(#_):not(#__):not(#___),html body #supCopy:not(#_):not(#__):
 html body .shv-x:not(#_):not(#__):not(#___){border-radius:6px;min-height:40px;font-size:13.5px}
 @media(hover:hover){html body #ackOk:hover:not(#_):not(#__):not(#___),html body #supCopy:hover:not(#_):not(#__):not(#___),html body .shv-go:hover:not(#_):not(#__):not(#___):not(#____){background:#fff!important;color:#0a0a0b!important}}
 @media(max-width:600px){html body #ack:not(#_):not(#__):not(#___){flex-direction:column;align-items:stretch;gap:12px}html body #ackOk:not(#_):not(#__):not(#___){height:44px;justify-content:center}}
-/* Clear glass behind the selected time frame and currency: a bright rim and a soft top light, no gray fill */
+/* A thin line on the toolbar's bottom edge marks the selected time frame and currency; it changes at once, without motion */
 html body #timeframes .tf-glide:not(#_):not(#__):not(#___):not(#____):not(#_____){display:block;background:none!important;border-radius:0!important;transition:none!important}
-html body #timeframes button.unit-btn i:not(#_):not(#__):not(#___){display:block;inset:0 50% 0 0;transform:none!important;border-radius:0;background:none!important;transition:left 340ms cubic-bezier(.2,1.2,.35,1),right 200ms cubic-bezier(.3,0,.3,1)}
-html body #timeframes button.unit-btn[aria-checked="true"] i:not(#_):not(#__):not(#___){left:50%;right:0;transition:left 340ms cubic-bezier(.2,1.2,.35,1) 40ms,right 200ms cubic-bezier(.3,0,.3,1)}
-html body #timeframes button.unit-btn[aria-checked="false"] i:not(#_):not(#__):not(#___){transition:right 340ms cubic-bezier(.2,1.2,.35,1) 40ms,left 200ms cubic-bezier(.3,0,.3,1)}
-#timeframes .tf-glide::before,#timeframes button.unit-btn i::before{content:"";position:absolute;inset:8px 0;border-radius:999px;background:radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.13),rgba(255,255,255,0) 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 0 rgba(255,148,77,.28)}
+html body #timeframes button.unit-btn i:not(#_):not(#__):not(#___){display:block;inset:0 50% 0 0;transform:none!important;border-radius:0;background:none!important;transition:none!important}
+html body #timeframes button.unit-btn[aria-checked="true"] i:not(#_):not(#__):not(#___){left:50%;right:0}
+#timeframes .tf-glide::before,#timeframes button.unit-btn i::before{content:"";position:absolute;left:var(--tp);right:var(--tp);bottom:0;height:2px;border-radius:2px 2px 0 0;background:var(--og)}
 html body #timeframes:not(#_):not(#__):not(#___){--tp:10px;padding:0 calc(var(--g) - 8px) 0 calc(var(--g) - var(--tp))}
 html body #timeframes .tfgrp button[data-tf]:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______),html body #timeframes .tfgrp button[data-tf]:first-child:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){padding:0 var(--tp)}
 html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){grid-template-columns:1fr 1fr;padding:0}
 html body #timeframes button.unit-btn span:not(#_):not(#__){padding:0 var(--tp)}
+html body #timeframes .tfgrp button[data-tf]:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______),html body #timeframes button.unit-btn span:not(#_):not(#__):not(#___){transition:none}
 html body #timeframes .tfgrp button[data-tf]:active:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){color:var(--t-1)!important;opacity:.7}
 @media(max-width:374px){html body #timeframes:not(#_):not(#__):not(#___){--tp:7px}}
-@media(prefers-reduced-motion:reduce){html body #timeframes button.unit-btn i:not(#_):not(#__):not(#___){transition:none!important}}
 /* Bars or candles is its own button and shows the style in use; the tools panel holds only drawing tools, each with its name */
 html body #timeframes #styleBtn:not(#_):not(#__):not(#___):not(#____){display:inline-flex!important}
 html body #styleBtn svg:not(#_):not(#__){display:none}
@@ -2004,14 +2003,12 @@ card.addEventListener('touchend',end);card.addEventListener('touchcancel',end);
 // Dec 12 feel pass. Interaction only: the price, bars and depth values never animate.
 (function(){
 const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
-// 1. Timeframe highlight glides between buttons.
+// 1. The line under the selected time frame.
 const bar=document.getElementById('timeframes');
 if(bar){const g=document.createElement('span');g.className='tf-glide instant';g.setAttribute('aria-hidden','true');bar.appendChild(g);
   const place=instant=>{if(document.documentElement.classList.contains('dopen'))return;const a=bar.querySelector('button[data-tf].active');if(!a||!a.offsetWidth){if(bar.classList.contains('glide'))bar.classList.remove('glide');return}
     if(instant||reduce.matches)g.classList.add('instant');
-    const x=a.offsetLeft,y=a.offsetTop,w=a.offsetWidth,was=g._r;g._r={x,w};g.style.width=w+'px';g.style.height=a.offsetHeight+'px';g.style.transform='translate('+x+'px,'+y+'px)';
-    // It stretches toward the new time frame, then lets go of the old one.
-    if(was&&was.x!==x&&!instant&&!reduce.matches&&g.animate){const k=(l,r)=>({transform:'translate('+l+'px,'+y+'px)',width:(r-l)+'px'}),l=Math.min(was.x,x),r=Math.max(was.x+was.w,x+w);g.animate([{...k(was.x,was.x+was.w),easing:'cubic-bezier(.3,0,.3,1)'},{...k(l,r),offset:.38,easing:'cubic-bezier(.2,1.25,.35,1)'},k(x,x+w)],{duration:420})}
+    g.style.width=a.offsetWidth+'px';g.style.height=a.offsetHeight+'px';g.style.transform='translate('+a.offsetLeft+'px,'+a.offsetTop+'px)';
     if(!bar.classList.contains('glide'))bar.classList.add('glide');if(instant||reduce.matches){void g.offsetWidth;g.classList.remove('instant')}};
   new MutationObserver(rs=>{if(rs.some(r=>r.target!==g&&r.target!==bar&&r.target.matches&&r.target.matches('button[data-tf]')))place(false)}).observe(bar,{subtree:true,attributes:true,attributeFilter:['class']});
   window.addEventListener('resize',()=>place(true));
