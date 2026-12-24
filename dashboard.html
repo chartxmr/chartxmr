@@ -1795,7 +1795,7 @@ function poolBars(live){const today=new Date().toISOString().slice(0,10),days=(p
   const bars=[...by].map(([k,xs])=>{const pool={};for(const n of Object.keys(DCOL)){const v=xs.map(x=>+x.pool[n]).filter(z=>z>0);if(v.length)pool[n]=v.reduce((a,b)=>a+b,0)/v.length}
     return {key:k,label:mode==='day'?poolDate(k):mode==='week'?'Week of '+poolDate(k):new Date(k+'T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}),pool}});
   return {mode,days,bars:bars.concat([{key:'now',label:'Now',pool:live||{}}])}}
-function poolNice(m){const e=Math.pow(10,Math.floor(Math.log10(m)));for(const k of [1,1.5,2,3,4,5,6,8,10])if(k*e>=m)return k*e;return m}
+function poolNice(m){const e=Math.pow(10,Math.floor(Math.log10(m)));for(const k of [1,1.2,1.5,2,2.5,3,4,5,6,8,10])if(k*e>=m)return k*e;return m}
 const poolChg=(a,b)=>{const p=Math.round((b/a-1)*100);return (p>0?'+':p<0?'\u2212':'')+Math.abs(p).toLocaleString('en-US')+'%'};
 // Growth: each source from the first day it was read to now. The total's change compares only sources read at both ends, so a source joining or missing is not counted as growth or decline.
 function poolGrowth(ord,days,live){const first={};for(const n of ord){const x=days.find(z=>+z.pool[n]>0);if(x)first[n]={day:x.day,v:+x.pool[n]}}
