@@ -1780,8 +1780,13 @@ function depthRing(d,names,on,rowsN,cv,cl){
   return `<svg class="dring${DEPTH_ST.row!=null?' sel':''}" viewBox="0 0 380 380" role="group" tabindex="0" aria-label="Offers by distance from the midpoint. Arrow keys move between rings.">${h}<text class="dr-t" x="190" y="196" text-anchor="middle" style="font-size:${cFs}px">${cHtml}</text><text class="dr-s" x="190" y="219" text-anchor="middle">${esc(cl)}</text></svg>`}
 // Offer pool history: one bar per UTC day (the typical amount listed that day), the live total last.
 let poolHist=null,poolHistAt=0,poolPick=null;
-let poolHistWait=600000,poolHistTries=0;
-async function loadPoolHist(){if(Date.now()-poolHistAt<(poolHist?poolHistWait:5000))return;poolHistAt=Date.now();try{const h=await fetch('/pool/history',{cache:'default'}).then(r=>r.ok?r.json():null);if(h&&Array.isArray(h.days)){poolHist=h.days;poolHistWait=h.complete===false?6000:600000;if(h.complete===false&&poolHistTries++<20)setTimeout(()=>{const p=document.getElementById('depthPane');if(p&&!p.classList.contains('off'))loadPoolHist()},7000);if(DEPTH_ST.q)renderDepth(DEPTH_ST.q)}}catch(e){}}
+let poolHistWait=600000,poolHistTries=0,poolHistNote='';
+async function loadPoolHist(){if(Date.now()-poolHistAt<(poolHist?poolHistWait:5000))return;poolHistAt=Date.now();let more=true;
+  try{const r=await fetch('/pool/history',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);const h=await r.json();if(!Array.isArray(h.days))throw new Error('no days');
+    if(h.days.length||!poolHist)poolHist=h.days;more=h.complete===false;poolHistNote=h.fault?String(h.fault):'';poolHistWait=more?6000:600000}
+  catch(e){poolHistNote=String(e&&e.message||'no connection').slice(0,40)}
+  if(more&&poolHistTries++<20)setTimeout(()=>{const p=document.getElementById('depthPane');if(p&&!p.classList.contains('off'))loadPoolHist()},7000);
+  if(DEPTH_ST.q)renderDepth(DEPTH_ST.q)}
 const poolDate=k=>new Date(k+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 // Every saved day is shown. Past 45 days the bars become weeks, past 45 weeks months; each is the average of its days, source by source.
 function poolBars(live){const today=new Date().toISOString().slice(0,10),days=(poolHist||[]).filter(x=>x&&x.pool&&x.day<today);
@@ -1805,7 +1810,9 @@ function poolGrowth(ord,days,live){const first={};for(const n of ord){const x=da
   return `<table class="pgr"><thead><tr><th scope="col">XMR listed</th><th scope="col">${esc(poolDate(start))}</th><th scope="col">Now</th><th scope="col">Change</th></tr></thead><tbody>${h}</tbody></table>${note?`<p class="fine pgn">${note}</p>`:''}`}
 function poolLive(d,names){const live={};for(const n of names){let t=0;for(const k of ['bid','ask'])for(const v of d.venues[n][k]||[])t+=v||0;live[n]=t}return live}
 function poolDays(names,on,d){
-  const live=poolLive(d,names),{mode,days,bars}=poolBars(live);if(days.length<2)return '';
+  const live=poolLive(d,names),{mode,days,bars}=poolBars(live);
+  // The section stays in place without history and says why, so a failed read is never silent.
+  if(days.length<2)return `<div class="pdays"><div class="pdh">Offer pool over time</div><p class="fine pgn">${poolHistNote?'The daily history could not be read. It will be tried again. ('+esc(poolHistNote)+')':poolHist&&poolHistWait>6000?'Daily bars appear here once two days are saved.':'Loading the daily history\u2026'}</p></div>`;
   const ord=Object.keys(DCOL).filter(n=>on(n)||(DEPTH_ST.hl.size===0)),sum=x=>ord.reduce((a,n)=>a+(+x.pool[n]||0),0),max=Math.max(...bars.map(sum));if(!(max>0))return '';
   if(poolPick&&!bars.some(x=>x.key===poolPick))poolPick=null;
   const top=poolNice(max),sel=bars.find(x=>x.key===poolPick),W=300,H=120,bw=W/Math.max(bars.length,10),gap=bw*(bars.length>24?.4:.55);let g='';
