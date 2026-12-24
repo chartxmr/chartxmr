@@ -23,6 +23,7 @@
   "updated_at": "2026-12-22T18:00:00Z",
   "notice": "…",
   "credit": "…",
+  "logo": "https://www.chartxmr.com/logo-mark.png",
   "terms": "…"
 }</code></pre>
 <table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
@@ -30,6 +31,7 @@
 <tr><td><code>btc</code></td><td>Average price of 1 XMR in bitcoin, or <code>null</code></td></tr>
 <tr><td><code>sources</code></td><td>Markets in the current dollar average (in the bitcoin average when <code>usd</code> is <code>null</code>)</td></tr>
 <tr><td><code>updated_at</code></td><td>Time of the newest reading used in the price (UTC), or <code>null</code></td></tr>
+<tr><td><code>logo</code></td><td>Address of the ChartXMR logo (PNG, transparent background), for use with the credit</td></tr>
 </tbody></table>
 <p>A price always comes from at least two sources that agree within about 5%. Otherwise, or when there is no current reading, it is <code>null</code>, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. Without <code>accept_terms=yes</code> the response is an error and contains no price. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
 <pre class="w" id="live" aria-live="polite" hidden><code></code></pre>
@@ -89,6 +91,7 @@ print(p["usd"], p["updated_at"])</code></pre>
 <h2>Main rules</h2>
 <ul>
 <li>Credit "Price by ChartXMR" next to the price, linked to www.chartxmr.com. The embedded chart already includes this.</li>
+<li>You may show the ChartXMR logo with the credit. It is optional. Don't alter it, and serve your own copy so your users' browsers do not request it from this site.</li>
 <li>Tell your users it is a reference price, not a quote.</li>
 <li>Don't show it as current when <code>updated_at</code> is more than 10 minutes old.</li>
 <li>Don't use it to set or settle a trade, swap or payment, or on a deceptive or unlawful site.</li>
@@ -98,6 +101,7 @@ print(p["usd"], p["updated_at"])</code></pre>
 
 <h2>Source code and contact</h2>
 <p>The code and the full price method are on <a href="https://github.com/chartxmr/chartxmr" rel="noopener">GitHub</a>. Questions: <a href="https://x.com/chartxmr" rel="noopener">@chartxmr</a> or <a href="mailto:@chartxmr">@chartxmr</a></p>
+<p>If you use the price or the chart, you can ask to have your site or app listed on this page.</p>
 <p class="muted" style="margin-top:28px">© 2026 ChartXMR</p>
 </main>
 <script>

@@ -46,6 +46,17 @@ def test_only_the_feed_and_embed_are_open(monkeypatch):
         assert h["x-frame-options"] == "DENY" and "access-control-allow-origin" not in h, path
 
 
+def test_the_logo_can_be_shown_beside_the_credit():
+    b = app.price_feed_body(agg(20), NOW)
+    assert b["logo"] == "https://www.chartxmr.com/logo-mark.png"
+    c = TestClient(app.app)
+    r = c.get("/logo-mark.png")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.headers["cross-origin-resource-policy"] == "cross-origin"
+    assert c.get("/icon-192.png").headers["cross-origin-resource-policy"] == "same-origin"
+    for page in ("developers.html", "api-terms.html"):
+        assert "ChartXMR logo" in (app.PAGES_DIR / page).read_text()
+
+
 def test_terms_cover_the_feed():
     t = (app.PAGES_DIR / "terms.html").read_text()
     assert "/api-terms" in t and "/api/v1/price" in t and "/embed" in t

@@ -2058,7 +2058,7 @@ async def security_headers(request,call_next):
   if is_onion and k=="Strict-Transport-Security":continue
   # The embeddable chart may be framed by other sites, and the price feed read by them. Nothing else may.
   if request.url.path=="/embed" and k=="X-Frame-Options":continue
-  if request.url.path in ("/embed",PRICE_FEED_PATH) and k=="Cross-Origin-Resource-Policy":resp.headers[k]="cross-origin";continue
+  if request.url.path in ("/embed",PRICE_FEED_PATH,"/logo-mark.png") and k=="Cross-Origin-Resource-Policy":resp.headers[k]="cross-origin";continue
   if k not in resp.headers:resp.headers[k]=v
  path=request.url.path
  if ONION_URL and not is_onion and request.method in ("GET","HEAD") and 200<=resp.status_code<300 and "text/html" in (resp.headers.get("content-type") or "").lower():
@@ -2133,7 +2133,7 @@ def price_feed_body(a,now=None):
  return {"asset":"XMR","usd":round(usd,2) if ok and usd else None,"btc":round(btc,8) if ok and btc else None,
   "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or [] if positive_number(c.get(key))) if ok else [],
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
-  "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","terms":"https://www.chartxmr.com/api-terms"}
+  "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
 def price_feed_cache(body,now=None):
  # Near the 10-minute limit the answer is not cached, so a cached price is never older than that.
  if body["updated_at"]:
