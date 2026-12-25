@@ -1653,8 +1653,8 @@ document.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp
   const r=Number(nx.getAttribute('data-r')),s=nx.getAttribute('data-s');DEPTH_ST.row=r;DEPTH_ST.side=s;renderDepth(DEPTH_ST.q);const nb=host.querySelector('.drow[data-r="'+r+'"][data-s="'+s+'"]');if(nb){nb.focus({preventScroll:true});if(nb.scrollIntoView)nb.scrollIntoView({block:"nearest"})}});
 // A More detail section fades in when opened (class added on the tap only, so the 15 s refresh never replays it).
 document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('#infoCard details>summary');if(!s)return;const d=s.parentElement;if(d.open)return;d.classList.remove('opening');void d.offsetWidth;d.classList.add('opening');setTimeout(()=>d.classList.remove('opening'),400)});
-// How long ago each source in the menu was read, counted up by the second (the same times the Status panel uses).
-function srcAges(){const t=window.__readAt||{},m=$("srcMenu");if(m)m.querySelectorAll(".srow[data-src]").forEach(r=>{const el=r.querySelector(".sage"),s=t[r.dataset.src]!=null?ago(t[r.dataset.src]):"";if(el&&el.textContent!==s)el.textContent=s})}
+// A source in the menu shows how old its reading is only when that is over 3 minutes. The Status panel always lists the times.
+function srcAges(){const t=window.__readAt||{},m=$("srcMenu");if(m)m.querySelectorAll(".srow[data-src]").forEach(r=>{const el=r.querySelector(".sage"),s=t[r.dataset.src]!=null&&Date.now()-t[r.dataset.src]>180000?ago(t[r.dataset.src]):"";if(el&&el.textContent!==s)el.textContent=s})}
 setInterval(()=>{if(!document.hidden)srcAges()},1000);
 function renderSrcMenu(q){
   // The source list under the price.
