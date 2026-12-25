@@ -89,6 +89,7 @@ BASE_HEADERS = {
 
 EMBED_OPTIONS = {'unit': ('btc', 'usd'), 'tf': ('1d', '1m', '1w', '1y', '3m'), 'style': ('bars', 'candles')}
 
+MAX_THREADS = 48
 _CACHE: dict[str, tuple[float, int, dict[str, str], bytes]] = {}
 _CACHE_LOCK = threading.Lock()
 _KEY_LOCKS: dict[str, threading.Lock] = {}
@@ -238,6 +239,32 @@ class OnionGatewayHandler(BaseHTTPRequestHandler):
     do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_POST
 
 
+class BoundedServer(ThreadingHTTPServer):
+    """Serves at most MAX_THREADS requests at once; more are closed straight away, so slow connections can't pile up."""
+
+    daemon_threads = True
+
+    def __init__(self, *args: object) -> None:
+        super().__init__(*args)
+        self._slots = threading.BoundedSemaphore(MAX_THREADS)
+
+    def process_request(self, request, client_address) -> None:
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
+
 def main() -> int:
     global _CLIENT
     if LISTEN_HOST not in ("127.0.0.1", "::1", "localhost") and os.environ.get("ALLOW_NON_LOOPBACK") != "1":
@@ -249,8 +276,7 @@ def main() -> int:
         headers={"User-Agent": "ChartXMROnionMirror/1.0 (+read-only-tor-hidden-service)"},
         limits=httpx.Limits(max_connections=8, max_keepalive_connections=4),
     )
-    server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), OnionGatewayHandler)
-    server.daemon_threads = True
+    server = BoundedServer((LISTEN_HOST, LISTEN_PORT), OnionGatewayHandler)
     print(f"ChartXMR read-only onion gateway listening on http://{LISTEN_HOST}:{LISTEN_PORT} -> {UPSTREAM_URL}", flush=True)
     try:
         server.serve_forever()

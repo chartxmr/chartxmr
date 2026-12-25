@@ -52,8 +52,10 @@ def test_wrong_keys_are_locked_out_and_the_right_key_works(monkeypatch):
     def ask(key, ip): return app.ingest_authorized(SimpleNamespace(headers={"x-real-ip": ip}, client=None), key)
     assert ask("k" * 40, "192.0.2.1")
     for _ in range(app.INGEST_FAIL_MAX): assert not ask("wrong", "192.0.2.2")
-    with pytest.raises(app.HTTPException) as e: ask("k" * 40, "192.0.2.2")
-    assert e.value.status_code == 429 and ask("k" * 40, "192.0.2.1")
+    with pytest.raises(app.HTTPException) as e: ask("wrong", "192.0.2.2")
+    assert e.value.status_code == 429
+    # A right key passes even from an address with many wrong tries: the pushers can share one with whoever mistyped it.
+    assert ask("k" * 40, "192.0.2.1") and ask("k" * 40, "192.0.2.2")
 
 
 def test_tor_gateway_keeps_the_embed_options_and_only_lists_pages_that_exist():

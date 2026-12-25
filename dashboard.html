@@ -1488,52 +1488,6 @@ function spreadBlock(livePct){
   return `<div class="spr">${hd}<div class="spr-v"><b>${vals[vals.length-1].toFixed(2)}%</b> now · ${avg.toFixed(2)}% average, last ${days} day${days>1?"s":""}</div>${bars}${why}</div>`;
 }
 function renderInfo(q){
-  const b=q.benchmark||{};const quotes=dedupeQuotes((q.quotes||[]).slice());
-  const name=p=>SRCN(String(p||"").replace(/\/RetoSwap$/,"").replace(/\/UnstoppableSwap$/,""));
-  const fmtB=v=>v==null||!Number.isFinite(Number(v))?"—":Number(v).toFixed(6)+" BTC";
-  const showBtc=unit==="btc"||(!(b.price>0)&&b.price_btc>0);
-  const bisqPaused=!!b.bisq_paused;
-  const order=["Bisq","Haveno","Eigenwallet","BasicSwap"];const allContrib=(b.venue_contributors||[]).slice().sort((x,y)=>order.indexOf(x.provider)-order.indexOf(y.provider));
-  const contrib=showBtc?allContrib.filter(v=>Number(v.price_btc)>0):allContrib;
-  const usdOnly=new Set(allContrib.filter(v=>!(Number(v.price_btc)>0)).map(v=>v.provider));
-  const voted=new Set(contrib.map(v=>v.provider));
-  const qBy={};for(const x of quotes)qBy[x.provider]=x;
-  let rows="";
-  for(const v of contrib){
-    const ex=((qBy[v.provider]||{}).extra)||{};
-    const vp=Number(v.price),vb=Number(v.price_btc??ex.btc_per_xmr);
-    const natPair=v.native_pair||ex.native_pair||(v.provider==="Haveno"&&vp>0&&!ex.btc_usd_conversion?"XMR/USD":"XMR/BTC");
-    let mainTxt,nat,sp;
-    if(showBtc){
-      mainTxt=vb>0?fmtB(vb):"—";
-      nat=vp>0?fmt(vp):(natPair==="XMR/USD"?"USD":"");
-      sp=(b.price_btc>0&&vb>0)?100*(vb/b.price_btc-1):null;
-    }else{
-      mainTxt=vp>0?fmt(vp):"—";
-      nat=natPair==="XMR/USD"?"USD":(vb>0?vb.toFixed(6)+" BTC":"");
-      sp=(b.price>0&&vp>0)?100*(vp/b.price-1):null;
-    }
-    const spTxt=sp!=null&&Number.isFinite(sp)?(sp>=0?"+":"")+sp.toFixed(2)+"%":"—";
-    rows+=`<div class="vrow v3"><div><strong>${esc(name(v.provider))}</strong></div><div class="num">${esc(mainTxt)}</div><div class="num vs">${esc(spTxt)}</div></div>`;}
-  const others=["Bisq","Haveno","Eigenwallet","BasicSwap"].filter(n=>!voted.has(n));
-  const offWhy={};
-  for(const n of others){const x=qBy[n];const p=x?quoteUsd(x):null;
-    const outBtc=showBtc?(b.outliers_excluded_btc||[]).find(o=>o.provider===n):null;
-    const out=outBtc||(b.outliers_excluded||[]).find(o=>o.provider===n);
-    const why=out?(out.reason==="last_agreed"?"Too far from the last price two sources agreed on. Left out.":out.reason==="no_agreed"?"No second source confirms it yet. Left out.":"More than 5% from the median. Left out."):(showBtc&&usdOnly.has(n))?"USD offers only right now.":(n==="Bisq"&&bisqPaused)?"Paused for now.":"Not included right now.";
-    offWhy[n]=why;
-    const op=out&&Number(out.price)>0?Number(out.price):p;
-    const disp=out&&op!=null?(showBtc&&op<1?fmtB(op):fmt(op)):"—";
-    const ref=showBtc&&op<1?b.price_btc:b.price,osp=out&&op>0&&ref>0?100*(op/ref-1):null;
-    rows+=`<div class="vrow v3 off"><div><strong>${esc(SRCN(n))}</strong><small>${esc(why)}</small></div><div class="num">${esc(disp)}</div><div class="num vs">${osp!=null&&Number.isFinite(osp)?esc((osp>=0?"+":"")+osp.toFixed(2)+"%"):"—"}</div></div>`;}
-  const vals=showBtc?contrib.map(v=>Number(v.price_btc)).filter(v=>v>0):contrib.map(v=>Number(v.price)).filter(v=>v>0);
-  const refTxt=showBtc?fmtB(b.price_btc):fmt(b.price);
-  const refSub=showBtc?(b.price>0?fmt(b.price):""):(b.price_btc>0?fmtB(b.price_btc):"");
-  const fmtV=showBtc?fmtB:fmt;
-  const nn=vals.length,sum=!nn?"":nn===1?"Only one source: "+fmtV(vals[0]):"("+vals.map(fmtV).join(" + ")+") ÷ "+nn;
-  const pm=b.p2p_market||{},spInfo=pm.spread||{};
-  const livePct=(()=>{const x=showBtc?spInfo.btc:spInfo.usd;if(x&&Number.isFinite(Number(x.pct)))return Number(x.pct);
-    if(nn>=2){const lo=Math.min(...vals),hi=Math.max(...vals);if(lo>0)return 100*(hi-lo)/lo}return NaN})();
   const onionRaw=q.onion_url?String(q.onion_url):"";
   const onionUrl=(/^https?:\/\/[a-z2-7]{56}\.onion(?::\d{1,5})?$/i.test(onionRaw)&&typeof location!=="undefined"&&!String(location.hostname||"").endsWith(".onion"))?onionRaw:"";
   let html=`<p class="lead">One Monero price, averaged from as many decentralized markets as possible. Today those are Bisq, RetoSwap (a Haveno network), Eigenwallet and BasicSwap. It shows what those markets are asking and bidding, so it is often higher than exchange prices and isn't meant to match them.</p>
@@ -1563,7 +1517,7 @@ function renderInfo(q){
   $("infoRows").innerHTML=html;
   $("infoRows").querySelectorAll("details").forEach(d=>{if(openK.has(d.dataset.k))d.open=true});
 }
-// Price menu: one row per source that is in the price right now, with the same figure the About table shows for it.
+// Price menu: one row per source that is in the price right now, with its own price.
 
 // Display only: reads benchmark.depth (totals per source, lined up by the server against the middle of the best buy and sell offers). Hidden until the
 // readings carry it.
@@ -1940,7 +1894,7 @@ window.statusView=(function(){const host=document.getElementById('statusRows');i
   const DOWN="chartxmr's connection to this source is down on our end. Readings will resume once it's restored.";
   // When BasicSwap answered but its book gave no usable price (/status.json now.BasicSwap.note), say that instead of DOWN.
   const NOOFFERS="chartxmr is reading BasicSwap, but its current offers aren't enough for a price. It rejoins the price on its own when they are.";
-  const COL={Bisq:'#4f73b8',Haveno:'#7864ad',BasicSwap:'#2a8073',Eigenwallet:'#a39257'},NAMES=['Bisq','Haveno','Eigenwallet','BasicSwap'];
+  const COL={Bisq:'#4f73b8',Haveno:'#7864ad',BasicSwap:'#2a8073',Eigenwallet:'#a39257'},BASE=['Bisq','Haveno','Eigenwallet','BasicSwap'];let NAMES=BASE;
   const e=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const pct=v=>v==null?'—':(v>=100?'100%':v.toFixed(1)+'%');
   let timer=null,last=null,sel=null;const narrow=window.matchMedia('(max-width:600px)'),tiny=window.matchMedia('(max-width:380px)');
@@ -1957,13 +1911,13 @@ window.statusView=(function(){const host=document.getElementById('statusRows');i
     const m=t.slice(0,i).match(/^Last update (.+)$/),age=!live&&m&&!/under a minute/.test(m[1])?' · updated '+m[1]:'';
     const rest=t.slice(i+3);return st==='ok'?'In the price'+age:(/^left out of the price \(too far/i.test(rest)?'Out of the price · too far from the last agreed price':/^left out of the price/i.test(rest)?'Out of the price · over 5% from the middle':cap(rest))+age}
   function render(d){last=d;const w=d.windows||{},from=new Date((d.from||'2026-12-06')+'T00:00:00Z');
-    const asof=d.as_of?new Date(d.as_of):null,now=d.now||{};
+    const asof=d.as_of?new Date(d.as_of):null,now=d.now||{};NAMES=BASE.concat(['THORChain','Morphit'].filter(n=>now[n]));
     const live=NAMES.filter(n=>(now[n]||{}).state&&(now[n]||{}).state!=='idle').length,inp=NAMES.filter(n=>(now[n]||{}).state==='ok').length;
     // Same dot rule as the one beside XMR / USD: green with 3 or 4 sources live, yellow with 1 or 2, grey with none.
     const sumSt=live>=3?'ok':(live===0?'idle':'warn');
     // The summary counts live sources. A card's state line shows only when that source is not in the price.
     let h='<div class="st-sum '+sumSt+'"><span class="st-sd" aria-hidden="true"></span><span class="st-big">'+(live===NAMES.length?'All sources live':live+' of '+NAMES.length+' sources live')+'</span><span class="st-upd">Updated '+(asof&&!isNaN(asof)?e(asof.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})):'—')+'</span></div>';
-    h+='<p class="st-lead">Read-only view of public offers on four decentralized networks. Nothing is bought or sold here.</p>';
+    h+='<p class="st-lead">Read-only view of public offers on '+(['four','five','six'][NAMES.length-4])+' decentralized networks. Nothing is bought or sold here.</p>';
     // Rolling 30 days at every width; days before launch are empty blocks.
     const dsAll=d.days||[],byDay={};dsAll.forEach(y=>{byDay[y.day]=y});
     const endDay=dsAll.length?dsAll[dsAll.length-1].day:new Date().toISOString().slice(0,10),ds=[];
@@ -1973,7 +1927,7 @@ window.statusView=(function(){const host=document.getElementById('statusRows');i
     // Each source shows its last-24-hours figure, last reading and state.
     h+='<div class="st-tbl st-24">';
     NAMES.forEach(n=>{const x=now[n]||{},st=x.state||'idle';
-      h+='<section class="st-src" data-src="'+e(n)+'" data-st="'+e(st)+'" style="--c:'+COL[n]+'">'
+      h+='<section class="st-src" data-src="'+e(n)+'" data-st="'+e(st)+'" style="--c:'+(COL[n]||'#8a8a94')+'">'
         +'<div class="st-nm"><div class="st-top"><span class="st-dot"></span><span class="st-name">'+e(SRCN(n))+'</span>'
         +(st==='idle'?'':'<span class="st-age" data-src="'+e(n)+'"'+(ageText(n)?'':' hidden')+'>'+e(ageText(n))+'</span>')+'</div>'
         +(st==='ok'?'':'<div class="st-state st-'+e(st)+'">'+e(stateText(x,st!=='idle'&&!!ageText(n)))+'</div>')+(st==='idle'?'<div class="st-down">'+e(x.note==='no_offers'?NOOFFERS:DOWN)+'</div>':'')+'</div>'

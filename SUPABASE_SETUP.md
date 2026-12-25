@@ -5,13 +5,13 @@
    - `supabase/source-hourly.sql` (permanent hourly price per source, used for the source history in About; the site fills it in automatically)
    - `supabase/fx-daily-candles.sql` (permanent daily bars in other currencies, e.g. EUR; optional: the site offers USD and BTC only)
    - `supabase/hourly-candles.sql` (creates permanent 1-hour USD + BTC archive `xmr_hourly_candles` with forced RLS and backfills closed hours since `2026-12-03`)
-   - `supabase/pool-history.sql` (lets the snapshot table hold BasicSwap's no-offers notes, which carry no price)
+   - `supabase/row-rules.sql` (which rows the tables accept: a dollar or bitcoin price, or a note without one; run it after the files above)
    - `supabase/lockdown-defaults-2026-12.sql` (removes public access from everything else in the database)
 2. In Vercel Project Settings → Environment Variables, set:
    - `SUPABASE_URL`: your project URL
    - `SUPABASE_SERVICE_ROLE_KEY`: the service-role secret (server-side only; never put it in browser code or Pi pusher config).
 3. Redeploy Vercel after adding the environment variables.
-4. The pusher and Bisq node reader continue to use `BASICSWAP_INGEST_KEY`. On each accepted snapshot (`/api/ingest/{basicswap,eigenwallet,haveno,bisq}`) the Vercel endpoint writes the quote to its temporary SQLite cache and inserts a durable row into `public.xmr_quote_snapshots`. If a Supabase write fails, Eigenwallet, Haveno and Bisq return HTTP 503 and the pusher retries on its next cycle; BasicSwap returns 200 with `persisted: false`, keeps the reading in memory, and its next push is saved as usual.
+4. The pusher and Bisq node reader continue to use `BASICSWAP_INGEST_KEY` (see README for a separate Haveno key). On each accepted snapshot (`/api/ingest/{basicswap,eigenwallet,haveno,bisq}`) the Vercel endpoint writes the quote to its temporary SQLite cache and inserts a durable row into `public.xmr_quote_snapshots`. If a Supabase write fails, the server still uses the reading; Eigenwallet, Haveno and Bisq return HTTP 503 so the pusher sends it again; BasicSwap returns 200 with `persisted: false`, keeps the reading in memory, and its next push is saved as usual.
 
 Rows retain the BTC/XMR price, converted USD price, decentralized BTC/USD conversion rate, offer counts and metadata. `observed_at` is the timestamp received by the API. Do not expose the service-role key to clients.
 

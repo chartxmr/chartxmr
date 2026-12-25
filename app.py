@@ -24,7 +24,7 @@ class Settings(BaseSettings):
  supabase_url:str=""
  supabase_service_role_key:str=""
  poll_interval_seconds:int=60;http_timeout_seconds:float=10;database_path:str="/tmp/prices.db"
- bisq_enabled:bool=True;basicswap_enabled:bool=False;basicswap_url:str="http://127.0.0.1:12700";basicswap_ingest_key:str="";eigenwallet_enabled:bool=True;haveno_enabled:bool=True
+ bisq_enabled:bool=True;basicswap_enabled:bool=False;basicswap_url:str="http://127.0.0.1:12700";basicswap_ingest_key:str="";haveno_ingest_key:str="";eigenwallet_enabled:bool=True;haveno_enabled:bool=True
  # THORChain's XMR pool joins the price once it is Available and holds 100+ XMR. Morphit reader: off until MORPHIT_ENABLED=1, fixed-price XMR orders
  # only.
  morphit_enabled:bool=False;morphit_url:str="https://morphit.io";morphit_min_offers:int=3
@@ -211,7 +211,10 @@ def sell_only_extra(src):
 # Ingest key check. Fails closed when no key is configured. Compared as bytes so a
 # non-ASCII header can't raise (compare_digest refuses non-ASCII str) and turn a
 # wrong key into a 500. Repeated wrong keys from one address get 429 for a while
-# (per server instance; the Pi always sends the right key, so it never trips this).
+# (per server instance). A right key always passes, so wrong tries from the same
+# network can't lock the pushers out. HAVENO_INGEST_KEY, when set, is the only key
+# the Haveno address takes, so a machine that sends one source can't send the others.
+INGEST_MAX_BYTES=262144  # a real push is a few KB
 INGEST_FAIL={};INGEST_FAIL_MAX=20;INGEST_FAIL_WINDOW=600.0
 def _client_ip(request):
  h=request.headers
@@ -229,20 +232,24 @@ def _ingest_failed(ip):
   while len(INGEST_FAIL)>5000:INGEST_FAIL.pop(next(iter(INGEST_FAIL)))  # oldest first; never wipe every lockout at once
  rec=INGEST_FAIL.get(ip)
  INGEST_FAIL[ip]=(1,now) if not rec or now-rec[1]>INGEST_FAIL_WINDOW else (rec[0]+1,rec[1])
-def ingest_authorized(request,x_api_key):
- key=s.basicswap_ingest_key
+def ingest_authorized(request,x_api_key,key=None):
+ key=key or s.basicswap_ingest_key
  if not key:return False
  ip=_client_ip(request)
- if _ingest_blocked(ip):raise HTTPException(status_code=429,detail="Too many failed attempts",headers={"Retry-After":str(int(INGEST_FAIL_WINDOW))})
  candidates=[]
  if x_api_key:candidates.append(x_api_key.strip())
  authorization=request.headers.get("authorization","")
  if authorization.lower().startswith("bearer "):candidates.append(authorization[7:].strip())
  kb=key.encode("utf-8")
  ok=any(candidate and secrets.compare_digest(candidate.encode("utf-8","surrogateescape"),kb) for candidate in candidates)
- if ok:INGEST_FAIL.pop(ip,None)
- else:_ingest_failed(ip)
- return ok
+ if not ok:
+  if _ingest_blocked(ip):raise HTTPException(status_code=429,detail="Too many failed attempts",headers={"Retry-After":str(int(INGEST_FAIL_WINDOW))})
+  _ingest_failed(ip);return False
+ INGEST_FAIL.pop(ip,None)
+ try:size=int(request.headers.get("content-length") or 0)
+ except ValueError:size=0
+ if size>INGEST_MAX_BYTES:raise HTTPException(status_code=413,detail="Too large")
+ return True
 
 def _bridge_quote(provider,usd,btc,extra):
  if positive_number(usd):return quote(provider,"XMR/USD",last=float(usd),currency="USD",extra=extra)
@@ -1950,6 +1957,16 @@ def page_csp(html):
  return ("default-src 'none'; script-src 'self' "+hashes+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
   "connect-src 'self'; manifest-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; "
   "object-src 'none'").replace("script-src 'self' ;","script-src 'self';")
+# Pages and files that only change with a deploy. Browsers ask again each time (or after max-age), the CDN answers from its copy, and Vercel drops
+# those copies on every deploy, so a crowd or a flood on the main page never reaches the server and a new version still shows at once.
+CDN_DAY=", s-maxage=86400, stale-while-revalidate=86400"
+PAGE_CACHE="public, max-age=0, must-revalidate"+CDN_DAY
+PAGES_BUILT={}
+def built_page(name,make):
+ """A finished page and its headers, built once per server."""
+ if name not in PAGES_BUILT:
+  html=make();PAGES_BUILT[name]=(html,page_csp(html))
+ return PAGES_BUILT[name]
 def safe_html(html,cache="no-cache"):
  return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html),"Cache-Control":cache})
 PREVIEW_DEPLOY=os.environ.get("VERCEL_ENV","")=="preview"  # previews stay viewable at their own address
@@ -1987,7 +2004,7 @@ async def one_address_per_page(request,call_next):
  path,q=request.url.path,request.url.query
  if q and request.method in ("GET","HEAD") and path in PLAIN_PATHS:  # only this site's own pages, so it can never redirect elsewhere
   c=clean_query(path,q)
-  if c!=q:return RedirectResponse(path+("?"+c if c else ""),status_code=308)
+  if c!=q:return RedirectResponse(path+("?"+c if c else ""),status_code=308,headers={"Cache-Control":"public, max-age=300, s-maxage=86400"})
  return await call_next(request)
 @app.middleware("http")
 async def security_headers(request,call_next):
@@ -2010,6 +2027,7 @@ async def security_headers(request,call_next):
  if path=="/api/thorchain/xmr-pool" and resp.status_code==200:resp.headers["Cache-Control"]="public, max-age=0, s-maxage=60, stale-while-revalidate=120"
  elif path==PRICE_FEED_PATH:resp.headers["Access-Control-Allow-Origin"]="*"
  elif path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
+ elif resp.status_code==404 and request.method in ("GET","HEAD"):resp.headers["Cache-Control"]="public, max-age=60, s-maxage=3600"
  elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
  elif path=="/quotes":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=20"
  elif path=="/candles" and resp.headers.get("Cache-Control")!="no-store":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=120, stale-while-revalidate=600"
@@ -2087,7 +2105,7 @@ async def price_feed_preflight():
 async def price_feed(request:Request):
  # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
  if set(request.query_params.getlist("accept_terms"))!={"yes"}:
-  return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300"})
+  return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300, s-maxage=3600"})
  await refresh_if(quotes_stale,12)  # if it fails, the last price is still used while its readings are current
  try:body=price_feed_body(A)
  except Exception as e:
@@ -2097,7 +2115,7 @@ async def price_feed(request:Request):
 async def embed_page():
  # No frame-ancestors rule at all: "*" would still refuse apps that load pages from their own scheme.
  html=(PAGES_DIR/"embed.html").read_text()
- return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'; ",""),"Cache-Control":"public, max-age=300, s-maxage=300"})
+ return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'; ",""),"Cache-Control":"public, max-age=300"+CDN_DAY})
 @app.get("/api-terms",response_class=HTMLResponse)
 async def api_terms():return _page("api-terms.html")
 @app.get("/developers",response_class=HTMLResponse)
@@ -2234,7 +2252,7 @@ async def eigenwallet_ingest(request:Request,x_api_key:str=Header(default="",ali
  items=payload if isinstance(payload,list) else payload.get("snapshots") if isinstance(payload,dict) and isinstance(payload.get("snapshots"),list) else [payload] if isinstance(payload,dict) else []
  items=items[:10]  # defensive cap (a real push has 1-2 items)
  if not items:raise HTTPException(status_code=400,detail="Expected one snapshot or a snapshots array")
- btcusd=None;accepted=[]
+ btcusd=None;accepted=[];failed=None
  for item in items:
   if not isinstance(item,dict):raise HTTPException(status_code=400,detail="Each snapshot must be an object")
   pair=str(item.get("pair") or "XMR/BTC").upper().replace("-","/")
@@ -2258,12 +2276,14 @@ async def eigenwallet_ingest(request:Request,x_api_key:str=Header(default="",ali
   received=ts()
   if usd:await store(usd,received,"Eigenwallet")
   record={"price":usd,"btc_per_xmr":btc_per_xmr,"maker_count":makers,"parsed_price_count":parsed,"received_at":received,"btc_usd":btcusd,"liquidity":clean_liquidity(item.get("liquidity"))}
+  # As in ingest_bridge_snapshots: the reading is used here even when the save fails.
   try:await supabase_store_eigenwallet(record)
-  except Exception as e:raise HTTPException(status_code=503,detail="Supabase persistence failed: "+exception_text(e)[:200])
+  except Exception as e:failed=exception_text(e)[:200]
   accepted.append(record)
  last=accepted[-1]
  q=_bridge_quote("Eigenwallet",last["price"],last["btc_per_xmr"],{"maker_count":last["maker_count"],"parsed_price_count":last["parsed_price_count"],"btc_per_xmr":last["btc_per_xmr"],"native_pair":"XMR/BTC","btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":last["received_at"],"liquidity":last["liquidity"]})
  if A is not None and q:A.pi_eigenwallet={"received_at":last["received_at"],"quote":q}
+ if failed:raise HTTPException(status_code=503,detail="Supabase persistence failed: "+failed)
  await refresh_after_ingest()
  return {"status":"accepted","provider":"Eigenwallet","pair":"XMR/USD" if last["price"] else "XMR/BTC","stored":len(accepted),"price":last["price"],"btc_per_xmr":last["btc_per_xmr"],"btc_usd":btcusd,"maker_count":last["maker_count"]}
 async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
@@ -2272,7 +2292,7 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
  # BasicSwap/Eigenwallet routes; each accepted item is stored once locally and
  # once durably in Supabase, and pi_<venue> only ever holds ONE displayed quote
  # so a venue can never appear twice in /quotes.
- if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
+ if not ingest_authorized(request,x_api_key,s.haveno_ingest_key if provider=="Haveno" else None):raise HTTPException(status_code=401,detail="Unauthorized")
  try:payload=await request.json()
  except Exception:raise HTTPException(status_code=400,detail="Invalid JSON")
  if provider=="Haveno" and isinstance(payload,dict) and payload.get("note")=="network_status":
@@ -2355,8 +2375,10 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
  # One durable bridge row per push (the displayed observation). Persisting both
  # the USD and BTC item of a Haveno push would let the newer BTC row win the
  # Supabase "latest" read and surface BTC-denominated bid/ask next to a USD price.
+ # A failed save still answers 503 so the sender tries again, but this server uses the reading meanwhile.
+ failed=None
  try:await supabase_store_bridge(provider,primary)
- except Exception as e:raise HTTPException(status_code=503,detail="Supabase persistence failed: "+exception_text(e)[:200])
+ except Exception as e:failed=exception_text(e)[:200]
  extra={"btc_per_xmr":primary["btc_per_xmr"],"native_pair":primary["pair"],"btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":primary["received_at"],"matched_offers":primary["matched_offers"],"parsed_price_count":primary["parsed_price_count"]}
  for key,value in (primary.get("details") or {}).items():
   if key=="p2p_fx":extra[key]=clean_fx(value);continue
@@ -2368,6 +2390,7 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
  if primary.get("liquidity"):extra["liquidity"]=primary["liquidity"]
  q=_bridge_quote(provider,primary["price"],primary["btc_per_xmr"],extra)
  if A is not None and q:setattr(A,pi_attr,{"received_at":primary["received_at"],"quote":q})
+ if failed:raise HTTPException(status_code=503,detail="Supabase persistence failed: "+failed)
  await refresh_after_ingest()
  return {"status":"accepted","provider":provider,"pair":"XMR/USD" if primary["price"] else "XMR/BTC","stored":len(accepted),"price":primary["price"],"btc_per_xmr":primary["btc_per_xmr"],"btc_usd":btcusd,"matched_offers":primary["matched_offers"]}
 @app.post("/api/ingest/haveno")
@@ -2459,13 +2482,13 @@ ICON_FILES={"/favicon.ico":("favicon.ico","image/x-icon"),"/favicon-16.png":("fa
 def _icon_route(path,filename,media):
  async def serve():
   data=(STATIC_DIR/filename).read_bytes()
-  return Response(content=data,media_type=media,headers={"Cache-Control":"public, max-age=86400"})
+  return Response(content=data,media_type=media,headers={"Cache-Control":"public, max-age=86400"+CDN_DAY})
  app.add_api_route(path,serve,methods=["GET"],include_in_schema=False)
 for _path,(_file,_media) in ICON_FILES.items():_icon_route(_path,_file,_media)
 # Self-hosted Geist and Geist Mono (SIL Open Font License, static/fonts/*-OFL-LICENSE.txt). Nothing loads from outside the site.
 def _font_route(name):
  async def serve():
-  return Response(content=(STATIC_DIR/"fonts"/name).read_bytes(),media_type="font/woff2",headers={"Cache-Control":"public, max-age=31536000, immutable"})
+  return Response(content=(STATIC_DIR/"fonts"/name).read_bytes(),media_type="font/woff2",headers={"Cache-Control":"public, max-age=31536000, s-maxage=31536000, immutable"})
  app.add_api_route("/fonts/"+name,serve,methods=["GET"],include_in_schema=False)
 for _font in ("GeistMono-Regular.woff2","GeistMono-Medium.woff2","Geist-Variable.woff2"):_font_route(_font)
 @app.get("/icon.svg",include_in_schema=False)
@@ -2491,7 +2514,9 @@ async def manifest():
   ]
 }""",media_type="application/manifest+json")
 @app.get("/",response_class=HTMLResponse)
-async def dashboard():return safe_html(Path(__file__).with_name("dashboard.html").read_text().replace("__POLICY_VERSION__",policy_version()).replace("__TERMS_DATE__",terms_date()))
+async def dashboard():
+ html,csp=built_page("/",lambda:Path(__file__).with_name("dashboard.html").read_text().replace("__POLICY_VERSION__",policy_version()).replace("__TERMS_DATE__",terms_date()))
+ return HTMLResponse(html,headers={"Content-Security-Policy":csp,"Cache-Control":PAGE_CACHE})
 # Version of the Terms + Privacy text. Any edit to either page changes it, so every
 # visitor sees the agree notice again (no manual version bump to forget).
 _POLICY_VER=None
@@ -2884,7 +2909,7 @@ def status_now_text(n,cov,q):
  left={str(v.get("provider") if isinstance(v,dict) else v):(v.get("reason") if isinstance(v,dict) else None) for v in (b.get("outliers_excluded") or [])}
  age=((cov.get("now") or {}).get(n) or {}).get("last_seen_s")
  # Status always agrees with the price. A source the price is using shows as used, even when its latest reading came from the site's own read.
- if n in inc and (age is None or age>BRIDGE_FRESHNESS_SECONDS):
+ if (n in inc or n not in SRC_NAMES) and (age is None or age>BRIDGE_FRESHNESS_SECONDS):
   r=_price_reading_age(n,q)
   if r is not None:age=r
   elif age is None:age=0
@@ -2896,7 +2921,9 @@ def status_now_text(n,cov,q):
  if n in left:return seen+(" · left out of the price (too far from the last price two sources agreed on)" if left[n]=="last_agreed" else " · left out of the price (no second source confirms it yet)" if left[n]=="no_agreed" else " · left out of the price (more than 5% from the middle of all sources)"),"warn"
  return seen+" · not in the price right now","warn"
 def status_payload(q,cov):
- now={n:dict(zip(("text","state"),status_now_text(n,cov,q))) for n in SRC_NAMES}
+ # THORChain and Morphit are read by the site itself and are listed only while they have a reading.
+ own=[n for n in ("THORChain","Morphit") if any(isinstance(x,dict) and x.get("provider")==n and x.get("status")=="ok" for x in ((q or {}).get("quotes") or []))]
+ now={n:dict(zip(("text","state"),status_now_text(n,cov,q))) for n in SRC_NAMES+tuple(own)}
  # A no-offers note only explains an idle row (BasicSwap answered, but gave no usable price).
  note=cov.get("basicswap_note")
  if note and now.get("BasicSwap",{}).get("state")=="idle":now["BasicSwap"]["note"]="no_offers";now["BasicSwap"]["note_kind"]=note.get("kind") or "empty"
@@ -2940,7 +2967,9 @@ async def status_json():
 @app.get("/google48c3e6ed6237d80a.html",include_in_schema=False)
 async def google_site_verification():return Response(content="google-site-verification: google48c3e6ed6237d80a.html",media_type="text/html",headers={"Cache-Control":"public, max-age=3600"})
 PAGES_DIR=Path(__file__).with_name("pages")
-def _page(name):return safe_html((PAGES_DIR/name).read_text(),"public, max-age=300")
+def _page(name):
+ html,csp=built_page(name,lambda:(PAGES_DIR/name).read_text())
+ return HTMLResponse(html,headers={"Content-Security-Policy":csp,"Cache-Control":"public, max-age=300"+CDN_DAY})
 @app.get("/robots.txt",include_in_schema=False)
 async def robots():
  body="User-agent: *\nAllow: /\nDisallow: /quotes\nDisallow: /candles\nDisallow: /history\nDisallow: /sources/\nDisallow: /pool/\nDisallow: /api/\n"
@@ -2956,6 +2985,6 @@ async def terms():return _page("terms.html")
 @app.get("/privacy",response_class=HTMLResponse)
 async def privacy():return _page("privacy.html")
 @app.get("/pages.css",include_in_schema=False)
-async def pages_css():return Response(content=(PAGES_DIR/"pages.css").read_text(),media_type="text/css",headers={"Cache-Control":"public, max-age=86400"})
+async def pages_css():return Response(content=(PAGES_DIR/"pages.css").read_text(),media_type="text/css",headers={"Cache-Control":"public, max-age=86400"+CDN_DAY})
 # Every fixed address on the site, for one_address_per_page().
 PLAIN_PATHS={r.path for r in app.routes if "GET" in (getattr(r,"methods",None) or ()) and "{" not in r.path and not r.path.startswith("/lite")}

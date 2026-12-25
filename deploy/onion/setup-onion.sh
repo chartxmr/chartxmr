@@ -91,6 +91,7 @@ ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 MemoryMax=96M
+TasksMax=64
 
 [Install]
 WantedBy=multi-user.target
@@ -107,6 +108,9 @@ $MARK_BEGIN
 HiddenServiceDir $HS_DIR/
 HiddenServiceVersion 3
 HiddenServicePort 80 127.0.0.1:$PORT
+HiddenServiceEnableIntroDoSDefense 1
+HiddenServiceMaxStreams 64
+HiddenServiceMaxStreamsCloseCircuit 1
 $MARK_END
 EOF
 
