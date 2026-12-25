@@ -142,7 +142,7 @@ Pi: `INGEST_URL` and the same `BASICSWAP_INGEST_KEY`, plus `HAVENO_GRPC` / `HAVE
 
 `requirements.txt` holds the exact version of every package, so a deploy never picks up a new release by itself. The packages needed directly, and why `opentelemetry-api` stays below 1.46, are in `requirements.in`.
 
-**Floods.** The main page and every other fixed page are served from the CDN's copy, which is replaced on each deploy. Every page has one address. A made-up query (`/candles?x=1`) is redirected to the plain one, which the CDN already holds, so it can't make the server build and send the page again (`clean_query()` in `app.py`). `vercel.json` refuses common break-in probes such as `/wp-admin` and `/.env` before they reach the server. A rate limit per IP address is set in the Vercel dashboard.
+**Floods.** The main page and every other fixed page are served from the CDN's copy, which is replaced on each deploy. Every page has one address. A made-up query (`/candles?x=1`) is redirected to the plain one, which the CDN already holds, so it can't make the server build and send the page again (`clean_query()` in `app.py`). `vercel.json` refuses common break-in probes such as `/wp-admin` and `/.env` before they reach the server.
 
 ## Running your own copy
 You can run a modified copy under the license below. Before you publish it:
