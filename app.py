@@ -331,7 +331,8 @@ async def supabase_store_eigenwallet(record):
 # rows while BTC-only pushes still survive without a USD rate. A reading counts as fresh for 600 s (10 min).
 BRIDGE_FRESHNESS_SECONDS=600
 QUOTES_MAX_AGE=15.0
-BRIDGE_MEMORY_TRUST_SECONDS=20.0
+# Another server may hold a newer reading, so one older than this is checked against the database.
+BRIDGE_MEMORY_TRUST_SECONDS=5.0
 AGG_WRITE_EVERY=30.0
 PRIVATE_EXTRA_KEYS={"offers_sample","makers","makers_sample","endpoint","peerId","peer_id"}
 # The Haveno source is the RetoSwap network; pages show "RetoSwap", data keeps "Haveno".
@@ -2029,7 +2030,7 @@ async def security_headers(request,call_next):
  elif path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
  elif resp.status_code==404 and request.method in ("GET","HEAD"):resp.headers["Cache-Control"]="public, max-age=60, s-maxage=3600"
  elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
- elif path=="/quotes":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=20"
+ elif path=="/quotes":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=5"
  elif path=="/candles" and resp.headers.get("Cache-Control")!="no-store":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=120, stale-while-revalidate=600"
  return resp
 
