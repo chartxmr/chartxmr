@@ -1104,6 +1104,8 @@ html body .chartbox:not(#_)::after{content:"";position:absolute;top:0;right:0;wi
 /* One typeface: Geist for words and figures, with equal-width digits. Geist Mono is only for the donation address. */
 html body #price:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){font-size:21px;line-height:1.2;font-weight:620;letter-spacing:-.025em}
 html body #priceBtn .pchg:not(#_):not(#__):not(#___){font-size:12.5px}
+/* The selected bar's figures step aside while the source menu is open; both sit under the price. */
+html body:has(#srcMenu:not([hidden])) #ohlcLabel:not(#_):not(#__):not(#___){visibility:hidden}
 /* Drawing tools: a small menu under the pencil, the same at every width. It lies over the chart; nothing below it moves. */
 html body #timeframes .tbpop:not(#_):not(#__):not(#___){display:block;top:calc(100% + 8px);min-width:152px;padding:6px;border:0;border-radius:var(--r);background:var(--s-mid)!important;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.6);-webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
 html body #timeframes .tbpop[hidden]:not(#_):not(#__):not(#___):not(#____){display:none}
