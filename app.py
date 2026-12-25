@@ -1865,7 +1865,7 @@ async def source_history():
  SRC_HIST_CACHE.update(at=_t.time(),body=body,rows=rows)
  return body
 async def refresh_after_ingest():
- # Serverless hosts only poll when someone visits. The Pi pushes every 30 s, so
+ # Serverless hosts only poll when someone visits. The Pis push every few seconds to a minute, so
  # use those pushes to keep the aggregate snapshots (and the daily bar) going
  # with zero visitors. At most one refresh per staleness window.
  import time as _t

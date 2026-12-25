@@ -1104,6 +1104,7 @@ html body .chartbox:not(#_)::after{content:"";position:absolute;top:0;right:0;wi
 /* One typeface: Geist for words and figures, with equal-width digits. Geist Mono is only for the donation address. */
 html body #price:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){font-size:21px;line-height:1.2;font-weight:620;letter-spacing:-.025em}
 html body #priceBtn .pchg:not(#_):not(#__):not(#___){font-size:12.5px}
+html body #srcMenu .srow .sage:not(#_):not(#__):not(#___):not(#____){margin-left:8px;font-size:12px;font-weight:450;color:#85858f;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* The selected bar's figures step aside while the source menu is open; both sit under the price. */
 html body:has(#srcMenu:not([hidden])) #ohlcLabel:not(#_):not(#__):not(#___){visibility:hidden}
 /* Drawing tools: a small menu under the pencil, the same at every width. It lies over the chart; nothing below it moves. */
@@ -1697,6 +1698,9 @@ document.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp
   const r=Number(nx.getAttribute('data-r')),s=nx.getAttribute('data-s');DEPTH_ST.row=r;DEPTH_ST.side=s;renderDepth(DEPTH_ST.q);const nb=host.querySelector('.drow[data-r="'+r+'"][data-s="'+s+'"]');if(nb){nb.focus({preventScroll:true});if(nb.scrollIntoView)nb.scrollIntoView({block:"nearest"})}});
 // A More detail section fades in when opened (class added on the tap only, so the 15 s refresh never replays it).
 document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('#infoCard details>summary');if(!s)return;const d=s.parentElement;if(d.open)return;d.classList.remove('opening');void d.offsetWidth;d.classList.add('opening');setTimeout(()=>d.classList.remove('opening'),400)});
+// How long ago each source in the menu was read, counted up by the second (the same times the Status panel uses).
+function srcAges(){const t=window.__readAt||{},m=$("srcMenu");if(m)m.querySelectorAll(".srow[data-src]").forEach(r=>{const el=r.querySelector(".sage"),s=t[r.dataset.src]!=null?ago(t[r.dataset.src]):"";if(el&&el.textContent!==s)el.textContent=s})}
+setInterval(()=>{if(!document.hidden)srcAges()},1000);
 function renderSrcMenu(q){
   // The source list under the price.
   const m=$("srcMenu"),pb=$("priceBtn");if(!m)return;
@@ -1714,13 +1718,17 @@ function renderSrcMenu(q){
   const isPaused=n=>PAUSED_SOURCES.includes(n)||(b.paused_sources||[]).includes(n);
   const rows=order.map(n=>{const v=by[n];
     const p=v?(showBtc?Number(v.price_btc):Number(v.price)):NaN;
-    if(p>0)return `<div class="srow"><span>${esc(SRCN(n))}</span><span class="num">${esc(showBtc?p.toFixed(6)+" BTC":fmt(p))}</span></div>`;
+    if(p>0)return `<div class="srow" data-src="${esc(n)}" data-v="${p}"><span>${esc(SRCN(n))}<small class="sage"></small></span><span class="num">${esc(showBtc?p.toFixed(6)+" BTC":fmt(p))}</span></div>`;
     if(left.has(n))return `<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">Outlier</span></div>`;
     return anyIn?`<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">${isPaused(n)?(PAUSE_LABEL[n]||"Paused"):"Waiting"}</span></div>`:"";}).sort((a,b)=>a.includes("srow out")-b.includes("srow out")).join("");
   const notes=order.filter(n=>anyIn&&!by[n]&&!left.has(n)&&isPaused(n)&&PAUSE_NOTES[n]).map(n=>`<div class="snote">${esc(PAUSE_NOTES[n])}</div>`).join("");
   // THORChain is listed as "coming soon" until its pool qualifies; then the row above shows its price.
   const soon=rows&&!order.includes("THORChain")?`<div class="srow out"><span>THORChain</span><span class="num st">Coming soon</span></div>`:"";
-  m.innerHTML=rows+soon+(rows?notes:"");
+  const old={},u=showBtc?"btc":"usd";if(m.dataset.unit===u)m.querySelectorAll(".srow[data-v]").forEach(r=>{old[r.dataset.src]=Number(r.dataset.v)});
+  m.innerHTML=rows+soon+(rows?notes:"");m.dataset.unit=u;srcAges();
+  // A source whose price changed gets the same brief tint as the main price.
+  if(!m.hidden&&!matchMedia("(prefers-reduced-motion:reduce)").matches)m.querySelectorAll(".srow[data-v]").forEach(r=>{const a=old[r.dataset.src],v=Number(r.dataset.v),el=r.querySelector(".num");if(!(a>0)||(showBtc?a.toFixed(6)===v.toFixed(6):a.toFixed(2)===v.toFixed(2)))return;
+    el.style.transition="none";el.style.color=v>a?"#9be0bb":"#f0a8a8";void el.offsetWidth;el.style.transition="color 1.8s ease-out";el.style.color=""});
   if(!rows&&!m.hidden){m.hidden=true;if(pb)pb.setAttribute("aria-expanded","false")}
   if(pb)pb.classList.toggle("nomenu",!rows);
 }
@@ -1773,7 +1781,7 @@ function scheduleQuotes(){
 async function refresh(){if(refreshInFlight)return;refreshInFlight=true;try{await refreshOnce()}finally{refreshInFlight=false}}// When each source's reading in the price was taken, for the live age.
 // Pushed readings count from when the upload arrived (received_at), the site's own reads from when it read the source, never from when this browser
 // fetched the copy, so a cached copy can't look fresher than it is.
-function readingTimes(q){const m={};for(const x of (q&&q.quotes)||[]){if(!x||x.status!=='ok'||!(Number(x.last)>0))continue;const ex=x.extra||{},t=parseTime(ex.received_at||ex.supabase_observed_at||x.timestamp);if(t!=null)m[String(x.provider)]=t}window.__readAt=m;if(window.__stTick)window.__stTick();if(window.__plivePaint)window.__plivePaint()}
+function readingTimes(q){const m={};for(const x of (q&&q.quotes)||[]){if(!x||x.status!=='ok'||!(Number(x.last)>0))continue;const ex=x.extra||{},t=parseTime(ex.received_at||ex.supabase_observed_at||x.timestamp);if(t!=null)m[String(x.provider)]=t}window.__readAt=m;srcAges();if(window.__stTick)window.__stTick();if(window.__plivePaint)window.__plivePaint()}
 async function refreshOnce(){let quoteOk=false;const u0=unit;try{const q=await fetch('/quotes',{cache:'default'}).then(r=>{if(!r.ok)throw new Error('quotes HTTP '+r.status);return r.json()});if(u0!==unit)return;const b=q.benchmark||{};FX=b.fx||{};if(isFiat()&&!(fxNow()>0)){setUnit('usd');return}{const n=(b.sources||[]).length,tot=4+['THORChain','Morphit'].filter(p=>(q.quotes||[]).some(x=>x&&x.provider===p)).length,w=$('srcWarn');if(w){if(n>0&&n<tot){w.textContent=n+' of '+tot+' sources';w.title='Only '+n+' of the '+tot+' sources are reporting right now, so the price is based on fewer sources than usual. Tap for details.';w.setAttribute('aria-label',w.title);w.style.display='none'}else w.style.display='none'}window.srcPartial=n>0&&n<tot;{const dp=$('livePulse');if(dp){dp.title=window.srcPartial?n+' of '+tot+' sources reporting right now (details in About)':'';updateAge()}}}const next=Number(unit==='btc'?b.price_btc:isFiat()?(FX[CUR()]||{}).price:b.price);if(Number.isFinite(next)&&next>0){livePrice=next;trackLivePrice(next);build()}{const ph=(Number.isFinite(next)&&next>0)?fmtPriceHtml(next):'—',pe=$('price');if(pe&&pe.innerHTML!==ph)pe.innerHTML=ph}const pb=Number(b.price_btc);let stamp=parseTime(q.bridge_latest);for(const x of q.quotes||[]){const t=parseTime((x.extra||{}).received_at);if(t!=null&&(stamp==null||t>stamp))stamp=t;}if(stamp!=null&&(bridgeLatest==null||stamp>bridgeLatest))bridgeLatest=stamp;feedOk=true;updateAge();renderHeartbeat(q);renderInfo(q);renderSrcMenu(q);renderDepth(q);readingTimes(q);quoteOk=true}catch(e){feedOk=false;updateAge()}if(!raw.length||Date.now()-candlesAt>CANDLE_REFRESH_MS||new Date().getUTCDate()!==candlesDay)try{const h=await fetch('/candles?limit=10000'+(unit==='usd'?'':'&unit='+unit),{cache:'default'}).then(r=>{if(!r.ok)throw new Error('candles HTTP '+r.status);return r.json()});if(u0!==unit)return;raw=h.candles||[];liveDay=null;{const f=raw.find(x=>x.source&&!String(x.source).startsWith('Bisq historical'));LIVE_START=f?Math.floor(Date.parse(f.ts)/1000):null}candlesAt=Date.now();candlesDay=new Date().getUTCDate();build()}catch(e){if(raw.length)return;if(!quoteOk){feedOk=false;updateAge()}}}
 function applyUnitFormat(){try{const pe=$('price');if(pe)pe.dataset.pair='XMR / '+unit.toUpperCase()}catch(e){}try{series.applyOptions({priceFormat:unit==='btc'?{type:'price',precision:6,minMove:0.000001}:{type:'price',precision:2,minMove:0.01}})}catch(e){}const b=$('unitBtn');if(b)b.setAttribute('aria-checked',String(unit==='btc'))}
 function applyChartStyle(){const b=$('styleBtn'),t='Switch to '+(chartStyle==='candles'?'bars':'candles');if(b){b.dataset.style=chartStyle;b.title=t;b.setAttribute('aria-label',t)}zoneSig='';try{series&&series.applyOptions({color:BAR_COLOR})}catch(e){}}

@@ -54,8 +54,8 @@ Three of the four venues are read from ChartXMR's own nodes, which run on Raspbe
 | Bisq | Own Bisq statsnode (v1.10.13, DAO data skipped so it fits in Pi memory), read from its offer/trade dumps ([deploy/bisq-node/](deploy/bisq-node/)) | `/api/ingest/bisq` |
 | Eigenwallet | Public maker registry, `https://api.eigenwallet.org/api/list` | `/api/ingest/eigenwallet` |
 
-- `basicswap_pusher.py` polls BasicSwap, Haveno and Eigenwallet about every 30 seconds (`POLL_INTERVAL_SECONDS=30` on the Pi), one venue at a time. One failing venue never skips the others. Its old public-Bisq poll (markets.bisq.network) is off by default, and the site accepts Bisq only from the own node; when the node isn't reporting, Bisq is left out.
-- `deploy/bisq-node/bisq_node_reader.py` reads the Bisq node's data and pushes about every 30 seconds. It sends nothing if the node's data is stale.
+- `basicswap_pusher.py` reads Eigenwallet about every 30 seconds (`POLL_INTERVAL_SECONDS=30` on the Pi) and BasicSwap at most every 60. Haveno is read from its local daemon every 10 seconds and sent when its price changes, otherwise about every 45 seconds. Venues are read one at a time. One failing venue never skips the others. Its old public-Bisq poll (markets.bisq.network) is off by default, and the site accepts Bisq only from the own node; when the node isn't reporting, Bisq is left out.
+- `deploy/bisq-node/bisq_node_reader.py` reads the Bisq node's data and sends it when the price changes (at least 10 seconds apart), otherwise about every 45 seconds. It sends nothing if the node's data is stale.
 - Every push is authenticated with the shared ingest key (`Authorization: Bearer` or `X-API-Key`).
 - The Vercel app aggregates the pushes, stores market data in Supabase, and serves the dashboard.
 

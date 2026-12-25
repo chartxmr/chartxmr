@@ -13,7 +13,8 @@ open offers and the trade history it receives to JSON files:
 
 This reader turns those files into the same record as
 the other pushers send (same book rule, same BTC/USD rule, same upload) and posts
-it to /api/ingest/bisq every 30 seconds. It never reads any other price source.
+it to /api/ingest/bisq: at once when the price changes, otherwise about every 45
+seconds. It never reads any other price source.
 
 Safety:
   * DRY_RUN is ON unless DRY_RUN=0 is set: it only logs what it would send.
@@ -46,7 +47,8 @@ import httpx  # noqa: E402
 
 DATA_DIR = Path(os.environ.get("BISQ_DATA_DIR", "/var/lib/bisq/bisq-statsnode/btc_mainnet/db"))
 DRY_RUN = bp._enabled("DRY_RUN")
-INTERVAL_SECONDS = 30.0
+INTERVAL_SECONDS = 30.0  # between tries while something is wrong
+CHECK_SECONDS = 5.0  # how often to look whether the node has written a new offer file
 OFFERS_MAX_AGE_MINUTES = float(os.environ.get("OFFERS_MAX_AGE_MINUTES", "30"))
 MAX_SILENCE_HOURS = float(os.environ.get("BISQ_MAX_SILENCE_HOURS", "12"))
 FEED = "bisq-node"  # tells the site this record comes from the site's own node, not markets.bisq.network
@@ -195,10 +197,19 @@ def main() -> int:
         # printout, so a bad file is logged here and the loop below keeps retrying.
         bp.log(f"label check skipped: {type(exc).__name__}: {exc}")
     last_why = ""
+    gate = bp.SendGate()
+    seen: Any = None
     with httpx.Client(timeout=httpx.Timeout(bp.REQUEST_TIMEOUT), headers={"User-Agent": bp.USER_AGENT}) as client:
         while True:
             started = time.monotonic()
+            wait = INTERVAL_SECONDS
             try:
+                path = data_file("offers_statistics")
+                stamp = path.stat().st_mtime_ns if path else None
+                # The same file and no repeat due: nothing to read, so the check costs next to nothing.
+                if stamp is not None and stamp == seen and not gate.due(gate.last, time.monotonic()):
+                    time.sleep(CHECK_SECONDS)
+                    continue
                 snapshot, why = build_snapshot()
                 if snapshot is None:
                     if why != last_why:
@@ -211,10 +222,15 @@ def main() -> int:
                               f"ask={snapshot['ask_btc_per_xmr']:.8f} offers={d['bid_offer_count']}/{d['ask_offer_count']}"
                               + (f" btc_usd={snapshot['btc_usd_mid']:.2f}" if snapshot.get("btc_usd_mid") else "")
                               + f" newest_trade={d['node_newest_trade']}")
-                    if DRY_RUN:
+                    value = bp.price_of(snapshot)
+                    if not gate.due(value, time.monotonic()):
+                        # A change that came too soon after the last one is looked at again on the next check.
+                        seen, wait = (stamp if value == gate.last else None), CHECK_SECONDS
+                    elif DRY_RUN:
                         bp.log(f"DRY RUN, would push Bisq {detail}")
-                    else:
-                        bp.post_snapshot(client, endpoint, snapshot, "Bisq (own node)", detail)
+                    elif bp.post_snapshot(client, endpoint, snapshot, "Bisq (own node)", detail):
+                        gate.sent(value, time.monotonic())
+                        seen, wait = stamp, CHECK_SECONDS
             except PermissionError as exc:
                 # After a reboot Bisq can rewrite its db files owner-only
                 # after this reader has started. Exit so systemd (Restart=always)
@@ -227,7 +243,7 @@ def main() -> int:
                 if why != last_why:
                     bp.log(why + " (will keep retrying)")
                 last_why = why
-            time.sleep(max(1.0, INTERVAL_SECONDS - (time.monotonic() - started)))
+            time.sleep(max(1.0, wait - (time.monotonic() - started)))
 
 
 if __name__ == "__main__":

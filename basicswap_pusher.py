@@ -689,6 +689,51 @@ def post_snapshot(client: httpx.Client, endpoint: str, snapshot: Any, label: str
     return True
 
 
+class SendGate:
+    """Decides when a reading from a local node is worth sending.
+
+    A changed price goes out at once (at least MIN_GAP apart); an unchanged one is repeated
+    every HEARTBEAT seconds so the site knows the source is still live. Over time this sends
+    no more than one reading per REFILL seconds, plus up to BURST saved up from quiet spells.
+    """
+
+    MIN_GAP = 10.0
+    HEARTBEAT = 45.0
+    REFILL = 30.0
+    BURST = 20.0
+
+    def __init__(self) -> None:
+        self.last: Any = None
+        self.sent_at: float | None = None
+        self.saved = self.BURST
+        self.counted_at: float | None = None
+
+    def _count(self, now: float) -> None:
+        if self.counted_at is not None:
+            self.saved = min(self.BURST, self.saved + (now - self.counted_at) / self.REFILL)
+        self.counted_at = now
+
+    def due(self, value: Any, now: float) -> bool:
+        self._count(now)
+        if self.sent_at is None or now - self.sent_at >= self.HEARTBEAT:
+            return True
+        return value != self.last and now - self.sent_at >= self.MIN_GAP and self.saved >= 1
+
+    def sent(self, value: Any, now: float) -> None:
+        self._count(now)
+        self.last, self.sent_at, self.saved = value, now, max(0.0, self.saved - 1)
+
+
+def price_of(snapshots: Any) -> tuple:
+    """The prices in a reading, rounded to what the site shows. Used to tell whether it changed."""
+    items = snapshots if isinstance(snapshots, list) else [snapshots]
+    return tuple((s.get("pair"), round(s.get("usd_price") or 0, 2), round(s.get("btc_per_xmr") or 0, 7)) for s in items)
+
+
+HAVENO_GATE = SendGate()
+HAVENO_EVERY_SECONDS = 10.0  # local daemon on the same machine, so reading it often costs nobody else anything
+HAVENO_RETRY_SECONDS = 30.0
+
 BASICSWAP_SKIP = {"why": ""}
 BISQ_SKIP = {"why": ""}
 
@@ -982,7 +1027,7 @@ def normalize_haveno_book(offers_by_currency: dict[str, list[dict[str, Any]]]) -
 
 
 def push_haveno_daemon_once(client: httpx.Client, endpoint: str) -> bool:
-    """Try the local daemon. Returns True when a snapshot was pushed."""
+    """Try the local daemon. Returns True when a reading was sent, or was unchanged and not due yet."""
     if not (HAVENO_GRPC and HAVENO_API_PASSWORD):
         return False
     all_codes = ("USD", "BTC") + tuple(c for c in HAVENO_DOLLAR_CODES + FIAT_CODES if c not in ("USD", "BTC"))
@@ -997,12 +1042,18 @@ def push_haveno_daemon_once(client: httpx.Client, endpoint: str) -> bool:
     if not snapshots:
         log("Haveno daemon returned no two-sided USD or BTC book yet (still syncing?); Haveno skipped this cycle")
         return False
+    value = price_of(snapshots)
+    if not HAVENO_GATE.due(value, time.monotonic()):
+        return True
     summary = " | ".join(
         (f"XMR/USD mid={s['usd_price']:.2f}" if s["pair"] == "XMR/USD" else f"XMR/BTC mid={s['btc_per_xmr']:.8f}")
         + f" ({s['matched_offers']} offers)"
         for s in snapshots
     )
-    return post_snapshot(client, endpoint, snapshots, "Haveno", summary + " [daemon]")
+    ok = post_snapshot(client, endpoint, snapshots, "Haveno", summary + " [daemon]")
+    if ok:
+        HAVENO_GATE.sent(value, time.monotonic())
+    return ok
 
 
 HAVENO_ALERT_EVERY = 60.0
@@ -1038,7 +1089,7 @@ def push_haveno_alert_once(client: httpx.Client, endpoint: str) -> None:
                   "network note (Haveno)", f"halted={halted}")
 
 
-def push_haveno_once(client: httpx.Client, endpoint: str) -> None:
+def push_haveno_once(client: httpx.Client, endpoint: str) -> bool:
     """Haveno is read only from our own local RetoSwap client.
 
     The third-party haveno.markets ticker is no longer used. Without a running local client,
@@ -1046,11 +1097,12 @@ def push_haveno_once(client: httpx.Client, endpoint: str) -> None:
     """
     try:
         if push_haveno_daemon_once(client, endpoint):
-            return
+            return True
     finally:
         push_haveno_alert_once(client, endpoint)
     if not (HAVENO_GRPC and HAVENO_API_PASSWORD):
         log("Haveno skipped: local RetoSwap client not configured (run deploy/haveno/setup-haveno.sh)")
+    return False
 
 def normalize_bisq(payload: Any) -> dict[str, Any] | None:
     """Return an XMR/BTC midpoint snapshot from Bisq's public offers/depth book.
@@ -1265,9 +1317,9 @@ def main() -> int:
                     # Never fall back to a direct connection: skip those two sources instead.
                     log(f"proxy setup failed ({type(exc).__name__}: {exc}); Bisq and Eigenwallet are skipped until it is fixed")
                     PUBLIC_CLIENT = _BlockedClient()
-            # Staggered: venues are checked one at a time, evenly spread across the interval, so the reference moves in small frequent steps instead of one burst.
-            # Each venue is still checked once per interval; one failing venue never skips another. BasicSwap is read at most every BASICSWAP_EVERY_SECONDS (default
-            # 60), because each read makes it scan its offer database.
+            # Venues are checked one at a time and start spread across the interval, so the reference moves in small frequent steps instead of one burst. One failing
+            # venue never skips another. Haveno is read from a local daemon every HAVENO_EVERY_SECONDS and sent when its price changes (SendGate). BasicSwap is
+            # read at most every BASICSWAP_EVERY_SECONDS (default 60), because each read makes it scan its offer database.
             bs_last = {"at": None}
 
             def _basicswap_gated():
@@ -1289,15 +1341,20 @@ def main() -> int:
             if not tasks:
                 log("configuration error: every source is disabled")
                 return 2
-            slot = POLL_INTERVAL_SECONDS / len(tasks)
+            first = time.monotonic()
+            due = {name: first + i * POLL_INTERVAL_SECONDS / len(tasks) for i, (name, _) in enumerate(tasks)}
             while True:
                 for name, run in tasks:
-                    started = time.monotonic()
+                    if time.monotonic() < due[name]:
+                        continue
+                    due[name] = time.monotonic() + POLL_INTERVAL_SECONDS
                     try:
-                        run()
+                        good = run()
+                        if name == "Haveno":
+                            due[name] = time.monotonic() + (HAVENO_EVERY_SECONDS if good else HAVENO_RETRY_SECONDS)
                     except Exception as exc:
                         log(f"{name} cycle error: {type(exc).__name__}: {exc}; retrying")
-                    time.sleep(max(0.5, slot - (time.monotonic() - started)))
+                time.sleep(max(0.5, min(due.values()) - time.monotonic()))
     except KeyboardInterrupt:
         log("stopped")
         return 0
