@@ -282,7 +282,7 @@ MIN_OFFER_XMR = float(os.environ.get("MIN_OFFER_XMR", "0.5"))
 # With only one offer of MIN_OFFER_XMR or more on a side, a throwaway offer could still set the price. An offer under TINY_OFFER_XMR never counts while
 # a larger one is on its side.
 TINY_OFFER_XMR = 0.1
-MAX_BOOK_CROSS = 0.02
+MAX_BOOK_CROSS = 0.05
 # A book whose best buy and best sell are more than MAX_BOOK_WIDTH apart (relative to their midpoint) gives no meaningful middle, so it is left out. One
 # limit for every book that sets a source price (BasicSwap, Bisq, each Haveno dollar market and Haveno XMR/BTC). A 10%-wide book's middle can be off by
 # at most 5%, the same as the site's 5% outlier check. Other-currency rates keep their stricter FIAT_MAX_SPREAD.
@@ -353,7 +353,7 @@ def sell_only_price(buys, sells) -> tuple[float, float] | None:
 
 
 # BasicSwap's stablecoin books (BasicSwap 0.19.4+: XMR/USDT0 on Stable, XMR/USDC on Arc) count like Haveno's dollar markets. Each stablecoin counts as
-# $1. A book counts only with at least 2 buy and 2 sell offers left after the far and small-offer filters, not crossed and no more than MAX_BOOK_WIDTH
+# $1. A book counts only with at least 2 buy and 2 sell offers left after the far and small-offer filters, not over MAX_BOOK_CROSS and no more than MAX_BOOK_WIDTH
 # wide; its price is the midpoint. The server combines these with the XMR/BTC reading (converted to USD) by the Haveno rule: drop any book more than 15%
 # from their median, then the median.
 BASICSWAP_DOLLAR_COINS = {"USDT0 (Stable)": "USDT0_STABLE", "USDC (Arc)": "USDC_ARC"}
@@ -1107,7 +1107,7 @@ def push_haveno_once(client: httpx.Client, endpoint: str) -> bool:
 def normalize_bisq(payload: Any) -> dict[str, Any] | None:
     """Return an XMR/BTC midpoint snapshot from Bisq's public offers/depth book.
 
-    SOURCE_POLICY: only a two-sided, uncrossed book is a price. The midpoint is
+    SOURCE_POLICY: only a two-sided book with at most MAX_BOOK_CROSS overlap is a price. The midpoint is
     (best bid + best ask) / 2 where the best bid is the highest buy and the best
     ask the lowest sell.
     """

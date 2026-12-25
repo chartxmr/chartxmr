@@ -97,7 +97,7 @@ def _filter_small(items: list[tuple[float, float]], min_xmr: float) -> list[floa
 
 def book_midpoint(
     levels: list[tuple[str, float, float]],
-    max_cross: float = 0.02,
+    max_cross: float = 0.05,
     min_xmr: float = MIN_OFFER_XMR,
     far_limit: float = FAR_OFFER_LIMIT,
 ) -> dict[str, Any] | None:

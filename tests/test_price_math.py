@@ -4,6 +4,7 @@ These pin the rules described in the About panel so a future change that
 alters how a source's price or the reference is calculated fails here first.
 They need no network, Pi or Supabase.
 """
+import inspect
 import asyncio
 import statistics
 
@@ -57,18 +58,31 @@ def test_book_rule_keeps_small_offers_when_fewer_than_two_large():
 
 def test_book_rule_tolerates_small_cross_rejects_large_cross():
     ok = bp.book_rule([(0.00731, 1.0), (0.0070, 1.0)], [(0.0073, 1.0), (0.0074, 1.0)])
-    assert ok[0] is not None  # 0.14% cross is within 2%
-    bad = bp.book_rule([(0.0076, 1.0), (0.0075, 1.0)], [(0.0073, 1.0), (0.0074, 1.0)])
+    assert ok[0] is not None  # 0.14% cross is within 5%
+    bad = bp.book_rule([(0.0078, 1.0), (0.0077, 1.0)], [(0.0073, 1.0), (0.0074, 1.0)])
     assert bad[0] is None and "crossed book" in bad[3]
 
 
 def test_book_rule_stuck_buys_book_is_skipped():
-    # Stuck BasicSwap buys 3-4% above the market crossed a 78-offer
-    # book. A crossed book (>2%) is skipped, no offers set aside.
-    buys = [(0.00736231, 1.0), (0.00733015, 1.0), (0.00704, 2.0), (0.00700, 3.0)]
+    # Buys far above the market cross the whole book. An overlap over 5% is
+    # skipped, no offers set aside.
+    buys = [(0.00752000, 1.0), (0.00733015, 1.0), (0.00704, 2.0), (0.00700, 3.0)]
     sells = [(0.00709476, 1.0), (0.00712608, 1.0), (0.00718745, 2.0)]
     mid, _, _, why = bp.book_rule(buys, sells)
     assert mid is None and "crossed book" in why
+
+
+def test_overlap_up_to_five_percent_counts_for_every_market():
+    assert bp.MAX_BOOK_CROSS == inspect.signature(hb.book_midpoint).parameters["max_cross"].default == 0.05
+    buys, sells = [(0.00834266, 1.0), (0.0080, 1.0)], [(0.00811900, 1.0), (0.0084, 1.0)]  # 2.75% overlap
+    assert bp.book_rule(buys, sells)[0] == pytest.approx(0.00823083)
+    snap = bp.normalize_bisq({"xmr_btc": {"buys": [{"price": p, "amount": a} for p, a in buys],
+                                          "sells": [{"price": p, "amount": a} for p, a in sells]}})
+    assert snap["btc_per_xmr"] == pytest.approx(0.00823083)
+    for over, used in ((1.049, True), (1.051, False)):
+        assert (bp.book_rule([(100 * over, 1.0), (99, 1.0)], [(100, 1.0), (105, 1.0)])[0] is not None) is used
+        levels = [("buy", 100 * over, 1.0), ("buy", 99, 1.0), ("sell", 100, 1.0), ("sell", 105, 1.0)]
+        assert (hb.book_midpoint(levels) is not None) is used
 
 
 def test_book_rule_one_sided_book_is_skipped():
@@ -114,8 +128,8 @@ def test_basicswap_normalize_crossed_book_still_skipped():
     payload = [
         {"coin_from": "Monero", "coin_to": "Bitcoin", "rate": "0.0073", "amount_from": "1"},
         {"coin_from": "Monero", "coin_to": "Bitcoin", "rate": "0.0074", "amount_from": "1"},
-        {"coin_from": "Bitcoin", "coin_to": "Monero", "rate": str(1 / 0.0076), "amount_to": "1"},
-        {"coin_from": "Bitcoin", "coin_to": "Monero", "rate": str(1 / 0.0075), "amount_to": "1"},
+        {"coin_from": "Bitcoin", "coin_to": "Monero", "rate": str(1 / 0.0078), "amount_to": "1"},
+        {"coin_from": "Bitcoin", "coin_to": "Monero", "rate": str(1 / 0.0077), "amount_to": "1"},
     ]
     assert bp.normalize(payload)[0] is None
 
@@ -181,11 +195,11 @@ def test_haveno_book_midpoint_filters_far_and_small():
 
 
 def test_haveno_overlapping_book_is_skipped_like_the_others():
-    buys, sells = [380.0, 379.0, 378.0], [370.0, 371.0, 372.0]
+    buys, sells = [390.0, 379.0, 378.0], [370.0, 371.0, 372.0]
     levels = [("buy", p, 2.0) for p in buys] + [("sell", p, 2.0) for p in sells]
     assert hb.book_midpoint(levels) is None
     assert bp.book_rule([(p, 2.0) for p in buys], [(p, 2.0) for p in sells])[0] is None
-    # A small overlap (up to 2%) still counts, with the same middle for both.
+    # A small overlap (up to 5%) still counts, with the same middle for both.
     buys, sells = [374.0, 365.0, 360.0], [371.0, 378.0, 380.0]
     levels = [("buy", p, 2.0) for p in buys] + [("sell", p, 2.0) for p in sells]
     assert hb.book_midpoint(levels)["mid"] == 372.5
