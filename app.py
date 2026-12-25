@@ -1300,6 +1300,7 @@ class BasicSwap(Adapter):
 C4=None
 TARGET_TIMEOUT=httpx.Timeout(connect=5.0,read=8.0,write=8.0,pool=5.0)
 def read_at(seconds):return datetime.fromtimestamp(seconds,timezone.utc).isoformat()  # when a kept reading was really taken
+SIDE_FETCH_LIMIT=10.0  # seconds for one THORChain or Morphit check in all, so slow nodes never hold up the price; the result is kept like any other
 class ThorChain(Adapter):
  # THORChain's XMR pool, read on the site's server. Adds nothing until the pool is Available and holds at least THORCHAIN_MIN_XMR (100); then one XMR/BTC
  # quote = pool RUNE-per-XMR / BTC pool RUNE-per-BTC. USD uses the shared BTC/USD rate; the usual 5% outlier check applies. Checked at most every 30 s.
@@ -1309,8 +1310,9 @@ class ThorChain(Adapter):
   import time as _t,thorchain_watch as _tw
   if self.cache is None or _t.time()-self.at>=30:
    urls=[u.strip() for u in str(s.thornode_url or "").split(",") if u.strip()]
-   async with httpx.AsyncClient(timeout=httpx.Timeout(8.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
-    self.cache=await _tw.fetch_price(client,urls,s.thorchain_xmr_asset,s.thorchain_min_xmr)
+   async with httpx.AsyncClient(timeout=httpx.Timeout(8.0,connect=3.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
+    try:self.cache=await asyncio.wait_for(_tw.fetch_price(client,urls,s.thorchain_xmr_asset,s.thorchain_min_xmr),SIDE_FETCH_LIMIT)
+    except asyncio.TimeoutError:self.cache={"usable":False,"why":"no answer in time"}
    self.at=_t.time()
   r=self.cache or {}
   b=positive_number(r.get("btc_per_xmr"))
@@ -1325,8 +1327,9 @@ class Morphit(Adapter):
   import time as _t,morphit_watch as _mw
   if self.cache is None or _t.time()-self.at>=60:
    urls=[u.strip() for u in str(s.morphit_url or "").split(",") if u.strip()]
-   async with httpx.AsyncClient(timeout=httpx.Timeout(8.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
-    self.cache=await _mw.fetch(client,urls,s.morphit_min_offers)
+   async with httpx.AsyncClient(timeout=httpx.Timeout(8.0,connect=3.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
+    try:self.cache=await asyncio.wait_for(_mw.fetch(client,urls,s.morphit_min_offers),SIDE_FETCH_LIMIT)
+    except asyncio.TimeoutError:self.cache={"usable":False,"why":"no answer in time"}
    self.at=_t.time()
   r=self.cache or {}
   if not r.get("usable"):return []
@@ -2332,6 +2335,7 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
   if usd is not None and (not math.isfinite(usd) or usd<=0 or usd>=1000000000):raise HTTPException(status_code=400,detail="Snapshot price is outside the accepted range")
   counts=int(positive_number(item.get("matched_offers")) or 0);parsed=int(positive_number(item.get("parsed_price_count")) or 0)
   details=dict(item.get("details") if isinstance(item.get("details"),dict) else {})
+  for key in ("p2p_btc_usd","p2p_fx"):details.pop(key,None)  # rates the server works out itself; never taken from the sender
   if pair=="XMR/BTC":
    if positive_number(item.get("bid_btc_per_xmr")):details.setdefault("bid_btc_per_xmr",float(item["bid_btc_per_xmr"]))
    elif positive_number(details.get("bid")):details.setdefault("bid_btc_per_xmr",float(details["bid"]))

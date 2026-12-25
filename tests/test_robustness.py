@@ -77,3 +77,46 @@ def test_pruning_keeps_the_saved_offer_pool_days(monkeypatch):
     monkeypatch.setattr(app.s, "supabase_url", "https://x.test"); monkeypatch.setattr(app, "supabase_last_agreed", none)
     asyncio.run(app.supabase_prune_snapshots())
     assert asked and asked[0]["source"] == "neq.pool day"
+
+
+def test_slow_thorchain_nodes_never_hold_up_the_price(monkeypatch):
+    import asyncio
+    import thorchain_watch
+    calls = []
+
+    async def slow(*args):
+        calls.append(1)
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(thorchain_watch, "fetch_price", slow)
+    monkeypatch.setattr(app, "SIDE_FETCH_LIMIT", 0.05)
+    adapter = app.ThorChain()
+
+    async def twice():
+        return await adapter.fetch(), await adapter.fetch()
+
+    assert asyncio.run(twice()) == ([], [])
+    assert len(calls) == 1  # the failed check is kept for 30 s, not repeated on every refresh
+
+
+def test_sender_cannot_supply_the_bitcoin_rate(monkeypatch):
+    from fastapi.testclient import TestClient
+    saved = []
+
+    async def keep(provider, record):
+        saved.append(record)
+        return True
+
+    async def nothing(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(app.s, "basicswap_ingest_key", "test-key")
+    monkeypatch.setattr(app, "supabase_store_bridge", keep)
+    for name in ("store", "refresh_after_ingest", "btc_usd_reference"):
+        monkeypatch.setattr(app, name, nothing)
+    r = TestClient(app.app).post("/api/ingest/bisq", headers={"X-API-Key": "test-key"}, json={
+        "pair": "XMR/BTC", "btc_per_xmr": 0.008,
+        "details": {"feed": app.BISQ_NODE_FEED, "p2p_btc_usd": 1234567, "p2p_fx": {"EUR": 9}}})
+    assert r.status_code == 200, r.text
+    assert "p2p_btc_usd" not in saved[0]["details"] and "p2p_fx" not in saved[0]["details"]
+    assert saved[0]["details"]["feed"] == app.BISQ_NODE_FEED
