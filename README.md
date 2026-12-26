@@ -95,7 +95,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 
 **How is Eigenwallet priced without buy offers?** The two lowest sell offers are averaged. Makers with nothing to sell, an incompatible version, a very small limit (when at least two larger makers exist) or a price more than 50% from the maker median are left out. Being sell-only, it tends to sit a little above a midpoint, which raises the average slightly.
 
-**What is the Offer pool measured from?** The price, the same number as on the chart. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; each ring counts offers on both sides. When a best buy on one source is above a best sell on another, the page says the sources differ.
+**What is the Offer pool measured from?** The price, the same number as on the chart. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; the pool counts offers on both sides. The circle is the whole pool: every dot stands for the same amount of XMR, colored by source, with the offers closest to the price in the center.
 
 **Is the Offer pool total real liquidity?** It is what is listed, not a guarantee. Eigenwallet's part is each maker's largest single swap, the same XMR may be listed on more than one source or against more than one coin, and nobody verifies that an offer can be filled.
 

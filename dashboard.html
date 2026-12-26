@@ -760,12 +760,13 @@ html body #depthRows .dringw{margin-top:6px}
 html body #depthRows .dring{display:block;width:100%;max-width:460px;margin:4px auto 0;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
 html body #depthRows .dring:focus-visible{outline:1px solid #5c616b}
 html body #depthRows .dring .ev{fill:#25272e}
-html body #depthRows .dring.sel .rg:not(.on){opacity:.26}
+html body #depthRows .dring.sel .rg:not(.on){opacity:.18}
+html body #depthRows .dring .off{opacity:.16}
 html body #depthRows .dring .dr-t{font-size:24px;font-weight:700;fill:var(--t-1);font-variant-numeric:tabular-nums}
 html body #depthRows .dring .dr-c{fill:var(--t-2);font-weight:500}
 html body #depthRows .dring .dr-u{font-size:.68em}
 html body #depthRows .dring .dr-s{font-size:12px;fill:var(--t-3)}
-@media (hover:hover){html body #depthRows .dring .rg{transition:opacity var(--dur-effects) var(--spring-effects)}html body #depthRows .dring:not(.sel):hover .rg:not(:hover){opacity:.55}html body #depthRows .dring.sel .rg:hover{opacity:.85}}
+@media (hover:hover){html body #depthRows .dring .rg{transition:opacity var(--dur-effects) var(--spring-effects)}html body #depthRows .dring.sel .rg:hover{opacity:.85}}
 /* Surface colours and shared shapes. */
 :root{
   --s-bg:#101011;--s-low:#161618;--s-mid:#19191b;--s-high:#222225;--s-top:#2a2a2e;
@@ -1082,7 +1083,7 @@ html body #styleBtn[data-style="candles"] svg[data-s="candles"]:not(#_):not(#__)
 @media(max-width:500px){html body #timeframes:not(#_):not(#__):not(#___){--tp:9px}}
 @media(max-width:400px){html body #timeframes:not(#_):not(#__):not(#___){--tp:8px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:33px}}
 @media(max-width:350px){html body #timeframes:not(#_):not(#__):not(#___){--tp:5.5px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:30px}}
-/* Offer pool: each source keeps one shade of blue (DCOL); a tapped ring or day stays as it is and the rest dims. */
+/* Offer pool: each source keeps one shade of blue (DCOL); a tapped distance or day stays as it is and the rest dims. */
 html body #depthRows .dring .ev{fill:#2e2e33}
 html body #depthRows .dshare:not(#_):not(#__):not(#___){flex:none;display:inline-flex;align-items:center;justify-content:flex-end;width:44px;height:44px;margin:-6px 0 0 auto;padding:0;border:0;background:none;color:var(--t-1);cursor:pointer}
 html body #depthRows .dshare svg:not(#_):not(#__){width:22px;height:22px;stroke-width:2.3;overflow:visible}
@@ -1517,10 +1518,10 @@ function renderDepth(q){DEPTH_ST.q=q;const d=((q||{}).benchmark||{}).depth,btn=d
   // The price sits in the ring's centre ("Price", or "<Source> price" with one source).
   h+=`<div class="dringw">${depthRing(d,names,on,rowsN,midShow>0?dFmt(midShow):'—',midLbl)}</div>`;
   const stepTxt=v=>String(+v.toFixed(2));
-  // Footer: the pool total of the sources shown on the left, the price unit on the right, the ring hint/readout below.
+  // Footer: the pool total of the sources shown on the left, the price unit on the right, the dot hint/readout below.
   let poolT=0;for(const n of names){if(!on(n))continue;for(let r=0;r<rowsN;r++)poolT+=((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0)}
   h+=`<div class="dfoot"><div class="dpool"><span class="pv">${esc(xmrAmt(poolT)||'0')}<span class="pu">XMR</span></span><span class="pl">Listed within 5% of the price</span></div><button type="button" class="dshare" aria-label="Share the Offer pool as a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.4V3.8"/><path d="M7.8 7.8 12 3.6l4.2 4.2"/><path d="M3.6 13.6v3.6a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-3.6"/></svg></button><div class="dscs${picking?' picking':''}" role="group" aria-label="XMR on each source. Pick one or more to show only those.">${names.map(n=>{const v=d.venues[n],up=v.up_to;let t=0;for(let r=0;r<rowsN;r++)t+=((v.bid||[])[r]||0)+((v.ask||[])[r]||0);return `<button type="button" class="dsc" data-v="${esc(n)}" aria-pressed="${DEPTH_ST.hl.has(n)}"><span><i class="${up?'h':''}" style="--kc:${dcol(n)}"></i>${esc(SRCN(n))}</span><b>${esc(xmrAmt(t)||'0')}</b></button>`}).join('')}</div><div class="dread" aria-live="polite">${depthReadout(d,names)}</div></div></div>`;
-  h+=`<details class="dmore"${depthMoreOpen?' open':''}><summary>How depth is measured</summary><p class="fine">Other people’s open offers on the sources in the price, as read by this site, shown as rings by distance from the price (${esc(dFmt(d.reference))}). Each ring is ${esc(stepTxt(step))}% farther out; dots in a ring are that distance’s offers on both sides, and how far they go around the ring shows how much XMR is listed there, compared with the largest ring. Dots are rounded, so a very small amount may not get one; tap a ring for the figures. Each source’s offers are measured from its own price (its middle, or for Eigenwallet its two lowest-priced offers) and lined up against the price, so placement is approximate. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; a ring counts them all. The same XMR can be listed on more than one source, or against more than one coin on the same source, so totals may count it more than once. After this site’s connection to a source has been interrupted, that source’s offers can take some time to reload, and its depth may read low until they do. ${names.some(n=>d.venues[n].up_to)?'Eigenwallet lists only XMR for sale. Each size is a maker’s largest single swap, capped at the XMR the maker holds, so it is a maximum and shown as outlined dots. ':''}</p>${DU.btc?'<p class="fine">BTC prices are the dollar prices above converted with the site’s BTC price ÷ USD price, so they are approximate. Distances and amounts do not change.</p>':''}<p class="fine">Totals count offers within ${esc(String(d.max_pct))}% of the price.</p></details><p class="fine">Totals show what is listed, not what is guaranteed to be available, and the same XMR can be counted more than once.${names.some(n=>d.venues[n].up_to)?' Eigenwallet amounts are maximums.':''} Offers are unverified and can be pulled or filled at any time. Shown for reference only: this site doesn’t place, match or route orders, and no offer can be taken here.</p>`;
+  h+=`<details class="dmore"${depthMoreOpen?' open':''}><summary>How depth is measured</summary><p class="fine">Other people’s open offers on the sources in the price, as read by this site, shown as dots by distance from the price (${esc(dFmt(d.reference))}). The circle is the whole pool and every dot stands for the same amount of XMR, so the more a source has listed, the more dots it has. The circle is always full; the total below it shows the size of the pool. Dots run from the center outward in steps of ${esc(stepTxt(step))}%, with offers on both sides together, and are grouped by source within each step. Dots are rounded, so a very small amount may not get one; tap a dot for the figures at that distance. Each source’s offers are measured from its own price (its middle, or for Eigenwallet its two lowest-priced offers) and lined up against the price, so placement is approximate. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; each step counts them all. The same XMR can be listed on more than one source, or against more than one coin on the same source, so totals may count it more than once. After this site’s connection to a source has been interrupted, that source’s offers can take some time to reload, and its depth may read low until they do. ${names.some(n=>d.venues[n].up_to)?'Eigenwallet lists only XMR for sale. Each size is a maker’s largest single swap, capped at the XMR the maker holds, so it is a maximum and shown as outlined dots. ':''}</p>${DU.btc?'<p class="fine">BTC prices are the dollar prices above converted with the site’s BTC price ÷ USD price, so they are approximate. Distances and amounts do not change.</p>':''}<p class="fine">Totals count offers within ${esc(String(d.max_pct))}% of the price.</p></details><p class="fine">Totals show what is listed, not what is guaranteed to be available, and the same XMR can be counted more than once.${names.some(n=>d.venues[n].up_to)?' Eigenwallet amounts are maximums.':''} Offers are unverified and can be pulled or filled at any time. Shown for reference only: this site doesn’t place, match or route orders, and no offer can be taken here.</p>`;
   host.innerHTML=h;const lad=host.querySelector('.dlad');DEPTH_ST.ladK=K;
   if(lad){if(sc&&lad.clientHeight>0)depthTop(lad,sc);if(keepTop!=null){sc.scrollTop=keepTop;const nm=lad.querySelector('.dmid');if(keepMid!=null&&nm&&nm.offsetHeight>0)sc.scrollTop+=nm.getBoundingClientRect().top-sc.getBoundingClientRect().top-keepMid}else if(lad.clientHeight>0&&depthCentre(lad))DEPTH_ST.centre=false}}
 // No inner scroll box: the whole sheet scrolls, so both ends are always reachable; opening centres the middle line in what's visible.
@@ -1533,30 +1534,31 @@ window.__depthCentre=()=>{DEPTH_ST.centre=true;let n=0;const go=()=>{if(depthCen
 const SRCN=n=>n==="Haveno"?"RetoSwap":n;
 // One fixed shade of blue per source, the same in every view: picking a source changes what is shown, never its color.
 const DCOL={Bisq:"#D6E8FC",Haveno:"#82B8F0",BasicSwap:"#4E93E0",Eigenwallet:"#3B78C8",THORChain:"#2D5FA4",Morphit:"#B0D0F5"};
-const DRING={cx:190,cy:190,r0:62,max:184};
-// One ring per row_pct of distance from the price (both sides together); dots in a ring are that distance's offers, coloured by source. How far a ring
-// goes around is its XMR: the largest ring goes 92% of the way, one with half as much XMR goes half as far, whatever its size, and none is cut off.
-// Eigenwallet's "up to" sizes are outlined dots.
+const DRING={cx:190,cy:190,r0:62,gap:12.2,caps:[],at:[],per:0};
+for(let i=0;i<10;i++)DRING.caps.push(Math.floor(2*Math.PI*(DRING.r0+i*DRING.gap)/6.4));
+// The whole circle is the pool: every dot stands for the same amount of XMR, so a source with 30% of the pool has 30% of the dots, and there are no
+// empty ones. Dots run from the centre outward by distance from the price (steps of row_pct, both sides together), and by source within a step.
+// Sources not picked stay in place, dimmed. Eigenwallet's maximum sizes are outlined dots. DRING.at keeps the step of each dot, for taps.
 const dcol=n=>DCOL[n]||'#D6E8FC';
 function depthRing(d,names,on,rowsN,cv,cl){
-  const gap=Math.min(12.4,(DRING.max-DRING.r0)/Math.max(1,rowsN)),rings=[];let peak=0;
-  for(let r=0;r<rowsN;r++){const parts=[];let t=0;for(const n of names){if(!on(n))continue;const vb=(d.venues[n].bid||[])[r]||0,va=(d.venues[n].ask||[])[r]||0,v=vb+va;if(v>0){parts.push([n,v,!!d.venues[n].up_to]);t+=v}}
-    const cap=Math.floor(2*Math.PI*(DRING.r0+r*gap)/6.4);rings.push({parts,t,cap});
-    // The largest ring is taken from all sources, not from the ones switched on, so a source looks the same in every view.
-    let ta=0;for(const n of names)ta+=((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0);peak=Math.max(peak,ta)}
-  let h='';
-  for(let r=0;r<rowsN;r++){const R=DRING.r0+r*gap,{parts,t,cap}=rings[r],unit=peak>0?peak/(.92*cap):1,seq=[];let cum=0,prev=0;
-    for(const [n,v,up] of parts){cum+=v;const to=Math.round(cum/unit);for(let q=prev;q<to&&seq.length<cap;q++)seq.push([n,up]);prev=to}
-    if(!seq.length&&t>0)seq.push([parts[0][0],parts[0][2]]);
-    let g=`<g class="rg${DEPTH_ST.row===r?' on':''}" data-ring="${r}">`;
-    for(let j=0;j<cap;j++){const a=-Math.PI/2+2*Math.PI*j/cap,x=(DRING.cx+R*Math.cos(a)).toFixed(1),y=(DRING.cy+R*Math.sin(a)).toFixed(1),p=seq[j];
-      g+=!p?`<circle cx="${x}" cy="${y}" r="1" class="ev"/>`:p[1]?`<circle cx="${x}" cy="${y}" r="1.7" fill="none" stroke="${dcol(p[0])}" stroke-width="1.2"/>`:`<circle cx="${x}" cy="${y}" r="2.2" fill="${dcol(p[0])}"/>`}
-    h+=g+'</g>'}
+  const N=DRING.caps.reduce((a,b)=>a+b,0),items=[],pos=[],seq=[];let T=0,cum=0;
+  DRING.caps.forEach((cap,i)=>{for(let j=0;j<cap;j++){const a=-Math.PI/2+2*Math.PI*j/cap,R=DRING.r0+i*DRING.gap;pos.push(`cx="${(DRING.cx+R*Math.cos(a)).toFixed(1)}" cy="${(DRING.cy+R*Math.sin(a)).toFixed(1)}"`)}});
+  for(let r=0;r<rowsN;r++)for(const n of names){const v=((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0);if(v>0){items.push([r,n,v]);T+=v}}
+  for(const [r,n,v] of items){cum+=v;const to=Math.min(N,Math.round(cum/T*N));while(seq.length<to)seq.push([r,n])}
+  DRING.at=seq.map(x=>x[0]);DRING.per=T/N;
+  let h='',open=null;
+  pos.forEach((c,i)=>{const q=seq[i];if(!q){h+=`<circle ${c} r="1" class="ev"/>`;return}
+    if(q[0]!==open){h+=(open==null?'':'</g>')+`<g class="rg${DEPTH_ST.row===q[0]?' on':''}" data-ring="${q[0]}">`;open=q[0]}
+    const off=on(q[1])?'':' class="off"';
+    h+=d.venues[q[1]].up_to?`<circle ${c} r="1.7" fill="none" stroke="${dcol(q[1])}" stroke-width="1.2"${off}/>`:`<circle ${c} r="2.2" fill="${dcol(q[1])}"${off}/>`});
+  if(open!=null)h+='</g>';
   const sCv=String(cv||''),isBtc=/ BTC$/.test(sCv),cHtml=isBtc?`${esc(sCv.slice(0,-4))}<tspan class="dr-c dr-u"> BTC</tspan>`:sCv.charAt(0)==='$'?`<tspan class="dr-c">$</tspan>${esc(sCv.slice(1))}`:esc(sCv);
   const cFs=isBtc?19:(sCv.length<=8?27:sCv.length<=10?24:17);
-  return `<svg class="dring${DEPTH_ST.row!=null?' sel':''}" viewBox="0 0 380 380" role="group" tabindex="0" aria-label="Offers by distance from the price. Arrow keys move between rings.">${h}<text class="dr-t" x="190" y="196" text-anchor="middle" style="font-size:${cFs}px">${cHtml}</text><text class="dr-s" x="190" y="219" text-anchor="middle">${esc(cl)}</text></svg>`}
-function depthRingPick(svg,cx,cy,rowsN){const bb=svg.getBoundingClientRect();if(!bb.width)return null;const k=380/bb.width,x=(cx-bb.left)*k-DRING.cx,y=(cy-bb.top)*k-DRING.cy,rad=Math.hypot(x,y),gap=Math.min(12.4,(DRING.max-DRING.r0)/Math.max(1,rowsN)),i=Math.round((rad-DRING.r0)/gap);return i>=0&&i<rowsN?i:null}
-function depthReadout(d,names){const r=DEPTH_ST.row;if(r==null)return 'Each ring is '+(Number(d.row_pct)||0.5)+'% farther from the price, closest in the center. Fuller rings have more liquidity listed. Tap one for details.';
+  return `<svg class="dring${DEPTH_ST.row!=null?' sel':''}" viewBox="0 0 380 380" role="group" tabindex="0" aria-label="Offers by distance from the price, closest in the center. Arrow keys move between distances.">${h}<text class="dr-t" x="190" y="196" text-anchor="middle" style="font-size:${cFs}px">${cHtml}</text><text class="dr-s" x="190" y="219" text-anchor="middle">${esc(cl)}</text></svg>`}
+// The step of distance under a tap: the nearest dot's.
+function depthRingPick(svg,cx,cy){const bb=svg.getBoundingClientRect();if(!bb.width)return null;const k=380/bb.width,x=(cx-bb.left)*k-DRING.cx,y=(cy-bb.top)*k-DRING.cy,i=Math.round((Math.hypot(x,y)-DRING.r0)/DRING.gap);if(!(i>=0&&i<DRING.caps.length))return null;
+  const cap=DRING.caps[i],j=Math.round((Math.atan2(y,x)/(2*Math.PI)+1.25)%1*cap)%cap,at=DRING.at[DRING.caps.slice(0,i).reduce((a,b)=>a+b,0)+j];return at==null?null:at}
+function depthReadout(d,names){const r=DEPTH_ST.row;if(r==null)return !(DRING.per>0)?'No offers listed within '+esc(String(d.max_pct))+'% of the price.':'Each dot is '+(DRING.per<0.1?'less than 0.1':'about '+(DRING.per<10?DRING.per.toFixed(1):Math.round(DRING.per)))+' XMR. Offers closest to the price are in the center. Tap a dot for details.';
   const lo=(r*d.row_pct).toFixed(1),hi=((r+1)*d.row_pct).toFixed(1),pick=DEPTH_ST.hl.size?names.filter(n=>DEPTH_ST.hl.has(n)):names;
   const xs=pick.map(n=>[n,((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0)]).filter(x=>x[1]>0).map(([n,v])=>`${esc(SRCN(n))} ${esc(xmrAmt(v)||'<0.1')}`);
   return `<b>${lo}–${hi}% from the price</b><br>${xs.length?xs.join(', '):'none'}`}
@@ -1564,7 +1566,7 @@ document.addEventListener('click',e=>{const host=document.getElementById('depthR
   const k=e.target.closest('.dsc');if(k){const v=k.getAttribute('data-v');if(DEPTH_ST.hl.has(v))DEPTH_ST.hl.delete(v);else DEPTH_ST.hl.add(v);renderDepth(DEPTH_ST.q);return}
   const ub=e.target.closest('.dunit button[data-u]');if(ub){const nu=ub.getAttribute('data-u');if(nu!==unit){setUnit(nu);renderDepth(DEPTH_ST.q)}return}
   const gb=e.target.closest('.dgrp button[data-k]');if(gb){const nk=Number(gb.getAttribute('data-k'));if(nk!==DEPTH_ST.grp){DEPTH_ST.grp=nk;DEPTH_ST.row=null;DEPTH_ST.centre=true;renderDepth(DEPTH_ST.q)}return}
-  const rg=e.target.closest('.dring');if(rg){const dd=((DEPTH_ST.q||{}).benchmark||{}).depth,n=dd?Math.round(dd.max_pct/dd.row_pct):0,i=depthRingPick(rg,e.clientX,e.clientY,n);DEPTH_ST.row=i==null||DEPTH_ST.row===i?null:i;renderDepth(DEPTH_ST.q);return}
+  const rg=e.target.closest('.dring');if(rg){const i=depthRingPick(rg,e.clientX,e.clientY);DEPTH_ST.row=i==null||DEPTH_ST.row===i?null:i;renderDepth(DEPTH_ST.q);return}
   const row=e.target.closest('.drow');if(row){const r=Number(row.getAttribute('data-r')),s=row.getAttribute('data-s');const same=DEPTH_ST.row===r&&DEPTH_ST.side===s;DEPTH_ST.row=same?null:r;DEPTH_ST.side=same?null:s;renderDepth(DEPTH_ST.q)}});
 document.addEventListener('keydown',e=>{const rg=e.target&&e.target.closest&&e.target.closest('.dring');if(!rg)return;const dd=((DEPTH_ST.q||{}).benchmark||{}).depth,n=dd?Math.round(dd.max_pct/dd.row_pct):0,c=DEPTH_ST.row;let nx=null;if(e.key==='ArrowRight'||e.key==='ArrowDown')nx=c==null?0:Math.min(n-1,c+1);else if(e.key==='ArrowLeft'||e.key==='ArrowUp')nx=c==null?0:Math.max(0,c-1);else if(e.key==='Escape')nx=null;else return;e.preventDefault();DEPTH_ST.row=nx;renderDepth(DEPTH_ST.q);const nr=document.querySelector('#depthRows .dring');if(nr)nr.focus({preventScroll:true})});
 document.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;const host=document.getElementById('depthRows');const row=e.target&&e.target.closest&&e.target.closest('.drow');if(!host||!row||!host.contains(row))return;
@@ -1940,7 +1942,7 @@ setInterval(pc,1500);
     function done(b,w){b.classList.add('ok');b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ck" d="M5 12.5l4.5 4.5L19 7.5"/></svg>'+w;setTimeout(function(){if(b.isConnected){b.classList.remove('ok');b.textContent=w==='Shared'?'Share':'Save image'}},1800)}
     var f=o.querySelector('.shv-go,.shv-x');if(f)f.focus();
   }
-  // The Offer pool as a 4:5 picture: the rings exactly as drawn on the page, each source's XMR, the total and the time (UTC).
+  // The Offer pool as a 4:5 picture: the circle exactly as drawn on the page, each source's XMR, the total and the time (UTC).
   function shareOffers(){
     try{
       var q=DEPTH_ST.q,d=q&&q.benchmark&&q.benchmark.depth,svg=document.querySelector('#depthRows .dring');if(!d||!svg)return;
@@ -1952,10 +1954,10 @@ setInterval(pc,1500);
       put('Monero offer pool',P,112,46,600,'#f4f4f5');
       var at=new Date(q.timestamp),when=isNaN(at)?'':at.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})+', '+at.toISOString().slice(11,16)+' UTC';
       put(when,P,156,26,400,'#8a8a93');
-      // Rings
+      // The circle, with the same dots dimmed as on the page
       var S=760,k=S/380,ox=(W-S)/2,oy=196;
-      svg.querySelectorAll('circle').forEach(function(e){var a=function(n){return Number(e.getAttribute(n))};x.beginPath();x.arc(ox+a('cx')*k,oy+a('cy')*k,a('r')*k,0,7);
-        if(e.classList.contains('ev')){x.fillStyle='#2e2e33';x.fill()}else if(e.getAttribute('fill')==='none'){x.strokeStyle=e.getAttribute('stroke');x.lineWidth=a('stroke-width')*k;x.stroke()}else{x.fillStyle=e.getAttribute('fill');x.fill()}});
+      svg.querySelectorAll('circle').forEach(function(e){var a=function(n){return Number(e.getAttribute(n))};x.globalAlpha=e.classList.contains('off')?.16:1;x.beginPath();x.arc(ox+a('cx')*k,oy+a('cy')*k,a('r')*k,0,7);
+        if(e.classList.contains('ev')){x.fillStyle='#2e2e33';x.fill()}else if(e.getAttribute('fill')==='none'){x.strokeStyle=e.getAttribute('stroke');x.lineWidth=a('stroke-width')*k;x.stroke()}else{x.fillStyle=e.getAttribute('fill');x.fill()}});x.globalAlpha=1;
       put(svg.querySelector('.dr-t').textContent,W/2,oy+196*k,DU.btc?38:54,600,'#f4f4f5','center');put(svg.querySelector('.dr-s').textContent,W/2,oy+217*k,26,400,'#8a8a93','center');
       // Total, then one column for each source
       var y=1052,w=put(xmrAmt(total)||'0',P,y,84,600,'#f4f4f5');put('XMR',P+w+18,y,38,400,'#8a8a93');
