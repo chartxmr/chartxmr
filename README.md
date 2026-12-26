@@ -83,7 +83,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - **Currencies:** USD and BTC only.
 - **BTC view:** the average of the venues' own XMR/BTC prices, with its own checks (the same rules). A venue without a dollar price, or left out of the dollar price, still counts here. It is never converted from dollars; when no venue has a BTC price, none is shown.
 - **Source lines and gap history:** each source's median price per UTC hour is archived (`xmr_hourly_sources`, from Dec 3 2026; Bisq only from the site's own node). The archive also gives the hourly gap between the highest and lowest included source (same 5% check as the live price). It is not shown on the chart. Endpoint `/sources/history`.
-- **Chart history:** daily bars from 2016 through November 30, 2026 come from Bisq's public trade history (converted with Bisq's own BTC/USD trades) and are bundled permanently in `static/bisq-history.json` (SHA-256 verified, zero runtime dependency on `markets.bisq.network`). From December 3, 2026 each daily bar opens at the previous close and tracks the high, low and close of the live four-venue price (a reading more than 20% from that day's median counts only when it holds, meaning it is within 20% of the median of the readings up to 15 minutes either side, with at least 10 of them; closed days require ≥20 UTC hours of coverage). These bars are recorded live, one day at a time. No public archive of these offers is known, so this history could not be rebuilt later. The 4-hour bars start on December 3, 2026 and are built from saved hourly bars (`xmr_hourly_candles`). Up to December 11 only each source's median price per hour was kept, so those bars show less of the highs and lows.
+- **Chart history:** daily bars from 2016 through November 30, 2026 come from Bisq's public trade history (converted with Bisq's own BTC/USD trades) and are bundled permanently in `static/bisq-history.json` (SHA-256 verified, zero runtime dependency on `markets.bisq.network`). From December 3, 2026 each daily bar opens at the previous close and tracks the high, low and close of the live four-venue price (a reading more than 20% from that day's median counts only when it holds, meaning it is within 20% of the median of the readings up to 15 minutes either side, with at least 10 of them; closed days require ≥20 UTC hours of coverage). These bars are recorded live, one day at a time. No public archive of these offers is known, so this history could not be rebuilt later.
 
 ## Common questions
 
@@ -125,7 +125,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/`: interactive dashboard
 - `/lite` (`/lite/{30d,90d,1y,all}`, `/lite/btc/{30d,90d,1y,all}`): server-rendered no-JS SVG view for Tor Browser "Safest" mode
 - `/quotes`: current venue quotes, reference, and spread / open-offer depth summary
-- `/candles?unit=usd|btc`: daily candles; `/candles?tf=4h&unit=usd|btc`: 4-hour candles
+- `/candles?unit=usd|btc`: daily candles
 - `/health`: process and polling metadata
 - `/api/v1/price`: public price feed, the averaged price only (USD, BTC, source names, time)
 - `/embed` (`?unit=usd|btc&tf=1d|1w|1m|3m|1y&style=bars|candles`): chart that other sites may embed

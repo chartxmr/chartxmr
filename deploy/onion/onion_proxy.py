@@ -109,8 +109,6 @@ def canonical_target(raw_target: str) -> tuple[str, float] | None:
     if path == "/candles":
         unit = (qs.get("unit") or ["usd"])[0].lower()
         unit = unit if unit in ("usd", "btc") else "usd"
-        if qs.get("tf") == ["4h"]:
-            return "/candles?tf=4h" + ("&unit=btc" if unit == "btc" else ""), ttl
         return f"/candles?limit=10000&unit={unit}", ttl
     if path in ("/api/v1/price", "/embed") and qs.get("accept_terms") == ["yes"]:
         # The embed page's own options, in one fixed order, so there are few cache keys.

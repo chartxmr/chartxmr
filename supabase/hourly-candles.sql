@@ -1,6 +1,6 @@
 -- ChartXMR: permanent hourly bars of the combined price (USD and BTC)
 -- Paste into Supabase -> SQL Editor -> Run. Safe to run more than once. Existing tables are only read.
--- The 4H chart is built from these. The site adds every new hour by itself.
+-- An archive: the chart does not show these. The site adds every new hour by itself.
 --  * Hours that still have raw readings get full open, high, low and close (a reading more than 20% from its day's median is left out).
 --  * Older hours, back to December 3, 2026, use the average of each source's median price for that hour (sources within 5% of the middle one).
 -- If Supabase offers to enable RLS, choose to run without it: that is about the temporary tables, and this script locks the one that stays.
