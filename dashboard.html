@@ -1162,8 +1162,8 @@ function redrawDrawings(){if(!ctx||!overlay||!series||!chart)return;repaintZones
     ctx.beginPath();ctx.moveTo(Math.round(x)+.5,0);ctx.lineTo(Math.round(x)+.5,ph);ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(pw,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);
     ctx.restore();
     if(pt){axisTag(fmtP(pt.p),pw,y,'#2a2a2a');ctx.font='10.5px "Geist",system-ui';const dt=fmtDate(pt.t),w=ctx.measureText(dt).width+10;ctx.fillStyle='#2a2a2a';ctx.fillRect(Math.max(0,Math.min(pw-w,x-w/2)),ph,w,18);ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(dt,Math.max(0,Math.min(pw-w,x-w/2))+5,ph+9)}
-    const key=/Mac/i.test(navigator.platform||'')?'Cmd':'Ctrl',lock=touch?'':' · hold '+key+' to lock onto a wick',first=!draft;
-    const msg=mode==='channel'?'':mode==='measure'?(touch?(first?'Tap point A, or drag to aim, then tap':'Tap point B'):(first?'Click point A'+lock:'Click point B')):(touch?(first?'Tap the first edge, or drag to aim, then tap':'Tap the second edge'):(first?'Click the first edge'+lock:'Move to set the thickness, then click'));
+    const first=!draft;
+    const msg=mode==='channel'?'':mode==='measure'?(touch?(first?'Tap point A, or drag to aim, then tap':'Tap point B'):(first?'Click point A':'Click point B')):(touch?(first?'Tap the first edge, or drag to aim, then tap':'Tap the second edge'):(first?'Click the first edge':'Move to set the thickness, then click'));
     if(msg)tag(msg,pw/2,Math.max(14,ph-16),'center')}}
 function drawTick(){if(chart&&series){let key='';try{const r=chart.timeScale().getVisibleLogicalRange(),ref=livePrice||100;key=[r?r.from.toFixed(3):'',r?r.to.toFixed(3):'',Math.round((series.priceToCoordinate(ref)||0)*10),Math.round((series.priceToCoordinate(ref*1.5)||0)*10),overlay?overlay.clientWidth:0,overlay?overlay.clientHeight:0,paneWidth()].join(',')}catch(e){}
   if(dirty||key!==drawKey){drawKey=key;dirty=false;redrawDrawings()}}requestAnimationFrame(drawTick)}
