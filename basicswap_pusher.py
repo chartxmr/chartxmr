@@ -76,6 +76,7 @@ def _enabled(name: str) -> bool:
 
 INGEST_URL = _env("INGEST_URL") or _env("XMR_INGEST_URL")
 INGEST_KEY = _env("BASICSWAP_INGEST_KEY") or _env("XMR_INGEST_KEY")
+HAVENO_INGEST_KEY = _env("HAVENO_INGEST_KEY")  # optional; used only for the Haveno address
 BASICSWAP_URL = _env("BASICSWAP_URL", DEFAULT_BASICSWAP_URL) or DEFAULT_BASICSWAP_URL
 BASICSWAP_ENABLED = _enabled("BASICSWAP_ENABLED")
 EIGENWALLET_URL = _env("EIGENWALLET_URL", DEFAULT_EIGENWALLET_URL) or DEFAULT_EIGENWALLET_URL
@@ -231,7 +232,8 @@ def book_liquidity(levels: list[tuple[str, float, float]], mid: float | None, ba
 
 
 # XMR in each BUCKET_STEP_PCT slice of distance from this book's middle, out to BUCKET_COUNT slices, per side. Index 0 holds offers 0-0.25% from the
-# middle, index 1 0.25-0.5%, and so on; offers further out are not counted here. Also each side's best price as an offset from the middle (offers >=
+# middle, index 1 0.25-0.5%, and so on; offers further out are not counted here. bid_over_buckets and ask_over_buckets hold buys above the middle and
+# sells below it, so an overlapping offer keeps its real place. Also each side's best price as an offset from the middle (offers >=
 # MIN_OFFER_XMR when at least two exist on that side, else all). Only these totals are sent, never single offers. No price math.
 BUCKET_STEP_PCT = 0.25
 BUCKET_COUNT = 48
@@ -240,6 +242,8 @@ BUCKET_COUNT = 48
 def depth_buckets(levels: list[tuple[str, float, float]], mid: float) -> dict[str, Any]:
     bid = [0.0] * BUCKET_COUNT
     ask = [0.0] * BUCKET_COUNT
+    bid_over = [0.0] * BUCKET_COUNT
+    ask_over = [0.0] * BUCKET_COUNT
     best: dict[str, list[float]] = {"buy": [], "sell": []}
     big: dict[str, list[float]] = {"buy": [], "sell": []}
     for side, price, amount in levels:
@@ -248,13 +252,19 @@ def depth_buckets(levels: list[tuple[str, float, float]], mid: float) -> dict[st
         off = price / mid - 1
         i = int(abs(off) * 100 / BUCKET_STEP_PCT)
         if i < BUCKET_COUNT:
-            (bid if side == "buy" else ask)[i] += amount
+            if side == "buy":
+                (bid_over if off > 0 else bid)[i] += amount
+            else:
+                (ask_over if off < 0 else ask)[i] += amount
         best[side].append(off)
         if amount >= MIN_OFFER_XMR:
             big[side].append(off)
     out: dict[str, Any] = {"bucket_step_pct": BUCKET_STEP_PCT,
                            "bid_buckets": [round(v, 4) for v in bid],
                            "ask_buckets": [round(v, 4) for v in ask]}
+    for key, row in (("bid_over_buckets", bid_over), ("ask_over_buckets", ask_over)):
+        if any(row):
+            out[key] = [round(v, 4) for v in row]
     for side, key, pick in (("buy", "best_bid_off", max), ("sell", "best_ask_off", min)):
         pool = big[side] if len(big[side]) >= 2 else best[side]
         if pool:
@@ -264,7 +274,7 @@ def depth_buckets(levels: list[tuple[str, float, float]], mid: float) -> dict[st
 
 def merge_depth(combined: dict[str, Any], liq: dict[str, Any]) -> None:
     """Add one book's buckets into a combined summary (same middle-relative slices)."""
-    for k in ("bid_buckets", "ask_buckets"):
+    for k in ("bid_buckets", "ask_buckets", "bid_over_buckets", "ask_over_buckets"):
         v = liq.get(k)
         if isinstance(v, list) and len(v) == BUCKET_COUNT:
             cur = combined.get(k) or [0.0] * BUCKET_COUNT
@@ -673,7 +683,8 @@ def _post_ingest(client: httpx.Client, endpoint: str, snapshot: Any, headers: di
 
 
 def post_snapshot(client: httpx.Client, endpoint: str, snapshot: Any, label: str, detail: str) -> bool:
-    headers = {"Authorization": f"Bearer {INGEST_KEY}", "X-API-Key": INGEST_KEY}
+    key = HAVENO_INGEST_KEY if endpoint.endswith(HAVENO_INGEST_PATH) and HAVENO_INGEST_KEY else INGEST_KEY
+    headers = {"Authorization": f"Bearer {key}", "X-API-Key": key}
     try:
         response = _post_ingest(client, endpoint, snapshot, headers)
     except Exception as exc:

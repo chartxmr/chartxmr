@@ -768,3 +768,15 @@ def test_small_honest_offers_still_count():
     assert bp.book_rule([(350, 2), (375, .3)], [(385, 2), (386, 2)])[0] == 380
     b = hb.book_midpoint([("buy", 370, .05), ("buy", 372, .06), ("sell", 385, 2), ("sell", 386, 2)])
     assert b["bid"] == 372 and b["bid_count"] == 2  # only tiny ones on this side: they are all there is
+
+
+def test_overlapping_offer_keeps_its_real_place_in_the_pool():
+    # A buy at 408 and a sell at 392.4 around a middle of 400, with the price at 410.
+    liq = app.clean_liquidity(bp.book_liquidity([("buy", 408.0, 1.0), ("sell", 392.4, 2.0)], 400.0, "x"))
+    view = app.depth_view([{"provider": "Bisq", "price": 400.0}], [{"provider": "Bisq", "extra": {"liquidity": liq}}], 410.0)
+    rows = view["venues"]["Bisq"]
+    assert rows["bid"][0] == 1.0 and sum(rows["bid"]) == 1.0  # about 0.5% away, not 4.5%
+    assert rows["ask"][8] == 2.0 and sum(rows["ask"]) == 2.0  # about 4.4% away
+    two = bp.merge_liquidity([bp.book_liquidity([("buy", 408.0, 1.0)], 400.0, "x")] * 2)
+    assert sum(two["bid_over_buckets"]) == 2.0 and sum(two["bid_buckets"]) == 0
+    assert "bid_over_buckets" not in bp.depth_buckets([("buy", 399.0, 1.0), ("sell", 401.0, 1.0)], 400.0)

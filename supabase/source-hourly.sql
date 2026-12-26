@@ -10,7 +10,7 @@ begin;
 
 create table if not exists public.xmr_hourly_sources (
   hour timestamptz not null,
-  source text not null check (source in ('Bisq','Haveno','BasicSwap','Eigenwallet')),
+  source text not null check (source in ('Bisq','Haveno','BasicSwap','Eigenwallet','THORChain','Serai','Morphit')),
   price_usd numeric(30,10) check (price_usd > 0),
   price_btc numeric(30,16) check (price_btc > 0),
   readings integer not null default 0,

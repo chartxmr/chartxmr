@@ -114,3 +114,37 @@ def test_tor_gateway_serves_a_limited_number_at_once(monkeypatch):
     server.shutdown()
     server.server_close()
     assert got[-1] == b"ok"
+
+
+def test_sender_uses_the_separate_haveno_key_only_for_haveno(monkeypatch):
+    import basicswap_pusher as bp
+    sent = []
+
+    class Answer:
+        status_code = 200
+
+    monkeypatch.setattr(bp, "_post_ingest", lambda client, url, body, headers: sent.append((url, headers["X-API-Key"])) or Answer())
+    monkeypatch.setattr(bp, "INGEST_KEY", "main")
+    monkeypatch.setattr(bp, "HAVENO_INGEST_KEY", "second")
+    for path in (bp.HAVENO_INGEST_PATH, bp.BISQ_INGEST_PATH):
+        bp.post_snapshot(None, "https://example.org" + path, {}, "x", "y")
+    monkeypatch.setattr(bp, "HAVENO_INGEST_KEY", "")
+    bp.post_snapshot(None, "https://example.org" + bp.HAVENO_INGEST_PATH, {}, "x", "y")
+    assert [k for _, k in sent] == ["second", "main", "main"]
+
+
+def test_saved_readings_are_fetched_together(monkeypatch):
+    import asyncio
+    running = {"now": 0, "most": 0}
+
+    async def slow():
+        running["now"] += 1
+        running["most"] = max(running["most"], running["now"])
+        await asyncio.sleep(.02)
+        running["now"] -= 1
+
+    for name in ("basic_swap", "eigenwallet", "haveno", "bisq"):
+        monkeypatch.setattr(app, "supabase_latest_" + name, slow)
+    a = app.Aggregator()
+    asyncio.run(asyncio.wait_for(a.refresh(), 60))
+    assert running["most"] == 4

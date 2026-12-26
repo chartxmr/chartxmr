@@ -50,12 +50,13 @@ def clean_liquidity(value):
   v=positive_number(value.get(k))
   if v is not None and v<1e7:out[k]=round(v,4)
  if out:
-  for k in ("bid_buckets","ask_buckets"):
+  for k in ("bid_buckets","ask_buckets","bid_over_buckets","ask_over_buckets"):
    v=value.get(k)
    if isinstance(v,list) and 0<len(v)<=DEPTH_SOURCE_BUCKETS and all(isinstance(x,(int,float)) and not isinstance(x,bool) and math.isfinite(x) and 0<=x<1e7 for x in v):out[k]=[round(float(x),4) for x in v]
   step=value.get("bucket_step_pct")
   if isinstance(step,(int,float)) and not isinstance(step,bool) and 0<step<=2 and ("bid_buckets" in out or "ask_buckets" in out):out["bucket_step_pct"]=float(step)
-  else:out.pop("bid_buckets",None);out.pop("ask_buckets",None)
+  else:
+   for k in ("bid_buckets","ask_buckets","bid_over_buckets","ask_over_buckets"):out.pop(k,None)
   for k in ("best_bid_off","best_ask_off"):
    v=value.get(k)
    if isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and abs(v)<0.5:out[k]=round(float(v),6)
@@ -92,7 +93,7 @@ def depth_view(contributors,quotes,reference):
  venues={}
  for name,price,liq,step in books:
   side_rows={"bid":[0.0]*rows,"ask":[0.0]*rows}
-  for side,key,sign in (("bid","bid_buckets",-1),("ask","ask_buckets",1)):
+  for side,key,sign in (("bid","bid_buckets",-1),("bid","bid_over_buckets",1),("ask","ask_buckets",1),("ask","ask_over_buckets",-1)):
    for i,x in enumerate(liq.get(key) or []):
     if not x:continue
     at=price*(1+sign*(i+0.5)*step/100)
@@ -1437,20 +1438,24 @@ class Aggregator:
   # authoritative quote for its venue: the matching serverless adapter is not
   # run at all, so /quotes can never show a failed adapter row next to a live
   # Pi bridge row for the same provider.
+  # Readings that need a second look are fetched from Supabase together, not one after another.
   bridges={}
-  for provider,attr,loader in (
-   ("BasicSwap","pi_basicswap",supabase_latest_basic_swap),
-   ("Eigenwallet","pi_eigenwallet",supabase_latest_eigenwallet),
-   ("Haveno","pi_haveno",supabase_latest_haveno),
-   ("Bisq","pi_bisq",supabase_latest_bisq),
-  ):
+  async def newest(provider,attr,loader):
    record=fresh_bridge_record(getattr(self,attr))
    if record is None or record_age(record)>BRIDGE_MEMORY_TRUST_SECONDS:
     try:stored=await loader()
     except Exception as e:print(provider+" Supabase recovery failure:",repr(e));stored=None
     if stored and (record is None or record_age(stored)<record_age(record)):record=stored
+    held=fresh_bridge_record(getattr(self,attr))  # one may have arrived meanwhile
+    if held and (record is None or record_age(held)<record_age(record)):record=held
     if record:setattr(self,attr,record)
-   record=fresh_bridge_record(record)
+   return provider,fresh_bridge_record(record)
+  for provider,record in await asyncio.gather(
+   newest("BasicSwap","pi_basicswap",supabase_latest_basic_swap),
+   newest("Eigenwallet","pi_eigenwallet",supabase_latest_eigenwallet),
+   newest("Haveno","pi_haveno",supabase_latest_haveno),
+   newest("Bisq","pi_bisq",supabase_latest_bisq),
+  ):
    # A Bisq record pushed from its frozen public feed is not current data.
    if record and provider=="Bisq" and (BISQ_PAUSED or not bisq_from_own_node(record)):record=None  # own node only
    if record:bridges[provider]=record
@@ -2115,8 +2120,8 @@ async def price_feed(request:Request):
 @app.api_route("/embed",methods=["GET","HEAD"],response_class=HTMLResponse)
 async def embed_page():
  # No frame-ancestors rule at all: "*" would still refuse apps that load pages from their own scheme.
- html=(PAGES_DIR/"embed.html").read_text()
- return HTMLResponse(html,headers={"Content-Security-Policy":page_csp(html).replace("frame-ancestors 'none'; ",""),"Cache-Control":"public, max-age=300"+CDN_DAY})
+ html,csp=built_page("embed.html",lambda:(PAGES_DIR/"embed.html").read_text())
+ return HTMLResponse(html,headers={"Content-Security-Policy":csp.replace("frame-ancestors 'none'; ",""),"Cache-Control":"public, max-age=300"+CDN_DAY})
 @app.get("/api-terms",response_class=HTMLResponse)
 async def api_terms():return _page("api-terms.html")
 @app.get("/developers",response_class=HTMLResponse)

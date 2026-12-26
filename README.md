@@ -136,7 +136,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 `/api/v1/price` and `/embed` are open to other sites and apps under the API Terms. The other read endpoints exist to run this site's chart and are not offered as a public data feed.
 
 ## Configuration
-Cloud (Vercel environment): `BASICSWAP_INGEST_KEY` (long random secret), optional `HAVENO_INGEST_KEY` (a second secret: once set, `/api/ingest/haveno` takes only that one, so the machine that sends Haveno can't send any other source; put the same value in that machine's `BASICSWAP_INGEST_KEY`), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, and optional `ONION_URL` (emits `Onion-Location` on HTML pages for Tor Browser). See [.env.example](.env.example).
+Cloud (Vercel environment): `BASICSWAP_INGEST_KEY` (long random secret), optional `HAVENO_INGEST_KEY` (a second secret: once set, `/api/ingest/haveno` takes only that one, so the machine that sends Haveno can't send any other source; put the same value in that machine's `HAVENO_INGEST_KEY`, or in its `BASICSWAP_INGEST_KEY` if Haveno is all it sends), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, and optional `ONION_URL` (emits `Onion-Location` on HTML pages for Tor Browser). See [.env.example](.env.example).
 
 Pi: `INGEST_URL` and the same `BASICSWAP_INGEST_KEY`, plus `HAVENO_GRPC` / `HAVENO_API_PASSWORD` for the Haveno daemon and `POLL_INTERVAL_SECONDS`. Keep keys in root-only environment files, never in the repository. Never expose the local BasicSwap or Haveno API ports publicly. More detail is in [BASICSWAP_PUSHER.md](BASICSWAP_PUSHER.md) and the scripts in `deploy/`.
 
