@@ -75,6 +75,31 @@ def pool_progress(rec: Any) -> dict[str, Any] | None:
     return {"xmr": xmr, "min_xmr": least, "state": state}
 
 
+SLICE_PCT, SLICES = 0.25, 48  # the same slices the other sources send
+
+
+def pool_liquidity(xmr: Any) -> dict[str, Any] | None:
+    """How much XMR the pool trades before its price has moved a given distance, in the shape other sources send. Display only.
+
+    A pool of two coins keeps their product the same, so holding X at its current price it holds X/sqrt(1+d) once the price is d higher and
+    X/sqrt(1-d) once it is d lower. The differences are the XMR sold and bought on the way. Swap fees are not included, as for other sources.
+    """
+    x = _num(xmr)
+    if x is None or x <= 0:
+        return None
+    step = SLICE_PCT / 100
+
+    def held(d: float) -> float:
+        return x / (1 + d) ** 0.5
+
+    ask = [held(i * step) - held((i + 1) * step) for i in range(SLICES)]
+    bid = [held(-(i + 1) * step) - held(-i * step) for i in range(SLICES)]
+    near = int(round(5 / SLICE_PCT))
+    a5, b5 = round(sum(ask[:near]), 4), round(sum(bid[:near]), 4)
+    return {"ask_xmr": a5, "bid_xmr": b5, "ask_xmr_5pct": a5, "bid_xmr_5pct": b5, "bucket_step_pct": SLICE_PCT,
+            "ask_buckets": [round(v, 4) for v in ask], "bid_buckets": [round(v, 4) for v in bid], "basis": "trading pool"}
+
+
 def btc_per_xmr(xmr_pool: Any, btc_pool: Any) -> float | None:
     """XMR/BTC from the two pools' RUNE ratios. None when either pool is unusable."""
     if not isinstance(xmr_pool, dict) or not isinstance(btc_pool, dict):

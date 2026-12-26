@@ -15,13 +15,14 @@ VENUES = {
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 
 
-def rows(on="()=>true", venues=VENUES):
+def rows(on="()=>true", venues=VENUES, reference=400):
     page = PAGE.read_text()
     code = "\n".join([
         re.search(r"const xmrAmt=.*?;\n", page).group(0),
+        "const DU={btc:false,f:1},fmtUsd=v=>'$'+Number(v).toFixed(2);",
         re.search(r"function depthSums\(.*?(?=function depthReadout)", page, re.S).group(0)])
     js = code + f"""
-const DEPTH_ST={{row:null}},esc=x=>String(x),d={json.dumps({"row_pct": .5, "max_pct": 2, "venues": venues})};
+const DEPTH_ST={{row:null}},esc=x=>String(x),d={json.dumps({"row_pct": .5, "max_pct": 2, "reference": reference, "venues": venues})};
 console.log(depthBars(d,['Bisq','Eigenwallet'],{on},4,'$1.00','Price'))"""
     html = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
     out = []
@@ -31,13 +32,13 @@ console.log(depthBars(d,['Bisq','Eigenwallet'],{on},4,'$1.00','Price'))"""
         amounts = re.findall(r'class="mn(?: r)?">([^<]*(?:<0\.1)?)', row)
         out.append({"buy": width(buy), "sell": width(sell), "amounts": amounts,
                     "gray": [float(x) for x in re.findall(r'class="m" style="flex-grow:([\d.]+)', row)],
-                    "at": re.search(r'class="md">([^<]+)<', row)[1]})
+                    "at": re.findall(r"<i>([^<]+)</i>", row)})
     return out
 
 
 def test_bar_length_matches_the_xmr_listed():
     got = rows()
-    assert [r["at"] for r in got] == ["0.5%", "1.0%", "1.5%", "2.0%"]
+    assert [r["at"] for r in got] == [["$398", "$402"], ["$396", "$404"], ["$394", "$406"], ["$392", "$408"]]
     assert got[2]["sell"] == 100 and got[2]["buy"] == 50  # 1,000 XMR for sale, 500 wanted
     assert got[0]["buy"] == 3 and got[0]["sell"] == 1
     assert got[1]["buy"] == got[1]["sell"] == 0
@@ -58,3 +59,7 @@ def test_a_source_keeps_its_length_when_shown_alone():
 def test_no_offers_draws_no_bars():
     empty = {n: {"bid": [0] * 4, "ask": [0] * 4, "up_to": v["up_to"]} for n, v in VENUES.items()}
     assert all(r["buy"] == r["sell"] == 0 and r["amounts"] == ["0", "0"] for r in rows(venues=empty))
+
+
+def test_prices_show_cents_when_rows_are_under_a_dollar_apart():
+    assert rows(reference=100)[0]["at"] == ["$99.50", "$100.50"]

@@ -150,3 +150,21 @@ def test_pool_progress_from_no_pool_to_counting(monkeypatch):
     clock["t"] += 700
     asyncio.run(a.fetch())
     assert a.pool is None
+
+
+def test_pool_liquidity_matches_the_pool_formula():
+    # A pool of 1,000 XMR priced at p: buying until the price is 5% higher takes 1000 * (1 - 1/sqrt(1.05)).
+    liq = tw.pool_liquidity(1000)
+    assert abs(liq["ask_xmr_5pct"] - 1000 * (1 - 1.05 ** -0.5)) < 0.001
+    assert abs(liq["bid_xmr_5pct"] - 1000 * (0.95 ** -0.5 - 1)) < 0.001
+    assert len(liq["ask_buckets"]) == len(liq["bid_buckets"]) == 48 and min(liq["ask_buckets"] + liq["bid_buckets"]) > 0
+    assert tw.pool_liquidity(0) is None and tw.pool_liquidity("x") is None and tw.pool_liquidity(None) is None
+
+
+def test_pool_liquidity_reaches_market_depth():
+    import app
+    liq = app.clean_liquidity(tw.pool_liquidity(1000))
+    view = app.depth_view([{"provider": "THORChain", "price": 400.0}], [{"provider": "THORChain", "extra": {"liquidity": liq}}], 400.0)
+    v = view["venues"]["THORChain"]
+    assert v["pool"] is True and v["up_to"] is False
+    assert abs(sum(v["ask"]) - liq["ask_xmr_5pct"]) < 0.01 and abs(sum(v["bid"]) - liq["bid_xmr_5pct"]) < 0.01

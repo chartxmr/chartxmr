@@ -66,8 +66,8 @@ def clean_liquidity(value):
 # Each source's summary carries XMR per 0.25% slice of distance from that source's own middle (bid/ask_buckets). The site lines them up against one
 # centre price: a slice centred d% from a source priced p sits at p*(1-+d) and is counted in the DEPTH_ROW_PCT row of its distance from the centre, out
 # to DEPTH_MAX_PCT. Only sources in the price are shown. Display only: nothing here feeds the price. The centre is the price itself, so the
-# Market depth and the chart show one number. The price is an average, so a source's cheapest sell offer can be below it (or its best buy above it); the
-# distance counts the same on both sides.
+# Market depth and the chart show one number. The price is an average, so a source's cheapest sell offer can be below it (or its best buy above it).
+# Those are better than any price in the first row and are counted there, so the price shown beside every row holds.
 DEPTH_SOURCE_BUCKETS=60
 DEPTH_ROW_PCT=0.5
 DEPTH_MAX_PCT=5.0
@@ -97,10 +97,12 @@ def depth_view(contributors,quotes,reference):
    for i,x in enumerate(liq.get(key) or []):
     if not x:continue
     at=price*(1+sign*(i+0.5)*step/100)
-    r=int(abs(at/centre-1)*100/DEPTH_ROW_PCT)
-    if r<rows:side_rows[side][r]+=float(x)
+    away=(at/centre-1)*100
+    if abs(away)>=DEPTH_MAX_PCT:continue
+    side_rows[side][max(0,int((away if side=="ask" else -away)/DEPTH_ROW_PCT))]+=float(x)
   upto="max swap" in str(liq.get("basis") or "")
   venues[name]={"bid":[round(v,4) for v in side_rows["bid"]],"ask":[round(v,4) for v in side_rows["ask"]],"up_to":upto}
+  if liq.get("basis")=="trading pool":venues[name]["pool"]=True
   la=positive_number(liq.get("largest_ask_xmr"))
   if la:venues[name]["largest_ask"]=round(la,4)
  return {"row_pct":DEPTH_ROW_PCT,"max_pct":DEPTH_MAX_PCT,"reference":round(float(reference),4),"centre":round(centre,4),"centre_basis":"price","venues":venues,"best_bid":best_bid,"best_ask":best_ask}
@@ -1329,7 +1331,7 @@ class ThorChain(Adapter):
   r=self.cache or {}
   b=positive_number(r.get("btc_per_xmr"))
   if not r.get("usable") or not b:return []
-  return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","read_at":read_at(self.at),"pool_xmr":r.get("xmr_depth"),"price_basis":"pool ratio (RUNE per XMR ÷ RUNE per BTC)"})]
+  return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","read_at":read_at(self.at),"pool_xmr":r.get("xmr_depth"),"liquidity":clean_liquidity(_tw.pool_liquidity(r.get("xmr_depth"))),"price_basis":"pool ratio (RUNE per XMR ÷ RUNE per BTC)"})]
 def pool_xmr_text(pool):
  # Rounded down, so a pool never reads as full before it is.
  x=pool["xmr"];return f"{int(x):,}" if x>=10 else f"{int(x*10)/10:.1f}" if x>=.1 else "less than 0.1"
@@ -2698,7 +2700,7 @@ def _render_lite(q,candles,unit,rng):
     mk=dv.get("makers") or 0
     meta_bits.append("stated max swap size · sell-only"+(f" · {mk} makers" if mk else ""))
    else:
-    if (bt+at)>0:meta_bits.append(f"{fmt_xmr(bt+at)} XMR in open offers")
+    if (bt+at)>0:meta_bits.append("what its pool can trade before its price moves 5%" if dprov=="THORChain" else f"{fmt_xmr(bt+at)} XMR in open offers")
     oc=(dv.get("bid_offers") or 0)+(dv.get("ask_offers") or 0)
     if oc>0:meta_bits.append(f"{oc} offers")
     tsp=dv.get("top_spread_pct")
