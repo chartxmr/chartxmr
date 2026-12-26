@@ -67,8 +67,7 @@ def clean_liquidity(value):
 # centre price: a slice centred d% from a source priced p sits at p*(1-+d) and is counted in the DEPTH_ROW_PCT row of its distance from the centre, out
 # to DEPTH_MAX_PCT. Only sources in the price are shown. Display only: nothing here feeds the price. The centre is the price itself, so the
 # Market depth and the chart show one number. The price is an average, so a source's cheapest sell offer can be below it (or its best buy above it).
-# In the bid/ask rows those are better than any price in the first row and are counted there. "levels" keeps every slice at its own price, as
-# [distance from the centre, XMR]; the page groups them by price.
+# Those are better than any price in the first row and are counted there, so the price shown beside every row holds.
 DEPTH_SOURCE_BUCKETS=60
 DEPTH_ROW_PCT=0.5
 DEPTH_MAX_PCT=5.0
@@ -93,17 +92,16 @@ def depth_view(contributors,quotes,reference):
  centre=float(reference)
  venues={}
  for name,price,liq,step in books:
-  side_rows={"bid":[0.0]*rows,"ask":[0.0]*rows};levels={"bid":[],"ask":[]}
+  side_rows={"bid":[0.0]*rows,"ask":[0.0]*rows}
   for side,key,sign in (("bid","bid_buckets",-1),("bid","bid_over_buckets",1),("ask","ask_buckets",1),("ask","ask_over_buckets",-1)):
    for i,x in enumerate(liq.get(key) or []):
     if not x:continue
     at=price*(1+sign*(i+0.5)*step/100)
     away=(at/centre-1)*100
     if abs(away)>=DEPTH_MAX_PCT:continue
-    levels[side].append([round(at/centre-1,5),round(float(x),2)])
     side_rows[side][max(0,int((away if side=="ask" else -away)/DEPTH_ROW_PCT))]+=float(x)
   upto="max swap" in str(liq.get("basis") or "")
-  venues[name]={"bid":[round(v,4) for v in side_rows["bid"]],"ask":[round(v,4) for v in side_rows["ask"]],"levels":levels,"up_to":upto}
+  venues[name]={"bid":[round(v,4) for v in side_rows["bid"]],"ask":[round(v,4) for v in side_rows["ask"]],"up_to":upto}
   if liq.get("basis")=="trading pool":venues[name]["pool"]=True
   la=positive_number(liq.get("largest_ask_xmr"))
   if la:venues[name]["largest_ask"]=round(la,4)
