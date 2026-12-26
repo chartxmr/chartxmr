@@ -1681,8 +1681,10 @@ function renderSrcMenu(q){
     if(left.has(n))return `<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">Outlier</span></div>`;
     return anyIn?`<div class="srow out"><span>${esc(SRCN(n))}</span><span class="num st">${isPaused(n)?(PAUSE_LABEL[n]||"Paused"):"Waiting"}</span></div>`:"";}).sort((a,b)=>a.includes("srow out")-b.includes("srow out")).join("");
   const notes=order.filter(n=>anyIn&&!by[n]&&!left.has(n)&&isPaused(n)&&PAUSE_NOTES[n]).map(n=>`<div class="snote">${esc(PAUSE_NOTES[n])}</div>`).join("");
-  // THORChain is listed as "coming soon" until its pool qualifies; then the row above shows its price.
-  const soon=rows&&!order.includes("THORChain")?`<div class="srow out"><span>THORChain</span><span class="num st">Coming soon</span></div>`:"";
+  // THORChain: "Coming soon" until it has an XMR pool, then how full that pool is ("42 / 100 XMR", rounded down) until its price counts in the row above.
+  const tp=q&&q.thorchain_pool,tx=tp?Number(tp.xmr):NaN,full=v=>v>=10?Math.floor(v).toLocaleString("en-US"):v>=.1?(Math.floor(v*10)/10).toFixed(1):"<0.1";
+  const thor=tx>=0?(tp.state==="filling"?full(tx)+" / "+Number(tp.min_xmr).toLocaleString("en-US")+" XMR":tp.state==="halted"?"Trading halted":tp.state==="closed"?"Not open yet":"Waiting"):((q&&q.quotes)||[]).some(x=>x&&x.provider==="THORChain")?"Waiting":"Coming soon";
+  const soon=rows&&!order.includes("THORChain")?`<div class="srow out"><span>THORChain</span><span class="num st">${esc(thor)}</span></div>`:"";
   const old={},u=showBtc?"btc":"usd";if(m.dataset.unit===u)m.querySelectorAll(".srow[data-v]").forEach(r=>{old[r.dataset.src]=Number(r.dataset.v)});
   m.innerHTML=rows+soon+(rows?notes:"");m.dataset.unit=u;srcAges();
   // A source whose price changed gets the same brief tint as the main price.

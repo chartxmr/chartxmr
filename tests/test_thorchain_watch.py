@@ -106,3 +106,47 @@ def test_halted_or_unknown_trading_keeps_the_pool_out():
         assert r["usable"] is False and "btc_per_xmr" not in r, bad
     assert _live(_R(500))["usable"] is False
     assert _live(RuntimeError("down"))["usable"] is False
+
+
+def test_pool_progress_from_no_pool_to_counting(monkeypatch):
+    import app
+    halted = [{"chain": "XMR", "halted": True}, {"chain": "BTC", "halted": False}]
+    opened = [{"chain": "XMR", "halted": False}, {"chain": "BTC", "halted": False}]
+
+    def read(xmr_pool, inbound=opened, node_up=True):
+        c = _Multi({"https://b/thorchain/pool/BTC.BTC": _R(200, btcpool()) if node_up else RuntimeError("x"),
+                    "https://b/thorchain/pool/XMR.XMR": xmr_pool, "https://b/thorchain/inbound_addresses": _R(200, inbound)})
+        return asyncio.run(tw.fetch_price(c, ["https://b"], "XMR.XMR", 100))
+
+    staged = dict(pool(xmr=42.7, rune=213500), status="Staged")
+    steps = [(_R(400), opened, None), (_R(200, staged), opened, (42.7, "filling")),
+             (_R(200, pool(xmr=99.96, rune=499800)), opened, (99.96, "filling")),
+             (_R(200, dict(staged, balance_asset=str(120 * 10**8))), opened, (120.0, "closed")),
+             (_R(200, pool(xmr=120, rune=600000)), halted, (120.0, "halted")),
+             (_R(200, pool(xmr=120, rune=600000)), opened, None)]
+    for answer, inbound, want in steps:
+        got = tw.pool_progress(read(answer, inbound))
+        assert (got and (got["xmr"], got["state"])) == want
+    assert app.pool_xmr_text({"xmr": 99.96}) == "99" and app.pool_xmr_text({"xmr": 1.27}) == "1.2"
+
+    # The adapter: the last size stands while no node answers, but not for more than 10 minutes.
+    answers = [read(_R(200, staged)), read(_R(200, staged), node_up=False)]
+    clock = {"t": 1000.0}
+
+    async def fetch(*a):
+        return answers[0] if clock["t"] < 1010 else answers[1]
+
+    monkeypatch.setattr(tw, "fetch_price", fetch)
+    monkeypatch.setattr("time.time", lambda: clock["t"])
+    a = app.ThorChain()
+    asyncio.run(a.fetch())
+    assert a.pool["xmr"] == 42.7
+    clock["t"] += 14
+    asyncio.run(a.fetch())
+    assert a.at == 1000.0  # not yet
+    clock["t"] += 1
+    asyncio.run(a.fetch())
+    assert a.at == 1015.0 and a.pool["xmr"] == 42.7
+    clock["t"] += 700
+    asyncio.run(a.fetch())
+    assert a.pool is None

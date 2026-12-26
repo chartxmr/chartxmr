@@ -1312,21 +1312,27 @@ def read_at(seconds):return datetime.fromtimestamp(seconds,timezone.utc).isoform
 SIDE_FETCH_LIMIT=10.0  # seconds for one THORChain or Morphit check in all, so slow nodes never hold up the price; the result is kept like any other
 class ThorChain(Adapter):
  # THORChain's XMR pool, read on the site's server. Adds nothing until the pool is Available and holds at least THORCHAIN_MIN_XMR (100); then one XMR/BTC
- # quote = pool RUNE-per-XMR / BTC pool RUNE-per-BTC. USD uses the shared BTC/USD rate; the usual 5% outlier check applies. Checked at most every 30 s.
+ # quote = pool RUNE-per-XMR / BTC pool RUNE-per-BTC. USD uses the shared BTC/USD rate; the usual 5% outlier check applies. Checked at most every 30 s,
+ # or every 15 s once there is a pool. "pool" is its size while it doesn't count yet; with no answer from a node the last one stands for 10 minutes.
  name="THORChain"
- def __init__(self):self.cache=None;self.at=0.0
+ def __init__(self):self.cache=None;self.at=0.0;self.pool=None;self.pool_at=0.0
  async def fetch(self):
   import time as _t,thorchain_watch as _tw
-  if self.cache is None or _t.time()-self.at>=30:
+  if self.cache is None or _t.time()-self.at>=(15 if self.cache.get("asset") else 30):
    urls=[u.strip() for u in str(s.thornode_url or "").split(",") if u.strip()]
    async with httpx.AsyncClient(timeout=httpx.Timeout(8.0,connect=3.0),follow_redirects=True,headers={"User-Agent":USER_AGENT}) as client:
     try:self.cache=await asyncio.wait_for(_tw.fetch_price(client,urls,s.thorchain_xmr_asset,s.thorchain_min_xmr),SIDE_FETCH_LIMIT)
     except asyncio.TimeoutError:self.cache={"usable":False,"why":"no answer in time"}
    self.at=_t.time()
+   if self.cache.get("node"):self.pool=_tw.pool_progress(self.cache);self.pool_at=self.at
+   elif self.at-self.pool_at>BRIDGE_FRESHNESS_SECONDS:self.pool=None
   r=self.cache or {}
   b=positive_number(r.get("btc_per_xmr"))
   if not r.get("usable") or not b:return []
   return [quote(self.name,"XMR/BTC",last=b,currency="BTC",extra={"btc_per_xmr":b,"native_pair":"XMR/BTC","read_at":read_at(self.at),"pool_xmr":r.get("xmr_depth"),"price_basis":"pool ratio (RUNE per XMR ÷ RUNE per BTC)"})]
+def pool_xmr_text(pool):
+ # Rounded down, so a pool never reads as full before it is.
+ x=pool["xmr"];return f"{int(x):,}" if x>=10 else f"{int(x*10)/10:.1f}" if x>=.1 else "less than 0.1"
 class Morphit(Adapter):
  # Morphit's public order book (morphit_watch.py). Only live fixed-price XMR orders count ("market +N%" orders follow exchange prices and are skipped);
  # used only with MORPHIT_MIN_OFFERS (3) of them. Off by default.
@@ -1677,7 +1683,7 @@ class Aggregator:
    except Exception:continue
    if latest is None or stamp>latest:latest=stamp
   price_btc=self.benchmark_btc  # never converted from dollars
-  return {"timestamp":self.last,"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and on order books offers <0.5 XMR when >=2 larger remain, and offers <0.1 XMR when any larger remains on that side); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 5% of each other (otherwise the one closer to the last rate they agreed on); with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
+  return {"timestamp":self.last,"thorchain_pool":next((a.pool for a in self.adapters if isinstance(a,ThorChain)),None),"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and on order books offers <0.5 XMR when >=2 larger remain, and offers <0.1 XMR when any larger remains on that side); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 5% of each other (otherwise the one closer to the last rate they agreed on); with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
 async def backfill():
  # Fallback /history series from the Bisq trade-history candles (no exchange prices).
  try:
@@ -2629,6 +2635,7 @@ def _render_lite(q,candles,unit,rng):
   status_txt=(f"Live · Updated {ago} ago") if not delayed else (f"Feed delayed · last update {ago} ago")
  n_src=len(b.get("sources") or [])
  thor_on=any(isinstance(x,dict) and x.get("provider")=="THORChain" for x in quotes)  # only once its pool qualifies
+ thor_pool=(q or {}).get("thorchain_pool")  # its size while it does not count yet
  morph_on=any(isinstance(x,dict) and x.get("provider")=="Morphit" for x in quotes)
  n_all=4+(1 if thor_on else 0)+(1 if morph_on else 0)
  thor_note=" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 100 XMR." if thor_on else ""
@@ -2661,6 +2668,9 @@ def _render_lite(q,candles,unit,rng):
   sub=" · ".join(x for x in (nat,sp_txt) if x)
   vrows.append(f'<tr><td><strong>{esc(src_name(prov))}</strong></td><td class="num">{esc(main_txt)}{f"<small>{esc(sub)}</small>" if sub else ""}</td></tr>')
  for prov in order:
+  if prov=="THORChain" and not thor_on and thor_pool:
+   what={"filling":f"Its pool holds {pool_xmr_text(thor_pool)} of the {thor_pool['min_xmr']:g} XMR needed to count.","halted":"Trading halted.","closed":"Swaps are not open yet."}.get(thor_pool["state"],"Not included right now.")
+   vrows.append(f'<tr class="off"><td><strong>THORChain</strong><small>{esc(what)}</small></td><td class="num">—</td></tr>');continue
   if prov in voted or (prov=="THORChain" and not thor_on) or (prov=="Morphit" and not morph_on):continue
   out_item=outliers_btc.get(prov) if (show_btc and prov in outliers_btc) else outliers.get(prov)
   if out_item:

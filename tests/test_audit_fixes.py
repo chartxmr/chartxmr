@@ -85,3 +85,11 @@ def test_lite_shows_price_by_source():
         assert all(n in table for n in ("BasicSwap", "Bisq", "Eigenwallet", "RetoSwap"))
         assert "THORChain" not in table and "Morphit" not in table
         assert "<strong>Haveno</strong>" not in html
+
+
+def test_lite_shows_how_full_the_thorchain_pool_is():
+    q = _quotes()
+    q["thorchain_pool"] = {"xmr": 42.7, "min_xmr": 100.0, "state": "filling"}
+    assert "Its pool holds 42 of the 100 XMR needed to count." in app._render_lite(q, [], "usd", "1y")
+    q["thorchain_pool"]["state"] = "halted"
+    assert "Trading halted." in app._render_lite(q, [], "usd", "1y")

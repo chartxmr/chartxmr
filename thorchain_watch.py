@@ -60,6 +60,21 @@ def parse_pool(data: Any, min_xmr: float) -> dict[str, Any]:
     return rec
 
 
+def pool_progress(rec: Any) -> dict[str, Any] | None:
+    """How far the XMR pool is from counting, for display. None while there is no pool, and once its price counts.
+
+    state "filling": below the minimum. "halted": trading is halted on a chain it needs.
+    "closed": big enough, but swaps are not open. "waiting": anything else that keeps its price out.
+    """
+    if not isinstance(rec, dict) or not rec.get("asset") or rec.get("usable") or rec.get("xmr_depth") is None:
+        return None
+    xmr, least = float(rec["xmr_depth"]), float(rec["min_xmr"])
+    why = str(rec.get("why") or "")
+    state = ("filling" if xmr < least else "closed" if not rec.get("live")
+             else "halted" if why.startswith("trading is halted") else "waiting")
+    return {"xmr": xmr, "min_xmr": least, "state": state}
+
+
 def btc_per_xmr(xmr_pool: Any, btc_pool: Any) -> float | None:
     """XMR/BTC from the two pools' RUNE ratios. None when either pool is unusable."""
     if not isinstance(xmr_pool, dict) or not isinstance(btc_pool, dict):
