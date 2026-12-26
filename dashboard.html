@@ -503,7 +503,7 @@ footer .disc:not(#_):not(#__){color:#bdbdbd}
 #priceBtn .plive i:not(#_){background:#3fae84}#priceBtn .plive.warn i:not(#_){background:#c9a227}#priceBtn .plive.idle i:not(#_){background:#5c616b}
 #depthRows:not(#_){font-variant-numeric:tabular-nums}
 #depthRows .fine:not(#_):not(#__){color:var(--pt2)}
-#depthRows .dfor:not(#_):not(#__){color:var(--pt2)}#depthRows .dfoot{position:sticky;bottom:var(--dbot,0px);z-index:2;background:var(--pbg);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px);display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 14px;margin-top:4px;padding-top:10px;border-top:1px solid var(--pline)}
+#depthRows .dfor:not(#_):not(#__){color:var(--pt2)}#depthRows .dfoot{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px);display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 14px;margin-top:4px;padding-top:10px;border-top:1px solid var(--pline)}
 #depthRows .dfoot .dread:not(#_):not(#__):not(#___){flex:1 1 200px;min-height:0;margin:0;padding:0;border:0;font-size:12.5px;line-height:1.5;color:var(--pt2)}
 #depthRows .dfoot .dread b:not(#_){color:var(--pt1)}
 #depthRows .dfoot .dread:not(#_):not(#__):not(#___):not(#____){flex:1 1 100%}
@@ -628,7 +628,7 @@ html body #depthRows .lbl:not(#_):not(#__),html body #depthRows .dst .k:not(#_):
 html body #depthRows .dst small:not(#_):not(#__){color:var(--k-t3)}
 html body #depthRows .dst b:not(#_):not(#__):not(#___):not(#____){font-size:19px;font-weight:650;letter-spacing:-.02em}
 html body #depthRows .mv:not(#_):not(#__):not(#___):not(#____){font-size:34px;font-weight:700;letter-spacing:-.04em}
-html body #depthPane .dfoot:not(#_):not(#__):not(#___){background:var(--k-bg)!important;z-index:5}
+
 html body #depthBar:not(#_):not(#__):not(#___){background:none!important}
 html body #depthBar .dbl:not(#_):not(#__):not(#___):not(#____){font-weight:700;letter-spacing:-.02em;color:#F4F4F5}
 html body footer:not(#_),html body footer:not(#_) a{color:var(--k-t3)}
@@ -965,24 +965,26 @@ html body #styleBtn[data-style="candles"] svg[data-s="candles"]:not(#_):not(#__)
 @media(max-width:400px){html body #timeframes:not(#_):not(#__):not(#___){--tp:8px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:33px}}
 @media(max-width:350px){html body #timeframes:not(#_):not(#__):not(#___){--tp:5.5px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:30px}}
 /* Market depth: buy offers left, sell offers right, distance from the price between them. */
-#depthRows .mdh{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;margin:6px 0 10px}
+#depthRows .mdh{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 0;padding:0 0 12px;box-shadow:inset 0 -1px 0 var(--line)}
 #depthRows .mdh>div{display:flex;flex-direction:column;gap:3px;min-width:0;white-space:nowrap}
-#depthRows .mdh>div:last-child{align-items:flex-end}#depthRows .mdh .mp{align-items:center}
+#depthRows .mdh>div:last-child{align-items:flex-end}
 #depthRows .mdh span{display:flex;align-items:center;gap:7px;font-size:13px;line-height:16px;color:var(--t-2)}
 #depthRows .mdh span i{width:9px;height:9px;border-radius:2px}
 #depthRows .mdh b{font-size:20px;line-height:25px;font-weight:550;color:var(--t-1);font-variant-numeric:tabular-nums}
-#depthRows .mdh .btc b{font-size:14px}
 #depthRows .mdh em{margin-left:5px;font-style:normal;font-weight:400;font-size:13px;color:var(--t-3)}
 #depthRows i.b{background:#ff944d}#depthRows i.s{background:#ececee}
-html body #depthRows .mdw:not(#_):not(#__):not(#___){display:grid;grid-template-columns:42px minmax(0,1fr) 78px minmax(0,1fr) 42px;align-items:center;gap:0 6px;width:100%;height:32px;min-height:0;margin:0;padding:0;border:0;border-radius:6px;background:none;font:inherit;cursor:pointer;transition:opacity .15s}
+html body #depthRows .mdw:not(#_):not(#__):not(#___){display:grid;grid-template-columns:42px minmax(0,1fr) 46px minmax(0,1fr) 42px;align-items:center;gap:0 8px;width:100%;height:25px;min-height:0;margin:0;padding:0;border:0;border-radius:6px;background:none;font:inherit;cursor:pointer;transition:opacity .15s}
 #depthRows .mdw .mn{font-size:13px;line-height:1;text-align:left;color:var(--t-1);font-variant-numeric:tabular-nums;white-space:nowrap}#depthRows .mdw .mn.r{text-align:right}
-#depthRows .mdw .md{display:flex;justify-content:space-between;font-size:13px;line-height:1;color:var(--t-2);font-variant-numeric:tabular-nums}#depthRows .mdw .md i{font-style:normal}
-html body #depthRows .btc .mdw:not(#_):not(#__):not(#___){grid-template-columns:42px minmax(0,1fr) 104px minmax(0,1fr) 42px}#depthRows .btc .mdw .md{font-size:11.5px}
-#depthRows .mdw .mt{display:flex;height:14px}#depthRows .mdw .mt.l{justify-content:flex-end}
-#depthRows .mdw .mt i{min-width:2px;border-radius:3px}
+#depthRows .mdl{padding:8px 0 10px}
+#depthRows .mdw .md{font-size:13px;line-height:1;text-align:center;color:var(--t-2);font-variant-numeric:tabular-nums}
+#depthRows .mdd{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;margin:5px 0 7px;padding:11px 12px 12px;border-radius:8px;background:#1a1a1c;font-size:13px;line-height:20px;color:var(--t-2);font-variant-numeric:tabular-nums}
+#depthRows .mdd p{display:flex;justify-content:space-between;gap:10px;margin:0;color:var(--t-2)}#depthRows .mdd b{font-weight:500;color:var(--t-1)}#depthRows .mdd .mdt{grid-column:1/-1;color:var(--t-1);font-weight:550}#depthRows .mdd div>span{color:var(--t-3)}#depthRows .mdd .ask{grid-column:2}
+#depthRows .mdp{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;height:36px;margin:5px 0;box-shadow:inset 0 1px 0 var(--line),inset 0 -1px 0 var(--line)}#depthRows .mdp span{font-size:13px;color:var(--t-2)}#depthRows .mdp b{font-size:17px;font-weight:600;color:var(--t-1);font-variant-numeric:tabular-nums}
+html body #depthRows .btc .mdw:not(#_):not(#__):not(#___){grid-template-columns:42px minmax(0,1fr) 58px minmax(0,1fr) 42px}
+#depthRows .mdw .mt{display:flex;height:13px}#depthRows .mdw .mt.l{justify-content:flex-end}
+#depthRows .mdw .mt i{min-width:2px;border-radius:2px}
 #depthRows .mdl:has([aria-pressed="true"]) .mdw[aria-pressed="false"]{opacity:.35}
-@media(max-width:350px){#depthRows .mdw .mn{font-size:12px}#depthRows .mdh span{font-size:12px;gap:5px}#depthRows .mdh b{font-size:17px}#depthRows .mdh em{margin-left:3px;font-size:11.5px}#depthRows .mdh .btc b{font-size:12.5px}}
-#depthRows .dfoot .dread{min-height:57px!important}
+@media(max-width:350px){#depthRows .mdw .mn{font-size:12px}#depthRows .mdh span{font-size:12px;gap:5px}#depthRows .mdh b{font-size:17px}#depthRows .mdh em{margin-left:3px;font-size:11.5px}}
 html body #depthRows .dshare:not(#_):not(#__):not(#___){flex:none;display:inline-flex;align-items:center;justify-content:flex-end;width:44px;height:44px;margin:-6px 0 0 auto;padding:0;border:0;background:none;color:var(--t-1);cursor:pointer}
 html body #depthRows .dshare svg:not(#_):not(#__){width:22px;height:22px;stroke-width:2.3;overflow:visible}
 html body #depthRows .dshare:active{opacity:.6}
@@ -1320,7 +1322,7 @@ function renderInfo(q){
 <li>The price is the average of the sources that are reporting. Each source counts equally.</li>
 <li>A source may be excluded for a period, for example when this site temporarily loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price then uses the remaining sources, and so do the candles saved at that time.</li>
 <li>With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one counts. A single source counts only within 10% of that price. Otherwise no price is shown until a second source returns.</li>
-<li>Market depth shows the offers behind the price, buy offers on one side and sell offers on the other, by how far they are from it. The price averages the sources, so some offers to sell can be below it and some offers to buy above it.</li>
+<li>Market depth shows the offers behind the price, buy offers on one side and sell offers on the other, at each price. The price averages the sources, so some offers to sell can be below it and some offers to buy above it.</li>
 <li>Other decentralized markets are welcome. THORChain joins once its pool qualifies, and Serai is planned. Anyone can <a href="https://github.com/chartxmr/chartxmr/blob/main/CONTRIBUTING.md#suggesting-a-source" rel="noopener" target="_blank">suggest a source</a>, and each one is checked before it is added.</li>
 </ul>
 <h3>More detail</h3>
@@ -1376,7 +1378,7 @@ function renderDepth(q){DEPTH_ST.q=q;const d=((q||{}).benchmark||{}).depth,btn=d
   const names=Object.keys(d.venues).sort((a,b)=>DEPTH_ORDER.indexOf(a)-DEPTH_ORDER.indexOf(b));
   for(const v of [...DEPTH_ST.hl])if(!names.includes(v))DEPTH_ST.hl.delete(v);const picking=DEPTH_ST.hl.size>0;
   const on=n=>!picking||DEPTH_ST.hl.has(n);
-  const rowsN=Math.round(d.max_pct/d.row_pct),step=d.row_pct;
+  const rowsN=Math.round(d.max_pct/d.row_pct);
   const bb=d.best_bid,ba=d.best_ask;const midPx=Number(d.reference);
   const spD=bb&&ba?Number(ba.price)-Number(bb.price):null,spB=spD==null?null:spD/midPx*1e4;
   depthSummary(bb?Number(bb.price):null,ba?Number(ba.price):null,spD==null||!Number.isFinite(spB)?null:spD>=0?Math.round(spB):-Math.round(-spB));
@@ -1387,39 +1389,43 @@ function renderDepth(q){DEPTH_ST.q=q;const d=((q||{}).benchmark||{}).depth,btn=d
   const soloV=solo?((((q||{}).benchmark||{}).venue_contributors)||[]).find(v=>String(v.provider||'').replace(/\/RetoSwap$/,'').replace(/\/UnstoppableSwap$/,'')===solo):null;
   const soloPx=soloV?(Number(soloV.price)>0?Number(soloV.price):(Number(soloV.price_btc)>0&&DU.f>0?Number(soloV.price_btc)/DU.f:NaN)):NaN;  // dFmt takes USD and converts
   const midShow=soloPx>0?soloPx:midPx,midLbl=soloPx>0?SRCN(solo)+' price':'Price';
-  h+=depthBars(d,names,on,rowsN,midShow>0?dFmt(midShow):'—',midLbl);
-  const stepTxt=v=>String(+v.toFixed(2));
+  h+=depthBars(d,names,on,midShow,midLbl);
   // Footer: the total of the sources shown, each source's part, and the hint or the tapped row's figures.
   let poolT=0;for(const n of names){if(!on(n))continue;for(let r=0;r<rowsN;r++)poolT+=((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0)}
-  h+=`<div class="dfoot"><div class="dpool"><span class="pv">${esc(xmrAmt(poolT)||'0')}<span class="pu">XMR</span></span><span class="pl">Listed within 5% of the price</span></div><button type="button" class="dshare" aria-label="Share the market depth as a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.4V3.8"/><path d="M7.8 7.8 12 3.6l4.2 4.2"/><path d="M3.6 13.6v3.6a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-3.6"/></svg></button><div class="dscs${picking?' picking':''}" role="group" aria-label="XMR on each source. Pick one or more to show only those.">${names.map(n=>{const v=d.venues[n];let t=0;for(let r=0;r<rowsN;r++)t+=((v.bid||[])[r]||0)+((v.ask||[])[r]||0);return `<button type="button" class="dsc" data-v="${esc(n)}" aria-pressed="${DEPTH_ST.hl.has(n)}"><span>${esc(SRCN(n))}</span><b>${esc(xmrAmt(t)||'0')}</b></button>`}).join('')}</div><div class="dread" aria-live="polite">${depthReadout(d,names)}</div></div></div>`;
-  h+=`<details class="dmore"${depthMoreOpen?' open':''}><summary>How depth is measured</summary><p class="fine">Other people’s open offers on the sources in the price, as read by this site, shown by distance from the price (${esc(dFmt(d.reference))}), with buy offers on the left and sell offers on the right. Each row covers another ${esc(stepTxt(step))}%, and the two prices in the middle are its far ends: the lowest price for the buy offers in it and the highest for the sell offers. All bars share one scale, so a bar twice as long is twice as much XMR. Tap a row for each source’s part. Each source’s offers are measured from its own price (its middle, or for Eigenwallet its two lowest-priced offers) and lined up against the price, so placement is approximate. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; those are better than any price in the first row, so they are counted there. The same XMR can be listed on more than one source, or against more than one coin on the same source, so totals may count it more than once. After this site’s connection to a source has been interrupted, that source’s offers can take some time to reload, and its depth may read low until they do. ${names.some(n=>d.venues[n].up_to)?'Eigenwallet lists only XMR for sale. Each size is a maker’s largest single swap, capped at the XMR the maker holds, so it is a maximum, not a fixed offer. ':''}${names.some(n=>d.venues[n].pool)?'THORChain has a trading pool instead of offers. Its part is how much XMR the pool can buy or sell before its own price has moved that far, before fees. ':''}</p>${DU.btc?'<p class="fine">BTC prices are the dollar prices above converted with the site’s BTC price ÷ USD price, so they are approximate. Distances and amounts do not change.</p>':''}<p class="fine">Totals count offers within ${esc(String(d.max_pct))}% of the price.</p></details><p class="fine">Totals show what is listed, not what is guaranteed to be available, and the same XMR can be counted more than once.${names.some(n=>d.venues[n].up_to)?' Eigenwallet amounts are maximums.':''} Offers are unverified and can be pulled or filled at any time. Shown for reference only: this site doesn’t place, match or route orders, and no offer can be taken here.</p>`;
+  h+=`<div class="dfoot"><div class="dpool"><span class="pv">${esc(xmrAmt(poolT)||'0')}<span class="pu">XMR</span></span><span class="pl">Listed within 5% of the price</span></div><button type="button" class="dshare" aria-label="Share the market depth as a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.4V3.8"/><path d="M7.8 7.8 12 3.6l4.2 4.2"/><path d="M3.6 13.6v3.6a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-3.6"/></svg></button><div class="dscs${picking?' picking':''}" role="group" aria-label="XMR on each source. Pick one or more to show only those.">${names.map(n=>{const v=d.venues[n];let t=0;for(let r=0;r<rowsN;r++)t+=((v.bid||[])[r]||0)+((v.ask||[])[r]||0);return `<button type="button" class="dsc" data-v="${esc(n)}" aria-pressed="${DEPTH_ST.hl.has(n)}"><span>${esc(SRCN(n))}</span><b>${esc(xmrAmt(t)||'0')}</b></button>`}).join('')}</div><div class="dread">XMR offered at each price, to the nearest ${esc(ladderPx(roundStep(midPx*DU.f*.005),roundStep(midPx*DU.f*.005)))}${DU.btc?' BTC':''}. Tap a price for each source.</div></div></div>`;
+  h+=`<details class="dmore"${depthMoreOpen?' open':''}><summary>How depth is measured</summary><p class="fine">Other people’s open offers on the sources in the price, as read by this site, shown by price, highest first, with buy offers on the left and sell offers on the right. Prices are rounded: a row holds the offers nearest to its price. All bars share one scale, so a bar twice as long is twice as much XMR. The marked line is the price (${esc(dFmt(d.reference))}). Tap a row for each source’s part. Each source’s offers are measured from its own price (its middle, or for Eigenwallet its two lowest-priced offers) in steps of 0.25%, so its place on the ladder is approximate. The price averages the sources, so some offers to sell can be below it and some offers to buy above it. The same XMR can be listed on more than one source, or against more than one coin on the same source, so totals may count it more than once. After this site’s connection to a source has been interrupted, that source’s offers can take some time to reload, and its depth may read low until they do. ${names.some(n=>d.venues[n].up_to)?'Eigenwallet lists only XMR for sale. Each size is a maker’s largest single swap, capped at the XMR the maker holds, so it is a maximum, not a fixed offer. ':''}${names.some(n=>d.venues[n].pool)?'THORChain has a trading pool instead of offers. Its part is how much XMR the pool can buy or sell before its own price has moved that far, before fees. ':''}</p>${DU.btc?'<p class="fine">BTC prices are the dollar prices above converted with the site’s BTC price ÷ USD price, so they are approximate. Distances and amounts do not change.</p>':''}<p class="fine">Totals count offers within ${esc(String(d.max_pct))}% of the price.</p></details><p class="fine">Totals show what is listed, not what is guaranteed to be available, and the same XMR can be counted more than once.${names.some(n=>d.venues[n].up_to)?' Eigenwallet amounts are maximums.':''} Offers are unverified and can be pulled or filled at any time. Shown for reference only: this site doesn’t place, match or route orders, and no offer can be taken here.</p>`;
   host.innerHTML=h;if(back){const f=host.querySelector(back);if(f)f.focus({preventScroll:true})}}
 // The panel opens at the top.
 window.__depthCentre=()=>{const h=document.getElementById('depthRows'),sc=h&&h.closest('.dp-sc');if(sc)sc.scrollTop=0};
 // Haveno is shown as RetoSwap (the network read here); "Haveno" stays the internal key.
 const SRCN=n=>n==="Haveno"?"RetoSwap":n;
-// Buy offers on the left and sell offers on the right, one row per row_pct of distance from the price, closest first. All bars share one linear scale,
-// set with every source shown, so a source's bars keep their length when it is shown alone.
-function depthSums(d,names,on,rowsN){const add=(l,k,r)=>l.reduce((s,n)=>s+((d.venues[n][k]||[])[r]||0),0),shown=names.filter(on),rows=[];let peak=0,buy=0,sell=0;
-  for(let r=0;r<rowsN;r++){const x={bid:add(shown,'bid',r),ask:add(shown,'ask',r)};peak=Math.max(peak,add(names,'bid',r),add(names,'ask',r));buy+=x.bid;sell+=x.ask;rows.push(x)}
-  return {rows,peak,buy,sell}}
-// The price at the far end of a row: whole dollars while the rows are at least a dollar apart.
-const depthPx=(d,r,s,full)=>{const c=Number(d.reference),v=c*(1+s*(r+1)*d.row_pct/100);return DU.btc?(v*DU.f).toFixed(6):full||c*d.row_pct<100?fmtUsd(v):'$'+Math.round(v).toLocaleString('en-US')};
-function depthBars(d,names,on,rowsN,price,label){const {rows,peak,buy,sell}=depthSums(d,names,on,rowsN),amt=v=>v>0?(v<0.05?'<0.1':xmrAmt(v)):'0';
+// Market depth as a price ladder: one round price per row, highest first, with the offers to buy at that price on the left and to sell on the right.
+// The step is the round number (1, 2 or 5 times a power of ten) nearest to the given share of the price: $2 at $400. A row holds the offers nearest to
+// its price. All bars share one linear scale, set with every source shown, so a source's bars keep their length when it is shown alone.
+const roundStep=x=>{const p=10**Math.floor(Math.log10(x)),m=x/p;return p*(m<1.4142?1:m<3.1623?2:m<7.0711?5:10)};
+function depthLadder(d,names,on,share){const f=DU.btc?DU.f:1,ref=Number(d.reference)*f,st=roundStep(ref*share),key=o=>Math.round(ref*(1+o)/st),by={};let peak=0,buy=0,sell=0;
+  const lo=key(-d.max_pct/100),hi=key(d.max_pct/100),row=k=>by[k]||(by[k]={k,price:k*st,bid:0,ask:0,all:{bid:0,ask:0},src:{bid:{},ask:{}}});for(let k=lo;k<=hi;k++)row(k);
+  for(const n of names)for(const side of ['bid','ask'])for(const [o,x] of (((d.venues[n]||{}).levels||{})[side]||[])){const r=row(key(o));r.all[side]+=x;if(on(n)){r[side]+=x;r.src[side][n]=(r.src[side][n]||0)+x;if(side==='bid')buy+=x;else sell+=x}}
+  const rows=Object.values(by).sort((a,b)=>b.k-a.k);for(const r of rows)peak=Math.max(peak,r.all.bid,r.all.ask);
+  return {rows,st,peak,buy,sell}}
+// A ladder price, with only the decimals its step needs.
+const ladderPx=(v,st)=>{const n=Math.max(0,-Math.floor(Math.log10(st)+1e-9));return DU.btc?v.toFixed(n):'$'+v.toLocaleString('en-US',{minimumFractionDigits:n?2:0,maximumFractionDigits:n?Math.max(2,n):0})};
+const depthAmt=v=>v>0?(v<0.05?'<0.1':xmrAmt(v)):'';
+function depthBars(d,names,on,price,label){const L=depthLadder(d,names,on,.005),{rows,st,peak,buy,sell}=L,at=price*(DU.btc?DU.f:1);
+  if(DEPTH_ST.row!=null&&!rows.some(r=>r.k===DEPTH_ST.row))DEPTH_ST.row=null;
   const bar=(v,c)=>v>0&&peak>0?`<i class="${c}" style="width:${(v/peak*100).toFixed(2)}%"></i>`:'';
-  let h=`<div class="mdh"><div><span><i class="b"></i>Buy offers</span><b>${esc(amt(buy))}<em>XMR</em></b></div><div class="mp${/BTC$/.test(price)?' btc':''}"><span>${esc(label)}</span><b>${esc(price)}</b></div><div><span><i class="s"></i>Sell offers</span><b>${esc(amt(sell))}<em>XMR</em></b></div></div><div class="mdl${DU.btc?' btc':''}" role="group" aria-label="Offers by distance from the price, closest first">`;
-  rows.forEach((x,r)=>{const lo=(r*d.row_pct).toFixed(1),hi=((r+1)*d.row_pct).toFixed(1),b=x.bid,a=x.ask;
-    h+=`<button type="button" class="mdw" data-r="${r}" aria-pressed="${DEPTH_ST.row===r}" aria-label="${lo} to ${hi} percent from the price: ${esc(amt(b))} XMR in buy offers down to ${esc(depthPx(d,r,-1,1))}, ${esc(amt(a))} XMR in sell offers up to ${esc(depthPx(d,r,1,1))}"><span class="mn">${esc(amt(b))}</span><span class="mt l">${bar(b,'b')}</span><span class="md"><i>${esc(depthPx(d,r,-1))}</i><i>${esc(depthPx(d,r,1))}</i></span><span class="mt">${bar(a,'s')}</span><span class="mn r">${esc(amt(a))}</span></button>`});
-  return h+'</div>'}
-function depthReadout(d,names){const r=DEPTH_ST.row,pick=DEPTH_ST.hl.size?names.filter(n=>DEPTH_ST.hl.has(n)):names;
-  if(r==null)return `Offers closest to the price are at the top. Tap a row for each source.`;
-  const lo=(r*d.row_pct).toFixed(1),hi=((r+1)*d.row_pct).toFixed(1),list=k=>pick.map(n=>[n,(d.venues[n][k]||[])[r]||0]).filter(x=>x[1]>0).map(([n,v])=>`${esc(SRCN(n))} ${esc(v<0.05?'<0.1':xmrAmt(v))}`).join(', ')||'none';
-  const px=s=>r?`${depthPx(d,s<0?r:r-1,s,1)} to ${depthPx(d,s<0?r-1:r,s,1)}`:`${depthPx(d,0,s,1)} or ${s<0?'more':'less'}`;
-  return `<b>${r?`${lo}–${hi}% from the price`:`Within ${hi}% of the price, or better`}</b><br>Buying at ${esc(px(-1))}: ${list('bid')}<br>Selling at ${esc(px(1))}: ${list('ask')}`}
+  const line=`<div class="mdp" role="note"><span>${esc(label)}</span><b>${esc(price>0?dFmt(price):'—')}</b><span></span></div>`;
+  let h=`<div class="mdh"><div><span><i class="b"></i>Buy offers</span><b>${esc(depthAmt(buy)||'0')}<em>XMR</em></b></div><div><span><i class="s"></i>Sell offers</span><b>${esc(depthAmt(sell)||'0')}<em>XMR</em></b></div></div><div class="mdl${DU.btc?' btc':''}" role="group" aria-label="Offers at each price, highest price first">`,done=false;
+  for(const r of rows){if(!done&&!(r.price>at)){h+=line;done=true}
+    const px=ladderPx(r.price,st);h+=`<button type="button" class="mdw" data-r="${r.k}" aria-pressed="${DEPTH_ST.row===r.k}" aria-label="${esc(px)}: ${esc(depthAmt(r.bid)||'no')} XMR in buy offers, ${esc(depthAmt(r.ask)||'no')} XMR in sell offers"><span class="mn">${esc(depthAmt(r.bid))}</span><span class="mt l">${bar(r.bid,'b')}</span><span class="md">${esc(px)}</span><span class="mt">${bar(r.ask,'s')}</span><span class="mn r">${esc(depthAmt(r.ask))}</span></button>`;if(DEPTH_ST.row===r.k)h+=depthDetail(r,st,names.filter(on))}
+  return h+(done?'':line)+'</div>'}
+// What each source offers at a tapped price, opened under its row.
+function depthDetail(r,st,names){const u=DU.btc?' BTC':'',side=(k,t)=>{const l=names.filter(n=>r.src[k][n]>0);return l.length?`<div class="${k}"><span>${t}</span>${l.map(n=>`<p><span>${esc(SRCN(n))}</span><b>${esc(depthAmt(r.src[k][n]))}</b></p>`).join('')}</div>`:''},b=side('bid','Buy offers'),a=side('ask','Sell offers');
+  return `<div class="mdd" aria-live="polite"><p class="mdt">${esc(ladderPx(r.price-st/2,st/2))} to ${esc(ladderPx(r.price+st/2,st/2))}${u}</p>${b||a?b+a:'<div><p><span>No offers</span></p></div>'}</div>`}
 document.addEventListener('click',e=>{const host=document.getElementById('depthRows');if(!host||!host.contains(e.target))return;
   const k=e.target.closest('.dsc');if(k){const v=k.getAttribute('data-v');if(DEPTH_ST.hl.has(v))DEPTH_ST.hl.delete(v);else DEPTH_ST.hl.add(v);renderDepth(DEPTH_ST.q);return}
   const row=e.target.closest('.mdw');if(row){const r=Number(row.dataset.r);DEPTH_ST.row=DEPTH_ST.row===r?null:r;renderDepth(DEPTH_ST.q)}});
-document.addEventListener('keydown',e=>{const row=e.target&&e.target.closest&&e.target.closest('.mdw');if(!row||(e.key!=='ArrowDown'&&e.key!=='ArrowUp'))return;const nx=e.key==='ArrowDown'?row.nextElementSibling:row.previousElementSibling;e.preventDefault();if(nx)nx.focus()});
+document.addEventListener('keydown',e=>{const row=e.target&&e.target.closest&&e.target.closest('.mdw');if(!row||(e.key!=='ArrowDown'&&e.key!=='ArrowUp'))return;const all=[...row.parentNode.querySelectorAll('.mdw')],nx=all[all.indexOf(row)+(e.key==='ArrowDown'?1:-1)];e.preventDefault();if(nx)nx.focus()});
 // A More detail section fades in when opened (class added on the tap only, so the 15 s refresh never replays it).
 document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('#infoCard details>summary');if(!s)return;const d=s.parentElement;if(d.open)return;d.classList.remove('opening');void d.offsetWidth;d.classList.add('opening');setTimeout(()=>d.classList.remove('opening'),400)});
 // A source in the menu shows how old its reading is only when that is over 3 minutes. The Status panel always lists the times.
@@ -1793,7 +1799,7 @@ setInterval(pc,1500);
   // Market depth as a 4:5 picture: the same rows and scale as on the page, each source's XMR, the total and the time (UTC).
   function shareOffers(){
     try{
-      var q=DEPTH_ST.q,d=q&&q.benchmark&&q.benchmark.depth,pb=document.querySelector('#depthRows .mp b'),pl=document.querySelector('#depthRows .mp span');if(!d||!d.venues||!pb)return;
+      var q=DEPTH_ST.q,d=q&&q.benchmark&&q.benchmark.depth,pb=document.querySelector('#depthRows .mdp b'),pl=document.querySelector('#depthRows .mdp span');if(!d||!d.venues||!pb)return;
       var pick=DEPTH_ST.hl,names=DEPTH_ORDER.filter(function(n){return d.venues[n]&&(!pick.size||pick.has(n))}),W=1080,H=1350,P=72;
       var amt=names.map(function(n){var t=0;['bid','ask'].forEach(function(k){(d.venues[n][k]||[]).forEach(function(v){t+=Number(v)||0})});return t}),total=amt.reduce(function(a,b){return a+b},0);
       var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),F='"Geist",system-ui,-apple-system,sans-serif';
@@ -1802,15 +1808,15 @@ setInterval(pc,1500);
       put('Monero market depth',P,112,46,600,'#f4f4f5');
       var at=new Date(q.timestamp),when=isNaN(at)?'':at.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})+', '+at.toISOString().slice(11,16)+' UTC';
       put(when,P,156,26,400,'#8a8a93');
-      var all=DEPTH_ORDER.filter(function(n){return d.venues[n]}),D=depthSums(d,all,function(n){return !pick.size||pick.has(n)},Math.round(d.max_pct/d.row_pct)),OG='#ff944d',WH='#ececee',R=W-P,box=function(px,py,w,h,color){x.fillStyle=color;x.fillRect(px,py,w,h)};
+      var all=DEPTH_ORDER.filter(function(n){return d.venues[n]}),D=depthLadder(d,all,function(n){return !pick.size||pick.has(n)},.01),OG='#ff944d',WH='#ececee',R=W-P,box=function(px,py,w,h,color){x.fillStyle=color;x.fillRect(px,py,w,h)};
       box(P,232,18,18,OG);put('Buy offers',P+30,249,26,400,'#a1a1aa');put(xmrAmt(D.buy)||'0',P,302,44,600,'#f4f4f5');
       var sw=put('Sell offers',R,249,26,400,'#a1a1aa','right');box(R-sw-30,232,18,18,WH);put(xmrAmt(D.sell)||'0',R,302,44,600,'#f4f4f5','right');
       put(pl.textContent,W/2,249,26,400,'#a1a1aa','center');put(pb.textContent,W/2,302,DU.btc?34:44,600,'#f4f4f5','center');
-      // One row for each distance: amount, bar, distance, bar, amount
-      var half=DU.btc?255:275,mid=W/2,gap=DU.btc?125:96,rh=60;
-      D.rows.forEach(function(v,i){var cy=372+i*rh,b=v.bid,a=v.ask,k=D.peak>0?half/D.peak:0;
-        put(depthPx(d,i,-1),mid-12,cy+9,DU.btc?22:26,400,'#a1a1aa','right');put(depthPx(d,i,1),mid+12,cy+9,DU.btc?22:26,400,'#a1a1aa');put(xmrAmt(b)||'0',P,cy+9,27,400,'#f4f4f5');put(xmrAmt(a)||'0',R,cy+9,27,400,'#f4f4f5','right');
-        [[-1,b,OG],[1,a,WH]].forEach(function(z){var n=z[1]*k;if(!(n>0))return;n=Math.max(3,n);var x0=z[0]<0?mid-gap-n:mid+gap;x.beginPath();if(x.roundRect)x.roundRect(x0,cy-13,n,26,Math.min(6,n/2));else x.rect(x0,cy-13,n,26);x.fillStyle=z[2];x.fill()})});
+      // One row for each price, in wider steps than on the page so it reads well small: amount, bar, price, bar, amount
+      var mid=W/2,gap=DU.btc?84:62,half=mid-P-gap-104,rh=Math.min(66,Math.floor(620/Math.max(1,D.rows.length))),ref=d.reference*(DU.btc?DU.f:1);
+      D.rows.forEach(function(v,i){var cy=340+rh/2+i*rh,k=D.peak>0?half/D.peak:0;
+        put(ladderPx(v.price,D.st),mid,cy+9,27,400,'#a1a1aa','center');put(depthAmt(v.bid),P,cy+9,27,400,'#f4f4f5');put(depthAmt(v.ask),R,cy+9,27,400,'#f4f4f5','right');
+        [[-1,v.bid,OG],[1,v.ask,WH]].forEach(function(z){var n=z[1]*k;if(!(n>0))return;n=Math.max(3,n);var x0=z[0]<0?mid-gap-n:mid+gap;x.beginPath();if(x.roundRect)x.roundRect(x0,cy-13,n,26,Math.min(5,n/2));else x.rect(x0,cy-13,n,26);x.fillStyle=z[2];x.fill()})});
       // Total, then one column for each source
       var y=1052,w=put(xmrAmt(total)||'0',P,y,84,600,'#f4f4f5');put('XMR',P+w+18,y,38,400,'#8a8a93');
       put('Listed within 5% of the price',W-P,y,28,400,'#8a8a93','right');
