@@ -148,3 +148,25 @@ def test_saved_readings_are_fetched_together(monkeypatch):
     a = app.Aggregator()
     asyncio.run(asyncio.wait_for(a.refresh(), 60))
     assert running["most"] == 4
+
+
+def test_every_text_page_leads_back_to_the_chart_and_to_the_others():
+    for path in ("/developers", "/terms", "/privacy", "/api-terms"):
+        nav = client.get(path).text.split("<nav>")[1].split("</nav>")[0]
+        assert nav.startswith('<a class="home" href="/"') and 'class="bk"' in nav
+        assert [h for h in ("/developers", "/terms", "/privacy") if f'<a href="{h}"' in nav] == ["/developers", "/terms", "/privacy"], path
+
+
+def test_a_page_header_change_does_not_ask_visitors_to_agree_again(monkeypatch, tmp_path):
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    monkeypatch.setattr(app, "__file__", str(tmp_path / "app.py"))
+
+    def version(header, text):
+        for n in ("terms.html", "privacy.html"):
+            (pages / n).write_text(header + "<h1>Title</h1>" + text)
+        monkeypatch.setattr(app, "_POLICY_VER", None)
+        return app.policy_version()
+
+    assert version("one", "a") == version("two", "a") != version("two", "b")
+    monkeypatch.setattr(app, "_POLICY_VER", None)

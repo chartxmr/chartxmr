@@ -86,3 +86,7 @@ code{border-radius:5px}
 th,td{border-bottom:1px solid var(--line)}
 @media(max-width:420px){main{padding-left:16px;padding-right:16px}nav{gap:0 12px;margin-bottom:28px}nav a,main nav a,main nav span a{padding:14px 0;margin:0}nav span{gap:0 16px}h1{font-size:25px}}
 @media(max-width:600px){nav>span+span{display:none}}
+
+/* The way back to the chart: an arrow before the name, on every page but the chart itself. */
+nav .bk{flex:none;margin:0 -3px 0 -6px;fill:none;stroke:currentColor;stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
+nav .home:active{opacity:.6}

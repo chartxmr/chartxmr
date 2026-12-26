@@ -2530,7 +2530,8 @@ def policy_version():
  global _POLICY_VER
  if _POLICY_VER is None:
   d=Path(__file__).with_name("pages");h=hashlib.sha256()
-  for n in ("terms.html","privacy.html"):h.update((d/n).read_bytes())
+  for n in ("terms.html","privacy.html"):
+   t=(d/n).read_text();h.update(t[t.index("<h1>"):].encode())  # the policy itself; a change to the page header asks nobody to agree again
   _POLICY_VER=h.hexdigest()[:12]
  return _POLICY_VER
 def terms_date():
@@ -2718,7 +2719,7 @@ def _render_lite(q,candles,unit,rng):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>ChartXMR · Decentralized Monero price (No-JS)</title>
-<link rel="stylesheet" href="/pages.css?v=10">
+<link rel="stylesheet" href="/pages.css?v=11">
 <style>
 .top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
 .big-p{{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.04em;color:var(--t-1,#f4f4f5);font-variant-numeric:tabular-nums;line-height:1.08}}
