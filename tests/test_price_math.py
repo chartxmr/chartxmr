@@ -682,7 +682,7 @@ def test_depth_view_lines_sources_up_against_reference():
 
 
 def test_depth_view_is_measured_from_the_price():
-    # The Offer pool shows the same price as the chart. A sell-only source can pull that price above
+    # Market depth shows the same price as the chart. A sell-only source can pull that price above
     # another source's cheapest sell offer; its distance then counts the same as on the other side.
     liq = app.clean_liquidity(bp.book_liquidity([("buy", 99.1, 1.0), ("sell", 100.9, 2.0)], 100.0, "x"))
     eig = app.clean_liquidity(bp.book_liquidity([("sell", 106.0, 5.0)], 106.0, "maker max swap size (stated)"))

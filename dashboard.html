@@ -262,15 +262,6 @@ header:not(#_) .brand,header:not(#_) .hdr-btns{display:none}
 #statusRows .st-tbl.st-24 .st-src:not(#_):not(#__){display:block;grid-template-columns:none}
 #statusRows .st-tbl.st-24 .st-cells,#statusRows .st-tbl.st-24 .st-th,#statusRows .st-axis{display:none!important}
 /* Depth head */
-#depthRows .dhead .dsum:not(#_):not(#__):not(#___){margin-top:2px}
-#depthRows .dstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:-2px 0 14px;padding:0 0 12px;border-bottom:1px solid var(--pline,#22252a)}
-#depthRows .dstats .dst{display:flex;flex-direction:column;gap:2px;min-width:0}
-#depthRows .dstats .k{font-size:11px;color:var(--pt3,#7a7f89);letter-spacing:.02em}
-#depthRows .dstats b{font-size:14px;font-weight:600;color:var(--pt1,#f2f3f5);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#depthRows .dstats small{font-size:11px;color:var(--pt3,#7a7f89);line-height:1.3}
-#depthRows .dstats .dst:nth-child(2){text-align:center;align-items:center}
-#depthRows .dstats .dst:nth-child(3){text-align:right;align-items:flex-end}
-#depthRows .dhead:not(#_):not(#__):not(#___){border-bottom:0;margin-bottom:10px;padding-bottom:4px}
 /* The footer is quieter than the Depth bar: smaller, lighter, regular weight. */
 footer:not(#_):not(#__){margin-top:6px;padding-top:8px;padding-bottom:2px;gap:14px;font:400 11.5px system-ui,-apple-system,sans-serif;color:#5d626a;border-top:0}
 footer .flinks:not(#_):not(#__){gap:14px}
@@ -290,7 +281,6 @@ footer .flinks:not(#_):not(#__):not(#___){display:flex;gap:18px}
 #depthBar .dbv .b,#depthBar .dbv .a{font-variant-numeric:tabular-nums}
 @media (max-width:400px){#depthBar .dbv .s{display:none}#depthBar .dbv .s+span::before{content:"\00b7"}}
 /* Every Depth stat sub-line stays on one line at all widths. */
-.dstats .sub,.dstats small,.dstats [class*="sub"]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* One line per source: name left, last reading right. */
 .st-24 .st-top{display:flex!important;align-items:baseline;gap:10px;width:100%}.st-24 .st-nm{flex:1 1 auto;min-width:0}
 .st-24 .st-top .st-age{margin:0 0 0 auto!important;color:#9399a3;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -305,30 +295,17 @@ footer .flinks:not(#_):not(#__):not(#___){display:flex;gap:18px}
 #fSupport{display:inline-flex;align-items:center;gap:5px}#fSupport .supico{width:12px;height:12px;flex:0 0 auto}#infoPanel:not(#_){z-index:35}#supPanel{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}#supPanel[hidden]{display:none}#supCard{width:100%;max-width:420px;background:#101010;border-radius:12px;padding:18px 18px 16px;color:#ddd;outline:none}#supCard .suphd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}#supCard h2{margin:0;font-size:16px;font-weight:600;color:#fff}#supCard .suplead{margin:0 0 12px;font-size:13px;line-height:1.5;color:#b5b5b5}#supCard .supaddr{margin:0 0 14px;padding:10px 12px;background:#1a1a1a;border-radius:8px;font-size:12.5px;line-height:1.5;color:#eee;word-break:break-all;user-select:all;-webkit-user-select:all}html body #supClose:not(#_){background:transparent;border:0;color:#aaa}#supClose svg{width:20px;height:20px;display:block}@media(max-width:430px){footer .flinks:not(#_):not(#__):not(#___){gap:9px}footer .copy .yr{display:none}#fSupport{gap:4px}}@media(max-width:340px){html body footer .flinks:not(#_):not(#__):not(#___){gap:7px}html body footer:not(#_):not(#__):not(#___){column-gap:8px}#fSupport .supw{display:none}}
 #supCopy{width:100%;height:40px;border:0;border-radius:8px;background:#e8e8e8;color:#101011;font:600 14px system-ui;cursor:pointer}
 </style><style>
-/* Offer pool panel; same panel as About. */
+/* Market depth panel; same panel as About. */
 .hdr-btns{display:flex;align-items:center;gap:8px}
 #depthBtn:not(#_){position:relative;z-index:21}
 #depthBtn[hidden]:not(#_){display:none}
-#depthRows .dhead{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 0 14px;border-bottom:1px solid #262626;margin-bottom:12px}
-#depthRows .dhead .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8f8f8f}
-#depthRows .dhead .px{font-size:clamp(22px,6vw,28px);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px}
-#depthRows .dhead .buy .px{color:#3fb8ac}#depthRows .dhead .sell .px{color:#f0706d}
-#depthRows .dhead .sell{text-align:right}
-#depthRows .dhead small{display:block;color:#8f8f8f;font-size:12px;margin-top:2px}
-#depthRows .dcap{display:grid;grid-template-columns:1fr 64px 1fr;white-space:nowrap;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8f8f8f;margin-bottom:4px}
-#depthRows .dcap span:nth-child(2){text-align:center}#depthRows .dcap span:last-child{text-align:right}
-#depthRows .drow:not(#_){display:grid;grid-template-columns:1fr 64px 1fr;align-items:center;width:100%;min-height:26px;padding:0;margin:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer;text-align:left}
-#depthRows .drow[aria-pressed="true"]:not(#_){background:#1a1a1a;box-shadow:inset 0 0 0 1px #3a3a3a}
-#depthRows .drow .pct{text-align:center;font-size:11.5px;color:#9a9a9a;font-variant-numeric:tabular-nums}
 #depthRows .bars{display:flex;height:14px;gap:1px;overflow:hidden}
 #depthRows .bars.l{justify-content:flex-end}
 #depthRows .seg{height:100%;flex:0 0 auto;min-width:0}
-/* "Up to" sizes are makers' maximum swaps, not offers, so they are striped and lighter. */
 #depthRows .seg.upto{opacity:.72;background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.5) 0 3px,transparent 3px 6px)}
 #depthRows .seg.dim{opacity:.14}
 #depthRows .dread{min-height:44px;margin:10px 0 4px;padding:8px 10px;border:1px solid #262626;border-radius:8px;font-size:12.5px;line-height:1.5;color:#b5b5b5;font-variant-numeric:tabular-nums}
 #depthRows .dread b{color:#e6e6e6;font-weight:600}
-#depthRows .dtot{font-size:12.5px;color:#b5b5b5;margin:0 0 12px;font-variant-numeric:tabular-nums}
 #depthRows .fine{font-size:12px;color:#8f8f8f;line-height:1.5}
 #infoRows .todepth:not(#_){margin:6px 0 4px;min-height:36px;padding:0 12px;border:1px solid var(--ctl-bd);border-radius:var(--ctl-r);background:var(--ctl-bg);color:#d0d0d0;font:12px system-ui,-apple-system,sans-serif}
 /* Header buttons are plain icon + word; only chart controls have boxes. */
@@ -393,8 +370,6 @@ html.xapp body:not(#_){padding-top:clamp(6px,1.4vw,16px)}
 #statusRows .st-state.st-warn .st-mk{color:#d4a72c}
 #statusRows .st-state.st-warn:not(#_){color:#b8b8b8}
 #statusRows .st-src .st-state>span:last-child{min-width:0;line-height:1.45}
-#depthRows .dlead{margin:0 0 12px;font-size:12.5px;line-height:1.5;color:#b5b5b5}
-@media (pointer:coarse){#depthRows .drow:not(#_){min-height:36px}}
 @media (prefers-reduced-motion:reduce){#infoCard details.opening>:not(summary){animation:none}}
 /* Panels: sentence case, hairline rows instead of boxes, softer source colours (set in the scripts). */
 .hdr-btns .ico:not(#_):not(#__):not(#___){display:none}
@@ -404,7 +379,7 @@ html.xapp body:not(#_){padding-top:clamp(6px,1.4vw,16px)}
 #statusLink[aria-expanded="true"]::after,#depthBtn[aria-expanded="true"]::after,#infoBtn[aria-expanded="true"]::after{opacity:1}
 @media (hover:hover){#statusLink:not(#_):not(#__):not(#___):hover,#depthBtn:not(#_):not(#__):not(#___):hover,#infoBtn:not(#_):not(#__):not(#___):hover{background:transparent;color:#fff}}
 @media (max-width:374px){#statusLink:not(#_):not(#__):not(#___),#depthBtn:not(#_):not(#__):not(#___),#infoBtn:not(#_):not(#__):not(#___){padding:0 7px;font-size:13.5px}#statusLink::after,#depthBtn::after,#infoBtn::after{left:7px;right:7px}}
-#infoCard .lbl:not(#_),#depthRows .dhead .lbl:not(#_),#depthRows .dcap:not(#_),#infoCard .vrow.hdr:not(#_),#statusRows .st-th:not(#_){text-transform:none;letter-spacing:0;font-size:12px;color:#8f8f8f}
+#infoCard .lbl:not(#_),#infoCard .vrow.hdr:not(#_),#statusRows .st-th:not(#_){text-transform:none;letter-spacing:0;font-size:12px;color:#8f8f8f}
 /* Status */
 #statusRows .st-sum:not(#_):not(#__){display:flex;align-items:center;gap:9px;border:0;background:none;border-radius:0;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid #222}
 #statusRows .st-sd{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:#3fb27f}
@@ -445,21 +420,7 @@ html.xapp body:not(#_){padding-top:clamp(6px,1.4vw,16px)}
 }
 @media (max-width:480px) and (pointer:coarse){#statusRows .st-cells:not(#_):not(#__){margin-top:2px;margin-bottom:-8px}}
 /* Depth */
-#depthRows .dhead:not(#_){display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:"buy mid sell";gap:12px;align-items:start}
-#depthRows .dhead .buy{grid-area:buy}#depthRows .dhead .sell{grid-area:sell}
-#depthRows .dhead .mid{grid-area:mid;text-align:center;padding-top:1px}
-#depthRows .dhead .mid .px:not(#_){font-size:15px;font-weight:600;color:#e6e6e6;margin-top:6px}
-#depthRows .dhead .px:not(#_){font-size:clamp(20px,5.4vw,26px)}
-#depthRows .dsum{margin-top:8px;font-size:12.5px;color:#cfcfcf;font-variant-numeric:tabular-nums}
-#depthRows .dsum.up{margin-top:2px;color:#8f8f8f}
 #depthRows .dfor{margin:-4px 0 12px;font-size:12px;color:#8f8f8f}
-@media (max-width:540px){
- #depthRows .dhead:not(#_){grid-template-columns:1fr 1fr;grid-template-areas:"buy sell" "mid mid";row-gap:10px}
- #depthRows .dhead .mid{display:flex;justify-content:center;align-items:baseline;gap:8px;padding-top:10px;border-top:1px solid #1e1e1e}
- #depthRows .dhead .mid .px:not(#_){margin-top:0}
- #depthRows .dhead .mid small{margin:0}
-}
-#depthRows .dcap:not(#_),#depthRows .drow:not(#_){grid-template-columns:1fr 78px 1fr}
 #depthRows .seg.upto:not(#_){opacity:1;background:rgba(163,146,87,.16);box-shadow:inset 0 0 0 1px rgba(163,146,87,.75)}
 #depthRows .seg.upto.dim:not(#_){opacity:.14}
 #depthRows .dread:not(#_){border:0;border-top:1px solid #1e1e1e;border-radius:0;padding:10px 0 0}
@@ -541,52 +502,12 @@ footer .disc:not(#_):not(#__){color:#bdbdbd}
 #infoCard>div:first-child:not(#_):not(#__){background:var(--pbg)}
 #priceBtn .plive i:not(#_){background:#3fae84}#priceBtn .plive.warn i:not(#_){background:#c9a227}#priceBtn .plive.idle i:not(#_){background:#5c616b}
 #depthRows:not(#_){font-variant-numeric:tabular-nums}
-#depthRows .dlead:not(#_):not(#__){color:var(--pt2)}
 #depthRows .fine:not(#_):not(#__){color:var(--pt2)}
-#depthRows .dhead:not(#_):not(#__):not(#___){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"buy sell";gap:12px;align-items:start;padding:2px 0 12px;margin:0 0 12px;border-bottom:1px solid var(--pline)}
-#depthRows .dhead .lbl:not(#_):not(#__):not(#___){font-size:12px;color:var(--pt2)}
-#depthRows .dhead .px:not(#_):not(#__):not(#___){font-size:19px;font-weight:600;line-height:1.3;margin-top:1px}
-#depthRows .dhead .buy .px:not(#_):not(#__):not(#___){color:var(--pbuy)}
-#depthRows .dhead .sell .px:not(#_):not(#__):not(#___){color:var(--psell)}
-#depthRows .dhead .dsum:not(#_):not(#__){margin-top:2px;font-size:12px;line-height:1.45;color:var(--pt2)}
-#depthRows .dfor:not(#_):not(#__){color:var(--pt2)}
-#depthRows .dlh,#depthRows .drow:not(#_):not(#__):not(#___){display:grid;grid-template-columns:minmax(0,1fr) 76px minmax(0,1fr);align-items:center}
-#depthRows .dlh{padding:0 6px 6px 12px;border-bottom:1px solid var(--pline);font-size:11.5px;color:var(--pt3);white-space:nowrap}
-#depthRows .dlh span:nth-child(2){text-align:center}#depthRows .dlh span:last-child{text-align:right}
-#depthRows .dlad{position:relative;isolation:isolate}#depthRows .dlad>.dlh{position:sticky;top:var(--dtop,0px);z-index:2;background:var(--pbg);padding-top:8px}
-#depthRows .drow:not(#_):not(#__):not(#___){position:relative;width:100%;height:26px;min-height:0;padding:0 6px 0 12px;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;font:inherit;font-size:12.5px;line-height:1;text-align:left;cursor:pointer}
-@media (pointer:coarse){#depthRows .drow:not(#_):not(#__):not(#___){height:32px}}
-@media (hover:hover){#depthRows .drow:not(#_):not(#__):not(#___):hover{background:#111215}}
-#depthRows .drow[aria-pressed="true"]:not(#_):not(#__):not(#___){background:var(--praise);box-shadow:inset 2px 0 0 #5c616b}
-#depthRows .drow:focus-visible:not(#_){outline:1px solid #5c616b;outline-offset:-1px}
-#depthRows .drow>span{position:relative;z-index:1;min-width:0;white-space:nowrap}
-#depthRows .drow.ask .lp{color:var(--psell)}#depthRows .drow.bid .lp{color:var(--pbuy)}
-#depthRows .drow .ld{text-align:center;color:var(--pt3)}
-#depthRows .drow .la{text-align:right;color:#dcdee2}
-#depthRows .drow .la .z{color:var(--pt3)}
-#depthRows .drow .lu{margin-left:5px;font-size:11.5px;color:var(--pt2)}
-#depthRows .lbar{position:absolute;top:3px;bottom:3px;right:0;pointer-events:none}
-#depthRows .lbar.ask{background:rgba(208,96,94,.17)}#depthRows .lbar.bid{background:rgba(63,174,132,.17)}
-#depthRows .lbar.up.ask{background:transparent;box-shadow:inset 0 0 0 1px rgba(208,96,94,.4)}
-#depthRows .lbar.up.bid{background:transparent;box-shadow:inset 0 0 0 1px rgba(63,174,132,.4)}
-#depthRows .lbar.cut::before{content:"";position:absolute;left:3px;top:50%;width:4px;height:4px;border-top:1.5px solid currentColor;border-left:1.5px solid currentColor;transform:translateY(-50%) rotate(-45deg)}
-#depthRows .lbar.cut.ask{color:rgba(208,96,94,.9)}#depthRows .lbar.cut.bid{color:rgba(63,174,132,.9)}
-#depthRows .dmid{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:8px 6px 8px 12px;margin:3px 0;border-top:1px solid var(--pline);border-bottom:1px solid var(--pline);white-space:nowrap}
-#depthRows .dmid .mv{font-size:15px;font-weight:600;color:var(--pt1)}
-#depthRows .dmid .ml{font-size:11.5px;color:var(--pt3)}
-#depthRows .dmid .ms{margin-left:auto;font-size:12px;color:var(--pt2)}
-#depthRows .drow{scroll-margin:64px 0 96px}#depthRows .dfoot{position:sticky;bottom:var(--dbot,0px);z-index:2;background:var(--pbg);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px);display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 14px;margin-top:4px;padding-top:10px;border-top:1px solid var(--pline)}
+#depthRows .dfor:not(#_):not(#__){color:var(--pt2)}#depthRows .dfoot{position:sticky;bottom:var(--dbot,0px);z-index:2;background:var(--pbg);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px);display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 14px;margin-top:4px;padding-top:10px;border-top:1px solid var(--pline)}
 #depthRows .dfoot .dread:not(#_):not(#__):not(#___){flex:1 1 200px;min-height:0;margin:0;padding:0;border:0;font-size:12.5px;line-height:1.5;color:var(--pt2)}
 #depthRows .dfoot .dread b:not(#_){color:var(--pt1)}
 #depthRows .dfoot .dread:not(#_):not(#__):not(#___):not(#____){flex:1 1 100%}
 #depthRows .dpool{display:flex;flex-direction:column;gap:2px;flex:0 1 auto}#depthRows .dpool .pv{font-size:28px;font-weight:600;line-height:1.1;color:#F4F4F5;font-variant-numeric:tabular-nums;letter-spacing:-.01em}#depthRows .dpool .pu{font-size:14px;font-weight:500;color:var(--pt3);margin-left:6px}#depthRows .dpool .pl{font-size:12px;color:var(--pt3)}#depthRows .dpool.dsp{align-items:flex-end;align-self:flex-end;text-align:right;margin-left:auto}#depthRows .dpool.dsp .pv{font-size:20px;color:var(--pt1)}
-#depthRows .dgrp{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;margin-left:auto;padding:2px;border-radius:8px;background:var(--praise)}
-#depthRows .dctl{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px 8px;flex:0 0 auto;margin-left:auto}#depthRows .dctl .dgrp{margin-left:0}#depthRows .dhead .px .ux{font-size:11px;font-weight:500;margin-left:4px;color:var(--pt3,#7a7f89)}
-@media (max-width:359px){#depthRows .dunit>span{display:none}#depthRows .dctl{gap:6px 6px}}
-#depthRows .dgrp>span{padding:0 6px;font-size:12px;color:var(--pt3)}
-#depthRows .dgrp button:not(#_):not(#__){min-height:28px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--pt2);font:500 12px system-ui,-apple-system,sans-serif;cursor:pointer}
-#depthRows .dgrp button[aria-pressed="true"]:not(#_):not(#__){background:#24262b;color:var(--pt1)}
-@media (pointer:coarse){#depthRows .dgrp button:not(#_):not(#__){min-height:36px;padding:0 11px}}
 #depthRows details.dmore:not(#_){border-color:var(--pline)}
 #depthRows .dmore summary:not(#_){color:var(--pt1)}
 #statusRows .st-sum:not(#_):not(#__):not(#___){border-bottom-color:var(--pline)}
@@ -621,7 +542,6 @@ footer .disc:not(#_):not(#__){color:#bdbdbd}
 #depthPane .fine{font-size:12px;line-height:1.55;margin:10px 0 0}
 #depthPane details .fine{margin:0 0 12px}
 #depthPane .dp-sc{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:10px 12px 0;scrollbar-width:thin;scrollbar-color:#2a2c31 transparent}
-#depthPane #depthRows .dlad>.dlh{padding-top:6px}
 #depthPane #depthRows .dfoot{padding-bottom:8px}
 #depthPane #depthRows>.fine:last-child{margin-bottom:12px}
 /* On wide screens the opened panel keeps a readable column, centred over the chart. */
@@ -636,7 +556,6 @@ footer .disc:not(#_):not(#__){color:#bdbdbd}
 #priceBtn .phead .xmrico{flex:0 0 auto;width:14px;height:14px;margin-right:-3px;display:block}
 @media (min-width:900px){#priceBtn .phead .xmrico{width:15px;height:15px}}
 /* The middle price large, the spread on its own line under it. */
-#depthRows .dmid:not(#_){padding:10px 6px 9px 12px;margin:4px 0;border-top:0;border-bottom:0;row-gap:3px}#depthRows .dmid .mv:not(#_){font-size:20px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}#depthRows .dmid .ms:not(#_){flex:0 0 100%;margin-left:0;font-size:12px}
 /* Depth is its own tab, first in the row. */
 #depthBtn:not(#_):not(#__):not(#___){font-weight:620;color:#e4e4e4;letter-spacing:.005em}
 #priceBtn .plive .plt{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -652,8 +571,6 @@ footer .disc:not(#_):not(#__){color:#bdbdbd}
 #depthPane:not(#_) .dp-sc{padding-top:0}
 /* The live dot beside the ticker is centred on the ticker line. The page-wide .warn notice style (box, border, fill) must never reach it. */
 #priceBtn .plive:not(#_):not(#__){padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;line-height:0;align-self:center}
-#depthRows .lbar.up.ask:not(#_){background:repeating-linear-gradient(135deg,rgba(208,96,94,.2) 0 2px,rgba(208,96,94,.06) 2px 6px);box-shadow:none}
-#depthRows .lbar.up.bid:not(#_){background:repeating-linear-gradient(135deg,rgba(63,174,132,.2) 0 2px,rgba(63,174,132,.06) 2px 6px);box-shadow:none}
 /* About headings run into a thin rule. */
 #infoCard h3:not(#_):not(#__){display:flex;align-items:center;gap:10px}
 #infoCard h3:not(#_):not(#__)::after{content:"";flex:1 1 auto;height:0;border-top:1px solid #2c2c2c}
@@ -704,26 +621,14 @@ html body #srcMenu:not(#_):not(#__):not(#___){background:var(--k-s1)!important;b
 html body #srcMenu .srow:not(#_){padding-top:12px;padding-bottom:12px}
 /* Depth: plain black, space and type only */
 html body #depthPane:not(#_):not(#__){--pbg:var(--k-bg);background:var(--k-bg)!important;box-shadow:none}
-html body #depthRows .dlead:not(#_):not(#__){color:var(--k-t2)}
-html body #depthRows .dhead:not(#_):not(#__):not(#___):not(#____),html body #depthRows .dst:not(#_):not(#__):not(#___):not(#____){background:none!important;box-shadow:none;padding-left:0;padding-right:0}
-html body #depthRows .dhead:not(#_):not(#__):not(#___):not(#____){padding:6px 0 0;margin:0 0 22px}
-html body #depthRows .dstats:not(#_):not(#__):not(#___):not(#____){margin:0 0 26px;gap:0;padding:0;background:none}
+html body #depthRows .dst:not(#_):not(#__):not(#___):not(#____){background:none!important;box-shadow:none;padding-left:0;padding-right:0}
 html body #depthRows .dst:not(#_):not(#__):not(#___):not(#____){padding:0}
 html body #depthRows .dst .k:not(#_):not(#__){white-space:nowrap}
-html body #depthRows .lbl:not(#_):not(#__),html body #depthRows .dst .k:not(#_):not(#__),html body #depthRows .dlh span:not(#_):not(#__){color:#8b8b93;font-weight:500}
-html body #depthRows .dsum:not(#_):not(#__),html body #depthRows .dst small:not(#_):not(#__),html body #depthRows .dgrp > span:not(#_):not(#__){color:var(--k-t3)}
-html body #depthRows .dhead .px:not(#_):not(#__):not(#___):not(#____){font-size:36px;font-weight:700;letter-spacing:-.04em;line-height:1.1}
+html body #depthRows .lbl:not(#_):not(#__),html body #depthRows .dst .k:not(#_):not(#__){color:#8b8b93;font-weight:500}
+html body #depthRows .dst small:not(#_):not(#__){color:var(--k-t3)}
 html body #depthRows .dst b:not(#_):not(#__):not(#___):not(#____){font-size:19px;font-weight:650;letter-spacing:-.02em}
 html body #depthRows .mv:not(#_):not(#__):not(#___):not(#____){font-size:34px;font-weight:700;letter-spacing:-.04em}
-html body #depthRows .dgrp:not(#_):not(#__):not(#___):not(#____){background:none!important;box-shadow:none}
-html body #depthRows .dgrp button:not(#_):not(#__):not(#___):not(#____){background:transparent!important;color:var(--k-t2);border-radius:999px;box-shadow:none;font-weight:550}
-html body #depthRows .dgrp button[aria-pressed="true"]:not(#_):not(#__):not(#___):not(#____){background:var(--k-sel)!important;color:var(--k-og);font-weight:650}
-html body #depthRows .dlh:not(#_):not(#__):not(#___),html body #depthPane .dfoot:not(#_):not(#__):not(#___){background:var(--k-bg)!important;z-index:5}
-html body #depthRows .lbar:not(#_):not(#__):not(#___){border-radius:999px;top:6px;bottom:6px}
-html body #depthRows .lbar.ask:not(#_):not(#__):not(#___){background:rgba(208,96,94,.24)}
-html body #depthRows .lbar.bid:not(#_):not(#__):not(#___){background:rgba(63,174,132,.24)}
-html body #depthRows .lbar.up.ask:not(#_):not(#__):not(#___){background:repeating-linear-gradient(135deg,rgba(208,96,94,.30) 0 2px,rgba(208,96,94,.08) 2px 6px)}
-html body #depthRows .lbar.up.bid:not(#_):not(#__):not(#___){background:repeating-linear-gradient(135deg,rgba(63,174,132,.30) 0 2px,rgba(63,174,132,.08) 2px 6px)}
+html body #depthPane .dfoot:not(#_):not(#__):not(#___){background:var(--k-bg)!important;z-index:5}
 html body #depthBar:not(#_):not(#__):not(#___){background:none!important}
 html body #depthBar .dbl:not(#_):not(#__):not(#___):not(#____){font-weight:700;letter-spacing:-.02em;color:#F4F4F5}
 html body footer:not(#_),html body footer:not(#_) a{color:var(--k-t3)}
@@ -744,29 +649,6 @@ html body .shv-x:not(#_):not(#__){background:transparent;color:#a1a1aa}
 .shv-go.ok .ck{stroke-dasharray:22;stroke-dashoffset:22;animation:ckdraw .3s ease-out forwards}
 @keyframes ckdraw{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){.unit-btn.uflip,.shv-go.ok .ck{animation:none;stroke-dashoffset:0}}
-/* Buy and sell colours in the Offer pool. */
-html body #depthRows .dhead .buy .px:not(#_):not(#__):not(#___){color:#8fd9c2}
-html body #depthRows .dhead .sell .px:not(#_):not(#__):not(#___){color:#e8a0aa}
-html body #depthRows .drow.bid .lp:not(#_):not(#__):not(#___){color:#8fd9c2}
-html body #depthRows .drow.ask .lp:not(#_):not(#__):not(#___){color:#e8a0aa}
-html body #depthRows .lbar.bid:not(#_):not(#__):not(#___){background:rgba(127,209,185,.20)}
-html body #depthRows .lbar.ask:not(#_):not(#__):not(#___){background:rgba(226,141,153,.20)}
-html body #depthRows .lbar.up.bid:not(#_):not(#__):not(#___){background:repeating-linear-gradient(135deg,rgba(127,209,185,.30) 0 2px,rgba(127,209,185,.08) 2px 6px)}
-html body #depthRows .lbar.up.ask:not(#_):not(#__):not(#___){background:repeating-linear-gradient(135deg,rgba(226,141,153,.30) 0 2px,rgba(226,141,153,.08) 2px 6px)}
-html body #depthRows .lbar.cut.bid:not(#_):not(#__):not(#___){color:rgba(127,209,185,.9)}
-html body #depthRows .lbar.cut.ask:not(#_):not(#__):not(#___){color:rgba(226,141,153,.9)}
-/* Offer pool ring. */
-html body #depthRows .dringw{margin-top:6px}
-html body #depthRows .dring{display:block;width:100%;max-width:460px;margin:4px auto 0;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
-html body #depthRows .dring:focus-visible{outline:1px solid #5c616b}
-html body #depthRows .dring .ev{fill:#25272e}
-html body #depthRows .dring.sel .rg:not(.on){opacity:.18}
-html body #depthRows .dring .off{opacity:.16}
-html body #depthRows .dring .dr-t{font-size:24px;font-weight:700;fill:var(--t-1);font-variant-numeric:tabular-nums}
-html body #depthRows .dring .dr-c{fill:var(--t-2);font-weight:500}
-html body #depthRows .dring .dr-u{font-size:.68em}
-html body #depthRows .dring .dr-s{font-size:12px;fill:var(--t-3)}
-@media (hover:hover){html body #depthRows .dring .rg{transition:opacity var(--dur-effects) var(--spring-effects)}html body #depthRows .dring.sel .rg:hover{opacity:.85}}
 /* Surface colours and shared shapes. */
 :root{
   --s-bg:#101011;--s-low:#161618;--s-mid:#19191b;--s-high:#222225;--s-top:#2a2a2e;
@@ -831,7 +713,6 @@ html body #timeframes .tgrp #moreBtn[aria-expanded="true"]:not(#_):not(#__):not(
   html body #timeframes button.unit-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){padding:0 8px;height:30px;font-size:12px}
   html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____){width:30px;height:30px}
 }
-/* Offer pool source filter: a plain row that doubles as the colour key; what is selected is white, the rest dims while a source is picked */
 /* Chart tools: one strip of icons */
 html body #timeframes .tbpop[hidden]:not(#_):not(#__){display:none}
 html body #timeframes .tbpop button.active:not(#_):not(#__):not(#___):not(#____):not(#_____){color:var(--og)!important}
@@ -875,7 +756,7 @@ html body #srcMenu .srow:not(#_):not(#__):not(#___){display:flex;justify-content
 html body #srcMenu .srow .num:not(#_):not(#__):not(#___){font-size:14px;font-weight:600;color:var(--t-1)}
 html body #srcMenu .srow.out:not(#_):not(#__):not(#___) span:not(#_):not(#__):not(#___){color:#85858f;font-size:14px;font-weight:450}
 html body #srcMenu .snote:not(#_):not(#__):not(#___){margin:8px 0 0;padding:0;background:none;font-size:12px;line-height:1.5;color:#85858f}
-/* Offer pool bar and sheets */
+/* Market depth bar and sheets */
 html body #depthBar:not(#_):not(#__):not(#___):not(#____){
   height:42px;padding:0 14px;border-radius:14px!important;background:var(--s-low)!important;
   transition:border-radius var(--dur-fast) var(--spring-spatial),transform var(--dur-fast) var(--spring-spatial),background-color var(--dur-effects) var(--spring-effects)
@@ -969,7 +850,7 @@ html body footer a[href="/developers"]:not(#_):not(#__):not(#___):not(#____){col
 @media(min-width:600px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){justify-content:center;gap:28px}html body footer #fSupport:not(#_):not(#__):not(#___){margin-right:0}}
 @media(max-width:350px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){gap:14px}}
 html body #fSupport .supw:not(#_):not(#__){display:inline}
-/* Frame. The page is one instrument: toolbar, chart, Offer pool row and footer, edge to edge, split by one hairline.
+/* Frame. The page is one instrument: toolbar, chart, Market depth row and footer, edge to edge, split by one hairline.
    Controls are plain text and icons with no fill; the selected one is orange, with a thin line under it on the two switches. One gutter (--g) lines up every left and right edge.
    Panels use one radius (--r); buttons that commit to something are solid white. */
 :root{--g:16px;--r:10px;--line:#262629;--t-3:#8b8b94}
@@ -1028,7 +909,7 @@ html body #priceBtn .plive .plv:not(#_):not(#__):not(#___):not(#____):not(#_____
 html body #timeframes .tgrp #drawDelete:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){background:none!important}
 @media(max-width:430px){html body #timeframes .tgrp:has(#drawDelete[style*="inline"]) #shareBtn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){display:none}}
 html body .chartbox:not(#_)::before{content:"";position:absolute;bottom:calc(var(--axh,28px) + 1px);right:0;width:var(--axw,54px);height:16px;background:linear-gradient(rgba(16,16,17,0),#101011 65%);pointer-events:none;z-index:2}
-/* Offer pool row and footer */
+/* Market depth row and footer */
 html body #depthBar:not(#_):not(#__):not(#___):not(#____):not(#_____){height:44px;padding:0 var(--g);border-radius:0!important;background:none!important;box-shadow:inset 0 1px 0 var(--line),inset 0 -1px 0 var(--line);transform:none}
 html body #depthBar .dbl:not(#_):not(#__):not(#___):not(#____):not(#_____){font-size:13px;font-weight:600;letter-spacing:-.01em;color:var(--t-1)}
 html body #depthBar .dbv:not(#_):not(#__){font-size:13px}
@@ -1036,7 +917,7 @@ html body #depthBar .dbi:not(#_):not(#__){color:#f4f4f5}html body #depthBar .dbi
 html body footer:not(#_):not(#__):not(#___):not(#____):not(#_____){margin:0;height:40px;min-height:40px;padding:0 var(--g)}
 html body footer .flinks:not(#_):not(#__):not(#___):not(#____):not(#_____){font-size:12.5px;align-items:center}
 @media(min-width:600px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____):not(#_____){gap:24px}}
-/* Offer pool panel */
+/* Market depth panel */
 html body #depthPane:not(#_):not(#__):not(#___) .dp-sc:not(#_){padding-left:var(--g);padding-right:var(--g)}
 html body #depthRows .dfoot:not(#_):not(#__):not(#___):not(#____){align-items:flex-start}
 html body #depthRows .dpool:not(#_):not(#__){align-self:flex-start;gap:4px}
@@ -1083,8 +964,25 @@ html body #styleBtn[data-style="candles"] svg[data-s="candles"]:not(#_):not(#__)
 @media(max-width:500px){html body #timeframes:not(#_):not(#__):not(#___){--tp:9px}}
 @media(max-width:400px){html body #timeframes:not(#_):not(#__):not(#___){--tp:8px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:33px}}
 @media(max-width:350px){html body #timeframes:not(#_):not(#__):not(#___){--tp:5.5px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:30px}}
-/* Offer pool: each source keeps one shade of blue (DCOL); a tapped distance or day stays as it is and the rest dims. */
-html body #depthRows .dring .ev{fill:#2e2e33}
+/* Market depth: buy offers left, sell offers right, distance from the price between them. */
+#depthRows .mdh{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;margin:6px 0 10px}
+#depthRows .mdh>div{display:flex;flex-direction:column;gap:3px;min-width:0;white-space:nowrap}
+#depthRows .mdh>div:last-child{align-items:flex-end}#depthRows .mdh .mp{align-items:center}
+#depthRows .mdh span{display:flex;align-items:center;gap:7px;font-size:13px;line-height:16px;color:var(--t-2)}
+#depthRows .mdh span i{width:9px;height:9px;border-radius:2px}
+#depthRows .mdh b{font-size:20px;line-height:25px;font-weight:550;color:var(--t-1);font-variant-numeric:tabular-nums}
+#depthRows .mdh .btc b{font-size:14px}
+#depthRows .mdh em{margin-left:5px;font-style:normal;font-weight:400;font-size:13px;color:var(--t-3)}
+#depthRows i.b{background:#ff944d}#depthRows i.s{background:#ececee}#depthRows i.m{background:#7b7b84}
+html body #depthRows .mdw:not(#_):not(#__):not(#___){display:grid;grid-template-columns:36px minmax(0,1fr) 48px minmax(0,1fr) 36px;align-items:center;gap:0 6px;width:100%;height:32px;min-height:0;margin:0;padding:0;border:0;border-radius:6px;background:none;font:inherit;cursor:pointer;transition:opacity .15s}
+#depthRows .mdw .mn{font-size:13px;line-height:1;text-align:left;color:var(--t-1);font-variant-numeric:tabular-nums;white-space:nowrap}#depthRows .mdw .mn.r{text-align:right}
+#depthRows .mdw .md{font-size:12px;line-height:1;text-align:center;color:var(--t-3);font-variant-numeric:tabular-nums}
+#depthRows .mdw .mt{display:flex;height:14px}#depthRows .mdw .mt.l{justify-content:flex-end}
+#depthRows .mdw .mb{display:flex;min-width:2px;border-radius:3px;overflow:hidden}#depthRows .mdw .mt.l .mb{flex-direction:row-reverse}
+#depthRows .mdw .mb i{flex:1 1 0;height:100%}
+#depthRows .mdl:has([aria-pressed="true"]) .mdw[aria-pressed="false"]{opacity:.35}
+@media(max-width:350px){#depthRows .mdw .mn{font-size:12px}#depthRows .mdh span{font-size:12px;gap:5px}#depthRows .mdh b{font-size:17px}#depthRows .mdh em{margin-left:3px;font-size:11.5px}#depthRows .mdh .btc b{font-size:12.5px}}
+#depthRows .dfoot .dread{min-height:57px!important}
 html body #depthRows .dshare:not(#_):not(#__):not(#___){flex:none;display:inline-flex;align-items:center;justify-content:flex-end;width:44px;height:44px;margin:-6px 0 0 auto;padding:0;border:0;background:none;color:var(--t-1);cursor:pointer}
 html body #depthRows .dshare svg:not(#_):not(#__){width:22px;height:22px;stroke-width:2.3;overflow:visible}
 html body #depthRows .dshare:active{opacity:.6}
@@ -1092,17 +990,16 @@ html body #depthRows .dshare:active{opacity:.6}
 #depthRows .dscs{flex:1 1 100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;margin:2px 0 0}
 html body #depthRows .dsc:not(#_):not(#__):not(#___){display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:0;padding:12px 0;border:0;border-radius:0;background:none;font:inherit;text-align:left;cursor:pointer;transition:opacity .15s}
 #depthRows .dsc span{display:flex;align-items:center;gap:7px;font-size:13px;line-height:16px;color:var(--t-2)}
-#depthRows .dsc i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--kc)}
-#depthRows .dsc i.h{background:none;box-shadow:inset 0 0 0 1.8px var(--kc)}
+#depthRows .dsc i{flex:none;width:9px;height:9px;border-radius:2px;background:#7b7b84}
 #depthRows .dsc b{font-size:16px;line-height:20px;font-weight:500;color:var(--t-1);font-variant-numeric:tabular-nums}
 #depthRows .dscs.picking .dsc[aria-pressed="false"]{opacity:.4}
-@media(max-width:350px){#depthRows .dscs{gap:0 6px}#depthRows .dsc span{font-size:11.5px;gap:5px}#depthRows .dsc i{width:7px;height:7px}#depthRows .dsc b{font-size:15px}}
+@media(max-width:350px){#depthRows .dscs{gap:0 6px}#depthRows .dsc span{font-size:11.5px;gap:5px}#depthRows .dsc b{font-size:15px}}
 html body #depthRows .dfor.sr:not(#_):not(#__){position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style></head><body>
-<header><h1 class="brand"><span class="sr">ChartXMR</span><img class="mark" src="/logo-mark.png?v=12" alt="" width="50" height="52"></h1><div class="livebox"><span id="livePulse" class="live-dot idle" aria-hidden="true"></span><span id="updated">Connecting…</span><button id="srcWarn" class="src-warn" type="button" style="display:none"></button></div><div class="hdr-btns"><button id="depthBtn" type="button" aria-label="Offer pool" title="Depth" aria-expanded="true" aria-controls="depthPane"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7h4"/><path d="M5 11h7"/><path d="M9 15h3"/><path d="M12 9h4"/><path d="M12 13h7"/><path d="M12 17h3"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Depth</span><span class="dsp" aria-hidden="true"></span></button><a id="statusLink" href="/#status" aria-expanded="false" aria-controls="infoPanel" title="Source status" aria-label="Source status: readings received from each source"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-6-16-3 8H2"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Status</span></a><button id="infoBtn" type="button" aria-label="About this chart and how the price is made" title="About" aria-expanded="false" aria-controls="infoPanel"><span class="ico"><svg class="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">About</span></button></div></header>
+<header><h1 class="brand"><span class="sr">ChartXMR</span><img class="mark" src="/logo-mark.png?v=12" alt="" width="50" height="52"></h1><div class="livebox"><span id="livePulse" class="live-dot idle" aria-hidden="true"></span><span id="updated">Connecting…</span><button id="srcWarn" class="src-warn" type="button" style="display:none"></button></div><div class="hdr-btns"><button id="depthBtn" type="button" aria-label="Market depth" title="Depth" aria-expanded="true" aria-controls="depthPane"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7h4"/><path d="M5 11h7"/><path d="M9 15h3"/><path d="M12 9h4"/><path d="M12 13h7"/><path d="M12 17h3"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Depth</span><span class="dsp" aria-hidden="true"></span></button><a id="statusLink" href="/#status" aria-expanded="false" aria-controls="infoPanel" title="Source status" aria-label="Source status: readings received from each source"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-6-16-3 8H2"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Status</span></a><button id="infoBtn" type="button" aria-label="About this chart and how the price is made" title="About" aria-expanded="false" aria-controls="infoPanel"><span class="ico"><svg class="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">About</span></button></div></header>
 <div class="controls" id="timeframes"><div id="tbPop" class="tbpop" hidden role="toolbar" aria-orientation="vertical" aria-label="Drawing tools"><button type="button" data-tool="rect" title="Support or resistance zone" aria-label="Support or resistance zone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="8" fill="currentColor" fill-opacity=".24" stroke="none"/><path d="M3 8h18"/><path d="M3 16h18"/></svg><span>Zone</span></button><button type="button" data-tool="channel" title="Trend channel" aria-label="Trend channel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5 14.5 4"/><path d="m10.4 18.3 8.2-7.1"/><circle cx="8.8" cy="19.7" r="1.9"/><circle cx="20.2" cy="9.8" r="1.9"/></svg><span>Trend</span></button><button type="button" data-tool="measure" title="Measure percent move" aria-label="Measure percent move" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 5.5l-13 13"/><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="17" r="2.6"/></svg><span>Measure</span></button></div><span class="tfgrp" role="group" aria-label="Time frame"><button data-tf="D">1D</button><button data-tf="W">1W</button><button data-tf="M">1M</button><button data-tf="Q">3M</button><button data-tf="Y">1Y</button></span><button id="unitBtn" class="unit-btn" type="button" role="switch" aria-checked="false" title="Switch between USD and BTC" aria-label="Show the price in Bitcoin"><i aria-hidden="true"></i><span>USD</span><span>BTC</span></button><span class="tgrp"><button id="styleBtn" class="tool-btn" type="button" aria-label="Switch to candles" title="Switch to candles"><svg data-s="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 3.6v16.8"/><path d="M3.6 8h3.6"/><path d="M7.2 15.2h3"/><path d="M16.8 3.6v16.8"/><path d="M13.8 16.8h3"/><path d="M16.8 8h3.6"/></svg><svg data-s="candles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 3.6v3.6"/><rect width="5.2" height="8.4" x="4.6" y="7.2" rx="1.2"/><path d="M7.2 15.6v4.8"/><path d="M16.8 3.6v4.8"/><rect width="5.2" height="8.4" x="14.2" y="8.4" rx="1.2"/><path d="M16.8 16.8v3.6"/></svg></button><button id="moreBtn" class="tool-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.6 20.4 1-4.9 11-11a2.76 2.76 0 0 1 3.9 3.9l-11 11z"/><path d="m13 7.1 3.9 3.9"/></svg></button><button id="shareBtn" class="tool-btn" type="button" aria-label="Share chart as an image" title="Share chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.4V3.8"/><path d="M7.8 7.8 12 3.6l4.2 4.2"/><path d="M3.6 13.6v3.6a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-3.6"/></svg></button><button id="drawDelete" class="tool-btn" title="Delete selected drawing" aria-label="Delete selected drawing" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11.5v4.5"/><path d="M14 11.5v4.5"/><path d="M3.5 6.5h17"/><path d="M5.5 6.5l.8 11.3a3 3 0 0 0 3 2.7h5.4a3 3 0 0 0 3-2.7l.8-11.3"/><path d="M8.8 6.2V5a1.8 1.8 0 0 1 1.8-1.8h2.8A1.8 1.8 0 0 1 15.2 5v1.2"/></svg></button></span><span class="hint" id="hint"></span><div id="ohlcLabel" class="ohlc-label"><span><span class="k">O</span><span class="v" id="ohlcOpen">—</span></span><span><span class="k">H</span><span class="v" id="ohlcHigh">—</span></span><span><span class="k">L</span><span class="v" id="ohlcLow">—</span></span><span><span class="k">C</span><span class="v" id="ohlcClose">—</span></span><span><span class="v chg" id="ohlcChg"></span></span></div></div>
-<div id="split"><div class="chartbox"><div id="chart"></div><img class="cmark" src="/logo-mark.png?v=12" alt="" width="34" height="35" aria-hidden="true"><div id="chartLoad" class="chart-load on" aria-hidden="true"><div class="bars"><i style="height:38%;animation-delay:0.00s"></i><i style="height:46%;animation-delay:0.12s"></i><i style="height:42%;animation-delay:0.24s"></i><i style="height:55%;animation-delay:0.36s"></i><i style="height:50%;animation-delay:0.48s"></i><i style="height:61%;animation-delay:0.60s"></i><i style="height:57%;animation-delay:0.72s"></i><i style="height:52%;animation-delay:0.84s"></i><i style="height:64%;animation-delay:0.00s"></i><i style="height:70%;animation-delay:0.12s"></i><i style="height:66%;animation-delay:0.24s"></i><i style="height:74%;animation-delay:0.36s"></i><i style="height:69%;animation-delay:0.48s"></i><i style="height:63%;animation-delay:0.60s"></i><i style="height:71%;animation-delay:0.72s"></i><i style="height:78%;animation-delay:0.84s"></i><i style="height:73%;animation-delay:0.00s"></i><i style="height:81%;animation-delay:0.12s"></i><i style="height:76%;animation-delay:0.24s"></i><i style="height:70%;animation-delay:0.36s"></i><i style="height:77%;animation-delay:0.48s"></i><i style="height:84%;animation-delay:0.60s"></i><i style="height:80%;animation-delay:0.72s"></i><i style="height:88%;animation-delay:0.84s"></i></div></div><button id="priceBtn" class="chart-price" type="button" aria-expanded="false" aria-controls="srcMenu"><span class="phead"><svg class="xmrico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span id="ppair">XMR / USD</span><span id="plive" class="plive" hidden><i aria-hidden="true"></i><span class="plt"></span><span class="plv" aria-hidden="true"></span></span></span><span id="price" aria-live="polite">—</span><span id="pchg" class="pchg" title="Change from the previous bar’s close"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="srcMenu" class="srcmenu" role="region" aria-label="Sources in the price" hidden></div></div><aside id="depthPane" class="off" aria-label="Offer pool"><div class="dgrab" aria-hidden="true"><i></i></div><div class="dp-sc"><div id="depthRows"><p class="fine">Loading…</p></div></div></aside></div>
-<button id="depthBar" type="button" aria-controls="depthPane" aria-expanded="false" aria-label="Offer pool"><span class="dbl">Offer pool</span><span class="dbv" aria-hidden="true"></span><span class="dbi" aria-hidden="true"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button>
+<div id="split"><div class="chartbox"><div id="chart"></div><img class="cmark" src="/logo-mark.png?v=12" alt="" width="34" height="35" aria-hidden="true"><div id="chartLoad" class="chart-load on" aria-hidden="true"><div class="bars"><i style="height:38%;animation-delay:0.00s"></i><i style="height:46%;animation-delay:0.12s"></i><i style="height:42%;animation-delay:0.24s"></i><i style="height:55%;animation-delay:0.36s"></i><i style="height:50%;animation-delay:0.48s"></i><i style="height:61%;animation-delay:0.60s"></i><i style="height:57%;animation-delay:0.72s"></i><i style="height:52%;animation-delay:0.84s"></i><i style="height:64%;animation-delay:0.00s"></i><i style="height:70%;animation-delay:0.12s"></i><i style="height:66%;animation-delay:0.24s"></i><i style="height:74%;animation-delay:0.36s"></i><i style="height:69%;animation-delay:0.48s"></i><i style="height:63%;animation-delay:0.60s"></i><i style="height:71%;animation-delay:0.72s"></i><i style="height:78%;animation-delay:0.84s"></i><i style="height:73%;animation-delay:0.00s"></i><i style="height:81%;animation-delay:0.12s"></i><i style="height:76%;animation-delay:0.24s"></i><i style="height:70%;animation-delay:0.36s"></i><i style="height:77%;animation-delay:0.48s"></i><i style="height:84%;animation-delay:0.60s"></i><i style="height:80%;animation-delay:0.72s"></i><i style="height:88%;animation-delay:0.84s"></i></div></div><button id="priceBtn" class="chart-price" type="button" aria-expanded="false" aria-controls="srcMenu"><span class="phead"><svg class="xmrico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span id="ppair">XMR / USD</span><span id="plive" class="plive" hidden><i aria-hidden="true"></i><span class="plt"></span><span class="plv" aria-hidden="true"></span></span></span><span id="price" aria-live="polite">—</span><span id="pchg" class="pchg" title="Change from the previous bar’s close"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="srcMenu" class="srcmenu" role="region" aria-label="Sources in the price" hidden></div></div><aside id="depthPane" class="off" aria-label="Market depth"><div class="dgrab" aria-hidden="true"><i></i></div><div class="dp-sc"><div id="depthRows"><p class="fine">Loading…</p></div></div></aside></div>
+<button id="depthBar" type="button" aria-controls="depthPane" aria-expanded="false" aria-label="Market depth"><span class="dbl">Market depth</span><span class="dbv" aria-hidden="true"></span><span class="dbi" aria-hidden="true"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button>
 <footer><nav class="flinks"><a href="/#support" id="fSupport" aria-haspopup="dialog" aria-label="Support"><svg class="supico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span class="supw">Support</span></a><a href="/developers">API</a><a href="/#about" id="fAbout">About</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>
 <div id="ack" role="region" aria-label="Notice"><div>Built only from decentralized sources, so it can differ from exchange prices. Not an exchange or swap service, not a price you can trade at, and not financial advice. Estimates can be wrong or delayed. By using this site you agree to the <a href="/terms">Terms</a>, updated __TERMS_DATE__.</div><button id="ackOk">I agree</button></div>
 <div id="supPanel" role="dialog" aria-modal="true" aria-labelledby="supTitle" hidden><div id="supCard" tabindex="-1"><div class="suphd"><h2 id="supTitle">Support ChartXMR</h2><button id="supClose" class="iconbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><p class="suplead">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes.</p><p class="supaddr" id="supAddr">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</p><button id="supCopy" type="button">Copy address</button></div></div><div id="infoPanel" role="dialog" aria-modal="true" aria-label="About this chart"><div id="infoCard" tabindex="-1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2>About this chart</h2><button id="infoClose" class="iconbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="infoRows"></div><div id="statusRows" hidden></div><div id="legalRows" hidden></div></div></div>
@@ -1424,7 +1321,7 @@ function renderInfo(q){
 <li>The price is the average of the sources that are reporting. Each source counts equally.</li>
 <li>A source may be excluded for a period, for example when this site temporarily loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price then uses the remaining sources, and so do the candles saved at that time.</li>
 <li>With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one counts. A single source counts only within 10% of that price. Otherwise no price is shown until a second source returns.</li>
-<li>Offer pool shows the offers behind the price, by how far they are from it. The price averages the sources, so some offers to sell can be below it and some offers to buy above it.</li>
+<li>Market depth shows the offers behind the price, buy offers on one side and sell offers on the other, by how far they are from it. The price averages the sources, so some offers to sell can be below it and some offers to buy above it.</li>
 <li>Other decentralized markets are welcome. THORChain joins once its pool qualifies, and Serai is planned. Anyone can <a href="https://github.com/chartxmr/chartxmr/blob/main/CONTRIBUTING.md#suggesting-a-source" rel="noopener" target="_blank">suggest a source</a>, and each one is checked before it is added.</li>
 </ul>
 <h3>More detail</h3>
@@ -1446,7 +1343,7 @@ function renderInfo(q){
 
 // Display only: reads benchmark.depth (totals per source, lined up by the server against the middle of the best buy and sell offers). Hidden until the
 // readings carry it.
-const DEPTH_ST={hl:new Set(),row:null,side:null,q:null,grp:1,centre:true,ladK:null};
+const DEPTH_ST={hl:new Set(),row:null,q:null};
 // One colour per source: blue, violet, teal, sand. Side is shown by position.
 const DEPTH_COL={Bisq:'#4f73b8',Haveno:'#7864ad',BasicSwap:'#2a8073',Eigenwallet:'#a39257'};
 // Sources whose own network has announced a trading halt. The label shows only while that source has no reading; a reading always wins.
@@ -1456,122 +1353,72 @@ const PAUSE_LABEL={Eigenwallet:"Maintenance"};
 const PAUSE_NOTES={Haveno:"RetoSwap is temporarily unavailable. It returns to the price automatically when it is back.",Eigenwallet:"Eigenwallet's maker list is down for scheduled maintenance. It returns to the price automatically when it is back."};
 const DEPTH_ORDER=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"];  // alphabetical
 function fmtUsd(v){v=Number(v);return Number.isFinite(v)?'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'}
-// Offer pool: best buy and sell, the middle and the spread, with each source's share in the source picker. Eigenwallet's "up to" sizes are marked
-// separately.
-const ladAmt=v=>{v=Number(v);if(!(v>0))return '';if(v<0.1)return '<0.1';return v>=1000?Math.round(v).toLocaleString('en-US'):v.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})};
 // The bar under the chart. Its figures come from the numbers renderDepth shows (spread in the same rounded bps, as a %).
 function depthSummary(b,a,bps){const sp=bps==null?'':(Math.abs(bps)/100).toFixed(2)+'%',sg=bps==null?'':(bps<0?'\u2212':'')+sp;
   const t=document.querySelector('#depthBtn .dsp');if(t&&t.textContent!==sg)t.textContent=sg;
   const v=document.querySelector('#depthBar .dbv');if(!v)return;
-  // With one side missing (e.g. only Eigenwallet's sell-only list reporting), say so in grey instead of a lone price. The bar shows how much XMR the pool
-  // holds (all sources, buy + sell offers within the Depth range), the same total as the ring.
+  // With one side missing (e.g. only Eigenwallet's sell-only list reporting), say so in grey instead of a lone price. The bar shows how much XMR is listed
+  // (all sources, buy + sell offers within the Depth range), the same total as in the panel.
   const dd=(((DEPTH_ST.q||{}).benchmark||{}).depth)||null;let tot=0;
   if(dd&&dd.venues)for(const n in dd.venues){const x=dd.venues[n]||{};for(const k of ['bid','ask'])for(const q of (x[k]||[]))tot+=Number(q)||0}
   const h=tot>0?'<span class="t">'+esc(xmrAmt(tot))+' <em>XMR</em></span>':'';
   if(v.innerHTML!==h)v.innerHTML=h;
-  const bar=document.getElementById('depthBar');if(bar)bar.setAttribute('aria-label','Offer pool'+(tot>0?', '+xmrAmt(tot)+' XMR of liquidity listed within 5% of the price':''))}
+  const bar=document.getElementById('depthBar');if(bar)bar.setAttribute('aria-label','Market depth'+(tot>0?', '+xmrAmt(tot)+' XMR listed within 5% of the price':''))}
 const ladPx=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 // Depth in BTC: same offers, same distances; each USD price is multiplied by the site's BTC price / USD price.
 const DU={btc:false,f:1},dNum=v=>DU.btc?(Number(v)*DU.f).toFixed(6):ladPx(v),dFmt=v=>DU.btc?dNum(v)+' BTC':fmtUsd(v),dHead=v=>DU.btc?dNum(v)+'<span class="ux">BTC</span>':esc(fmtUsd(v));
-function depthGroup(d,n,side,g,k){let s=0;for(let r=g*k;r<g*k+k;r++)s+=d.venues[n][side][r]||0;return s}
 function renderDepth(q){DEPTH_ST.q=q;const d=((q||{}).benchmark||{}).depth,btn=document.getElementById('depthBtn'),host=document.getElementById('depthRows');if(!btn||!host)return;
   const dmEl=host.querySelector('details.dmore');const depthMoreOpen=!!(dmEl&&dmEl.open);
-  const oldLad=host.querySelector('.dlad'),sc=host.closest('.dp-sc');const oldMid=oldLad&&oldLad.querySelector('.dmid'),keepTop=oldLad&&sc&&!DEPTH_ST.centre&&DEPTH_ST.ladK===DEPTH_ST.grp?sc.scrollTop:null,keepMid=keepTop!=null&&oldMid&&oldMid.offsetHeight>0?oldMid.getBoundingClientRect().top-sc.getBoundingClientRect().top:null;
+  // The control that has the keyboard focus gets it back after the redraw.
+  const af=host.contains(document.activeElement)?document.activeElement:null,back=af?(af.dataset.r!=null?`.mdw[data-r="${af.dataset.r}"]`:af.dataset.v?`.dsc[data-v="${af.dataset.v}"]`:af.matches('.dshare')?'.dshare':af.matches('summary')?'summary':null):null;
   {const bm=(q||{}).benchmark||{},r=Number(bm.price_btc)/Number(bm.price);DU.canBtc=r>0&&Number.isFinite(r);DU.btc=unit==='btc'&&DU.canBtc;DU.f=DU.btc?r:1}
   const ok=d&&d.venues&&Object.keys(d.venues).length>0;
   if(!ok){depthSummary(null,null,null);host.innerHTML='<p class="fine">Depth by price level appears here once the sources’ offer totals arrive.</p>';return}
   const names=Object.keys(d.venues).sort((a,b)=>DEPTH_ORDER.indexOf(a)-DEPTH_ORDER.indexOf(b));
   for(const v of [...DEPTH_ST.hl])if(!names.includes(v))DEPTH_ST.hl.delete(v);const picking=DEPTH_ST.hl.size>0;
   const on=n=>!picking||DEPTH_ST.hl.has(n);
-  const rowsN=Math.round(d.max_pct/d.row_pct);const K=1;DEPTH_ST.grp=K;// 0.5% rows out to 5% each way
-  const step=d.row_pct*K;const gN=Math.ceil(rowsN/K);
-  let last=0,totB=0,totA=0,upB=0,upA=0;
-  for(let r=0;r<rowsN;r++){let any=false;for(const n of names){const b=d.venues[n].bid[r]||0,a=d.venues[n].ask[r]||0;if(b>0||a>0)any=true;if(on(n)){if(d.venues[n].up_to){upB+=b;upA+=a}else{totB+=b;totA+=a}}}if(any)last=r}
-  // Bars scale to real offers only; "up to" amounts run to the edge and are cut off there.
-  let peak=0,peakAll=0;for(let g=0;g<gN;g++)for(const side of ['bid','ask']){let rl=0,al=0;for(const n of names){const v=depthGroup(d,n,side,g,K);al+=v;if(!d.venues[n].up_to)rl+=v}peak=Math.max(peak,rl);peakAll=Math.max(peakAll,al)}
-  if(!(peak>0))peak=peakAll;let clipped=false;
-  const showG=Math.min(gN,Math.max(Math.ceil(6/K),Math.floor(last/K)+1));
+  const rowsN=Math.round(d.max_pct/d.row_pct),step=d.row_pct;
   const bb=d.best_bid,ba=d.best_ask;const midPx=Number(d.reference);
   const spD=bb&&ba?Number(ba.price)-Number(bb.price):null,spB=spD==null?null:spD/midPx*1e4;
   depthSummary(bb?Number(bb.price):null,ba?Number(ba.price):null,spD==null||!Number.isFinite(spB)?null:spD>=0?Math.round(spB):-Math.round(-spB));
-  const upLine=v=>v>0?`<div class="dsum up">+ up to ${esc(xmrAmt(v))} from Eigenwallet</div>`:'';
-  // Largest single sell offer among the shown sources = the most XMR one buyer can take in one trade.
-  const bigLine=()=>{let best=null;for(const n of names){if(!on(n))continue;const v=Number(d.venues[n].largest_ask)||0;if(v>0&&(!best||v>best.v))best={n,v,u:!!d.venues[n].up_to}}
-    return best?`<div class="dsum dbig">Largest single offer: ${best.u?'up to ':''}${esc(xmrAmt(best.v))} XMR · ${esc(best.n)}</div>`:''};
-  // Head = best buy / best sell with the source under each; the totals and the largest offer sit in one row underneath.
-  const big=(()=>{let best=null,bu=null;for(const n of names){if(!on(n))continue;const v=Number(d.venues[n].largest_ask)||0,u=!!d.venues[n].up_to;if(!(v>0))continue;if(u){if(!bu||v>bu.v)bu={n,v,u}}else if(!best||v>best.v)best={n,v,u}}return (bu&&(!best||bu.v>best.v))?bu:best})();// Eigenwallet's max swap counts for Largest offer
-  const tot1=(t,up)=>esc(xmrAmt((Number(t)||0)+(Number(up)||0))||'0')+' XMR',sub1=()=>'';// totals include Eigenwallet
-  const cell=(k,v,sub)=>`<div class="dst"><span class="k">${k}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  let h='';// The bar under the chart shows the nearest prices, so the panel starts with the ring.
+  let h='';
   if(picking)h+=`<div class="dfor sr">Showing ${esc(names.filter(n=>DEPTH_ST.hl.has(n)).map(SRCN).join(', '))} only</div>`;
-  const row=(g,side)=>{let real=0,up=0;for(const n of names){if(!on(n))continue;const v=depthGroup(d,n,side,g,K);if(d.venues[n].up_to)up+=v;else real+=v}
-    const hi=(g+1)*step,lo=g*step,px=midPx*(1+(side==='ask'?1:-1)*hi/100);
-    const w=peak>0?Math.min(100,real/peak*100):0,full=peak>0?up/peak*100:0,wu=Math.min(100-w,full),cut=up>0&&full>wu+0.01;if(cut)clipped=true;
-    const bars=(w>0?`<i class="lbar ${side}" style="width:${w.toFixed(2)}%"></i>`:'')+(up>0&&wu>0.05?`<i class="lbar up ${side}${cut?' cut':''}" style="right:${w.toFixed(2)}%;width:${wu.toFixed(2)}%"></i>`:'');
-    const amt=ladAmt(real),upT=ladAmt(up);
-    return `<button type="button" class="drow ${side}" data-r="${g}" data-s="${side}" aria-pressed="${DEPTH_ST.row===g&&DEPTH_ST.side===side}" aria-label="${side==='ask'?'Sell':'Buy'} offers ${lo.toFixed(1)} to ${hi.toFixed(1)} percent from the price">${bars}<span class="lp">${midPx>0?esc(dNum(px)):'—'}</span><span class="ld">${hi.toFixed(1)}%</span><span class="la">${amt?esc(amt):(upT?'':'<span class="z">–</span>')}${upT?`<span class="lu">+${esc(upT)}</span>`:''}</span></button>`};
   const solo=DEPTH_ST.hl.size===1?[...DEPTH_ST.hl][0]:null;
   // One source selected: that source's own price. Several: the price, the same number as on the chart.
   const soloV=solo?((((q||{}).benchmark||{}).venue_contributors)||[]).find(v=>String(v.provider||'').replace(/\/RetoSwap$/,'').replace(/\/UnstoppableSwap$/,'')===solo):null;
   const soloPx=soloV?(Number(soloV.price)>0?Number(soloV.price):(Number(soloV.price_btc)>0&&DU.f>0?Number(soloV.price_btc)/DU.f:NaN)):NaN;  // dFmt takes USD and converts
   const midShow=soloPx>0?soloPx:midPx,midLbl=soloPx>0?SRCN(solo)+' price':'Price';
-  // The price sits in the ring's centre ("Price", or "<Source> price" with one source).
-  h+=`<div class="dringw">${depthRing(d,names,on,rowsN,midShow>0?dFmt(midShow):'—',midLbl)}</div>`;
+  h+=depthBars(d,names,on,rowsN,midShow>0?dFmt(midShow):'—',midLbl);
   const stepTxt=v=>String(+v.toFixed(2));
-  // Footer: the pool total of the sources shown on the left, the price unit on the right, the dot hint/readout below.
+  // Footer: the total of the sources shown, each source's part, and the hint or the tapped row's figures.
   let poolT=0;for(const n of names){if(!on(n))continue;for(let r=0;r<rowsN;r++)poolT+=((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0)}
-  h+=`<div class="dfoot"><div class="dpool"><span class="pv">${esc(xmrAmt(poolT)||'0')}<span class="pu">XMR</span></span><span class="pl">Listed within 5% of the price</span></div><button type="button" class="dshare" aria-label="Share the Offer pool as a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.4V3.8"/><path d="M7.8 7.8 12 3.6l4.2 4.2"/><path d="M3.6 13.6v3.6a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-3.6"/></svg></button><div class="dscs${picking?' picking':''}" role="group" aria-label="XMR on each source. Pick one or more to show only those.">${names.map(n=>{const v=d.venues[n],up=v.up_to;let t=0;for(let r=0;r<rowsN;r++)t+=((v.bid||[])[r]||0)+((v.ask||[])[r]||0);return `<button type="button" class="dsc" data-v="${esc(n)}" aria-pressed="${DEPTH_ST.hl.has(n)}"><span><i class="${up?'h':''}" style="--kc:${dcol(n)}"></i>${esc(SRCN(n))}</span><b>${esc(xmrAmt(t)||'0')}</b></button>`}).join('')}</div><div class="dread" aria-live="polite">${depthReadout(d,names)}</div></div></div>`;
-  h+=`<details class="dmore"${depthMoreOpen?' open':''}><summary>How depth is measured</summary><p class="fine">Other people’s open offers on the sources in the price, as read by this site, shown as dots by distance from the price (${esc(dFmt(d.reference))}). The circle is the whole pool and every dot stands for the same amount of XMR, so the more a source has listed, the more dots it has. The circle is always full; the total below it shows the size of the pool. Dots run from the center outward in steps of ${esc(stepTxt(step))}%, with offers on both sides together, and are grouped by source within each step. Dots are rounded, so a very small amount may not get one; tap a dot for the figures at that distance. Each source’s offers are measured from its own price (its middle, or for Eigenwallet its two lowest-priced offers) and lined up against the price, so placement is approximate. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; each step counts them all. The same XMR can be listed on more than one source, or against more than one coin on the same source, so totals may count it more than once. After this site’s connection to a source has been interrupted, that source’s offers can take some time to reload, and its depth may read low until they do. ${names.some(n=>d.venues[n].up_to)?'Eigenwallet lists only XMR for sale. Each size is a maker’s largest single swap, capped at the XMR the maker holds, so it is a maximum and shown as outlined dots. ':''}</p>${DU.btc?'<p class="fine">BTC prices are the dollar prices above converted with the site’s BTC price ÷ USD price, so they are approximate. Distances and amounts do not change.</p>':''}<p class="fine">Totals count offers within ${esc(String(d.max_pct))}% of the price.</p></details><p class="fine">Totals show what is listed, not what is guaranteed to be available, and the same XMR can be counted more than once.${names.some(n=>d.venues[n].up_to)?' Eigenwallet amounts are maximums.':''} Offers are unverified and can be pulled or filled at any time. Shown for reference only: this site doesn’t place, match or route orders, and no offer can be taken here.</p>`;
-  host.innerHTML=h;const lad=host.querySelector('.dlad');DEPTH_ST.ladK=K;
-  if(lad){if(sc&&lad.clientHeight>0)depthTop(lad,sc);if(keepTop!=null){sc.scrollTop=keepTop;const nm=lad.querySelector('.dmid');if(keepMid!=null&&nm&&nm.offsetHeight>0)sc.scrollTop+=nm.getBoundingClientRect().top-sc.getBoundingClientRect().top-keepMid}else if(lad.clientHeight>0&&depthCentre(lad))DEPTH_ST.centre=false}}
-// No inner scroll box: the whole sheet scrolls, so both ends are always reachable; opening centres the middle line in what's visible.
-function depthTop(lad,sc){const t=sc.firstElementChild,st=t&&getComputedStyle(t).position==='sticky'?t.offsetHeight:0,cs=getComputedStyle(sc);lad.style.setProperty('--dtop',(st-(parseFloat(cs.paddingTop)||0))+'px');lad.style.setProperty('--dbot',(-(parseFloat(cs.paddingBottom)||0))+'px');return st}
-addEventListener('resize',()=>{const lad=document.querySelector('#depthRows .dlad'),sc=lad&&lad.closest('.dp-sc');if(sc&&lad.clientHeight>0)depthTop(lad,sc)});
-function depthCentre(lad){lad=lad||document.querySelector('#depthRows .dlad');if(!lad||!(lad.clientHeight>0))return false;const sc=lad.closest('.dp-sc');if(!sc||!(sc.clientHeight>0))return false;
-  sc.scrollTop=0;return true}
-window.__depthCentre=()=>{DEPTH_ST.centre=true;let n=0;const go=()=>{if(depthCentre())DEPTH_ST.centre=false;else if(DEPTH_ST.centre&&++n<40)requestAnimationFrame(go)};go()};
+  h+=`<div class="dfoot"><div class="dpool"><span class="pv">${esc(xmrAmt(poolT)||'0')}<span class="pu">XMR</span></span><span class="pl">Listed within 5% of the price</span></div><button type="button" class="dshare" aria-label="Share the market depth as a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.4V3.8"/><path d="M7.8 7.8 12 3.6l4.2 4.2"/><path d="M3.6 13.6v3.6a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-3.6"/></svg></button><div class="dscs${picking?' picking':''}" role="group" aria-label="XMR on each source. Pick one or more to show only those.">${names.map(n=>{const v=d.venues[n],up=v.up_to;let t=0;for(let r=0;r<rowsN;r++)t+=((v.bid||[])[r]||0)+((v.ask||[])[r]||0);return `<button type="button" class="dsc" data-v="${esc(n)}" aria-pressed="${DEPTH_ST.hl.has(n)}"><span>${up?'<i></i>':''}${esc(SRCN(n))}</span><b>${esc(xmrAmt(t)||'0')}</b></button>`}).join('')}</div><div class="dread" aria-live="polite">${depthReadout(d,names)}</div></div></div>`;
+  h+=`<details class="dmore"${depthMoreOpen?' open':''}><summary>How depth is measured</summary><p class="fine">Other people’s open offers on the sources in the price, as read by this site, shown by distance from the price (${esc(dFmt(d.reference))}), with buy offers on the left and sell offers on the right. Each row covers ${esc(stepTxt(step))}%: the row marked ${esc((2*step).toFixed(1))}% holds offers ${esc(step.toFixed(1))}% to ${esc((2*step).toFixed(1))}% away. All bars share one scale, so a bar twice as long is twice as much XMR. Tap a row for each source’s part. Each source’s offers are measured from its own price (its middle, or for Eigenwallet its two lowest-priced offers) and lined up against the price, so placement is approximate. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; each row counts them by their distance either way. The same XMR can be listed on more than one source, or against more than one coin on the same source, so totals may count it more than once. After this site’s connection to a source has been interrupted, that source’s offers can take some time to reload, and its depth may read low until they do. ${names.some(n=>d.venues[n].up_to)?'Eigenwallet lists only XMR for sale. Each size is a maker’s largest single swap, capped at the XMR the maker holds, so it is a maximum and shown in gray. ':''}</p>${DU.btc?'<p class="fine">BTC prices are the dollar prices above converted with the site’s BTC price ÷ USD price, so they are approximate. Distances and amounts do not change.</p>':''}<p class="fine">Totals count offers within ${esc(String(d.max_pct))}% of the price.</p></details><p class="fine">Totals show what is listed, not what is guaranteed to be available, and the same XMR can be counted more than once.${names.some(n=>d.venues[n].up_to)?' Eigenwallet amounts are maximums.':''} Offers are unverified and can be pulled or filled at any time. Shown for reference only: this site doesn’t place, match or route orders, and no offer can be taken here.</p>`;
+  host.innerHTML=h;if(back){const f=host.querySelector(back);if(f)f.focus({preventScroll:true})}}
+// The panel opens at the top.
+window.__depthCentre=()=>{const h=document.getElementById('depthRows'),sc=h&&h.closest('.dp-sc');if(sc)sc.scrollTop=0};
 // Haveno is shown as RetoSwap (the network read here); "Haveno" stays the internal key.
 const SRCN=n=>n==="Haveno"?"RetoSwap":n;
-// One fixed shade of blue per source, the same in every view: picking a source changes what is shown, never its color.
-const DCOL={Bisq:"#D6E8FC",Haveno:"#82B8F0",BasicSwap:"#4E93E0",Eigenwallet:"#3B78C8",THORChain:"#2D5FA4",Morphit:"#B0D0F5"};
-const DRING={cx:190,cy:190,r0:62,gap:12.2,caps:[],at:[],per:0};
-for(let i=0;i<10;i++)DRING.caps.push(Math.floor(2*Math.PI*(DRING.r0+i*DRING.gap)/6.4));
-// The whole circle is the pool: every dot stands for the same amount of XMR, so a source with 30% of the pool has 30% of the dots, and there are no
-// empty ones. Dots run from the centre outward by distance from the price (steps of row_pct, both sides together), and by source within a step.
-// Sources not picked stay in place, dimmed. Eigenwallet's maximum sizes are outlined dots. DRING.at keeps the step of each dot, for taps.
-const dcol=n=>DCOL[n]||'#D6E8FC';
-function depthRing(d,names,on,rowsN,cv,cl){
-  const N=DRING.caps.reduce((a,b)=>a+b,0),items=[],pos=[],seq=[];let T=0,cum=0;
-  DRING.caps.forEach((cap,i)=>{for(let j=0;j<cap;j++){const a=-Math.PI/2+2*Math.PI*j/cap,R=DRING.r0+i*DRING.gap;pos.push(`cx="${(DRING.cx+R*Math.cos(a)).toFixed(1)}" cy="${(DRING.cy+R*Math.sin(a)).toFixed(1)}"`)}});
-  for(let r=0;r<rowsN;r++)for(const n of names){const v=((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0);if(v>0){items.push([r,n,v]);T+=v}}
-  for(const [r,n,v] of items){cum+=v;const to=Math.min(N,Math.round(cum/T*N));while(seq.length<to)seq.push([r,n])}
-  DRING.at=seq.map(x=>x[0]);DRING.per=T/N;
-  let h='',open=null;
-  pos.forEach((c,i)=>{const q=seq[i];if(!q){h+=`<circle ${c} r="1" class="ev"/>`;return}
-    if(q[0]!==open){h+=(open==null?'':'</g>')+`<g class="rg${DEPTH_ST.row===q[0]?' on':''}" data-ring="${q[0]}">`;open=q[0]}
-    const off=on(q[1])?'':' class="off"';
-    h+=d.venues[q[1]].up_to?`<circle ${c} r="1.7" fill="none" stroke="${dcol(q[1])}" stroke-width="1.2"${off}/>`:`<circle ${c} r="2.2" fill="${dcol(q[1])}"${off}/>`});
-  if(open!=null)h+='</g>';
-  const sCv=String(cv||''),isBtc=/ BTC$/.test(sCv),cHtml=isBtc?`${esc(sCv.slice(0,-4))}<tspan class="dr-c dr-u"> BTC</tspan>`:sCv.charAt(0)==='$'?`<tspan class="dr-c">$</tspan>${esc(sCv.slice(1))}`:esc(sCv);
-  const cFs=isBtc?19:(sCv.length<=8?27:sCv.length<=10?24:17);
-  return `<svg class="dring${DEPTH_ST.row!=null?' sel':''}" viewBox="0 0 380 380" role="group" tabindex="0" aria-label="Offers by distance from the price, closest in the center. Arrow keys move between distances.">${h}<text class="dr-t" x="190" y="196" text-anchor="middle" style="font-size:${cFs}px">${cHtml}</text><text class="dr-s" x="190" y="219" text-anchor="middle">${esc(cl)}</text></svg>`}
-// The step of distance under a tap: the nearest dot's.
-function depthRingPick(svg,cx,cy){const bb=svg.getBoundingClientRect();if(!bb.width)return null;const k=380/bb.width,x=(cx-bb.left)*k-DRING.cx,y=(cy-bb.top)*k-DRING.cy,i=Math.round((Math.hypot(x,y)-DRING.r0)/DRING.gap);if(!(i>=0&&i<DRING.caps.length))return null;
-  const cap=DRING.caps[i],j=Math.round((Math.atan2(y,x)/(2*Math.PI)+1.25)%1*cap)%cap,at=DRING.at[DRING.caps.slice(0,i).reduce((a,b)=>a+b,0)+j];return at==null?null:at}
-function depthReadout(d,names){const r=DEPTH_ST.row;if(r==null)return !(DRING.per>0)?'No offers listed within '+esc(String(d.max_pct))+'% of the price.':'Each dot is '+(DRING.per<0.1?'less than 0.1':'about '+(DRING.per<10?DRING.per.toFixed(1):Math.round(DRING.per)))+' XMR. Offers closest to the price are in the center. Tap a dot for details.';
-  const lo=(r*d.row_pct).toFixed(1),hi=((r+1)*d.row_pct).toFixed(1),pick=DEPTH_ST.hl.size?names.filter(n=>DEPTH_ST.hl.has(n)):names;
-  const xs=pick.map(n=>[n,((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0)]).filter(x=>x[1]>0).map(([n,v])=>`${esc(SRCN(n))} ${esc(xmrAmt(v)||'<0.1')}`);
-  return `<b>${lo}–${hi}% from the price</b><br>${xs.length?xs.join(', '):'none'}`}
+// Buy offers on the left and sell offers on the right, one row per row_pct of distance from the price, closest first. Every bar is on one linear scale,
+// set by the largest bar with all sources shown, so a source's bars keep their length when it is shown alone. Maximum sizes (up_to) are gray.
+function depthSums(d,names,on,rowsN){const rows=[];let peak=0;
+  for(let r=0;r<rowsN;r++){const x={bid:0,ask:0,bidMax:0,askMax:0};let b=0,a=0;for(const n of names){const v=d.venues[n],vb=(v.bid||[])[r]||0,va=(v.ask||[])[r]||0;b+=vb;a+=va;if(!on(n))continue;if(v.up_to){x.bidMax+=vb;x.askMax+=va}else{x.bid+=vb;x.ask+=va}}
+    peak=Math.max(peak,b,a);rows.push(x)}
+  return {rows,peak,buy:rows.reduce((s,x)=>s+x.bid+x.bidMax,0),sell:rows.reduce((s,x)=>s+x.ask+x.askMax,0)}}
+function depthBars(d,names,on,rowsN,price,label){const {rows,peak,buy,sell}=depthSums(d,names,on,rowsN),amt=v=>v>0?(v<0.05?'<0.1':xmrAmt(v)):'0';
+  const bar=(v,m,c)=>v+m>0&&peak>0?`<span class="mb" style="width:${((v+m)/peak*100).toFixed(2)}%">${v>0?`<i class="${c}" style="flex-grow:${(v/(v+m)).toFixed(4)}"></i>`:''}${m>0?`<i class="m" style="flex-grow:${(m/(v+m)).toFixed(4)}"></i>`:''}</span>`:'';
+  let h=`<div class="mdh"><div><span><i class="b"></i>Buy offers</span><b>${esc(amt(buy))}<em>XMR</em></b></div><div class="mp${/BTC$/.test(price)?' btc':''}"><span>${esc(label)}</span><b>${esc(price)}</b></div><div><span><i class="s"></i>Sell offers</span><b>${esc(amt(sell))}<em>XMR</em></b></div></div><div class="mdl" role="group" aria-label="Offers by distance from the price, closest first">`;
+  rows.forEach((x,r)=>{const lo=(r*d.row_pct).toFixed(1),hi=((r+1)*d.row_pct).toFixed(1),b=x.bid+x.bidMax,a=x.ask+x.askMax;
+    h+=`<button type="button" class="mdw" data-r="${r}" aria-pressed="${DEPTH_ST.row===r}" aria-label="${lo} to ${hi} percent from the price: ${esc(amt(b))} XMR in buy offers, ${esc(amt(a))} XMR in sell offers"><span class="mn">${esc(amt(b))}</span><span class="mt l">${bar(x.bid,x.bidMax,'b')}</span><span class="md">${hi}%</span><span class="mt">${bar(x.ask,x.askMax,'s')}</span><span class="mn r">${esc(amt(a))}</span></button>`});
+  return h+'</div>'}
+function depthReadout(d,names){const r=DEPTH_ST.row,pick=DEPTH_ST.hl.size?names.filter(n=>DEPTH_ST.hl.has(n)):names,cap=pick.filter(n=>d.venues[n].up_to);
+  if(r==null)return `Each row is ${esc(String(+(Number(d.row_pct)||0.5).toFixed(2)))}% farther from the price, closest at the top. ${cap.length?`Gray is ${esc(cap.map(SRCN).join(', '))}${cap.length===1&&cap[0]==='Eigenwallet'?', which lists XMR only for sale':''}. `:''}Tap a row for each source.`;
+  const lo=(r*d.row_pct).toFixed(1),hi=((r+1)*d.row_pct).toFixed(1),list=k=>pick.map(n=>[n,(d.venues[n][k]||[])[r]||0]).filter(x=>x[1]>0).map(([n,v])=>`${esc(SRCN(n))} ${esc(v<0.05?'<0.1':xmrAmt(v))}`).join(', ')||'none';
+  return `<b>${lo}–${hi}% from the price</b><br>Buy offers: ${list('bid')}<br>Sell offers: ${list('ask')}`}
 document.addEventListener('click',e=>{const host=document.getElementById('depthRows');if(!host||!host.contains(e.target))return;
   const k=e.target.closest('.dsc');if(k){const v=k.getAttribute('data-v');if(DEPTH_ST.hl.has(v))DEPTH_ST.hl.delete(v);else DEPTH_ST.hl.add(v);renderDepth(DEPTH_ST.q);return}
-  const ub=e.target.closest('.dunit button[data-u]');if(ub){const nu=ub.getAttribute('data-u');if(nu!==unit){setUnit(nu);renderDepth(DEPTH_ST.q)}return}
-  const gb=e.target.closest('.dgrp button[data-k]');if(gb){const nk=Number(gb.getAttribute('data-k'));if(nk!==DEPTH_ST.grp){DEPTH_ST.grp=nk;DEPTH_ST.row=null;DEPTH_ST.centre=true;renderDepth(DEPTH_ST.q)}return}
-  const rg=e.target.closest('.dring');if(rg){const i=depthRingPick(rg,e.clientX,e.clientY);DEPTH_ST.row=i==null||DEPTH_ST.row===i?null:i;renderDepth(DEPTH_ST.q);return}
-  const row=e.target.closest('.drow');if(row){const r=Number(row.getAttribute('data-r')),s=row.getAttribute('data-s');const same=DEPTH_ST.row===r&&DEPTH_ST.side===s;DEPTH_ST.row=same?null:r;DEPTH_ST.side=same?null:s;renderDepth(DEPTH_ST.q)}});
-document.addEventListener('keydown',e=>{const rg=e.target&&e.target.closest&&e.target.closest('.dring');if(!rg)return;const dd=((DEPTH_ST.q||{}).benchmark||{}).depth,n=dd?Math.round(dd.max_pct/dd.row_pct):0,c=DEPTH_ST.row;let nx=null;if(e.key==='ArrowRight'||e.key==='ArrowDown')nx=c==null?0:Math.min(n-1,c+1);else if(e.key==='ArrowLeft'||e.key==='ArrowUp')nx=c==null?0:Math.max(0,c-1);else if(e.key==='Escape')nx=null;else return;e.preventDefault();DEPTH_ST.row=nx;renderDepth(DEPTH_ST.q);const nr=document.querySelector('#depthRows .dring');if(nr)nr.focus({preventScroll:true})});
-document.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;const host=document.getElementById('depthRows');const row=e.target&&e.target.closest&&e.target.closest('.drow');if(!host||!row||!host.contains(row))return;
-  const all=[...host.querySelectorAll('.drow')],i=all.indexOf(row),nx=all[Math.max(0,Math.min(all.length-1,i+(e.key==='ArrowDown'?1:-1)))];e.preventDefault();if(!nx)return;
-  const r=Number(nx.getAttribute('data-r')),s=nx.getAttribute('data-s');DEPTH_ST.row=r;DEPTH_ST.side=s;renderDepth(DEPTH_ST.q);const nb=host.querySelector('.drow[data-r="'+r+'"][data-s="'+s+'"]');if(nb){nb.focus({preventScroll:true});if(nb.scrollIntoView)nb.scrollIntoView({block:"nearest"})}});
+  const row=e.target.closest('.mdw');if(row){const r=Number(row.dataset.r);DEPTH_ST.row=DEPTH_ST.row===r?null:r;renderDepth(DEPTH_ST.q)}});
+document.addEventListener('keydown',e=>{const row=e.target&&e.target.closest&&e.target.closest('.mdw');if(!row||(e.key!=='ArrowDown'&&e.key!=='ArrowUp'))return;const nx=e.key==='ArrowDown'?row.nextElementSibling:row.previousElementSibling;e.preventDefault();if(nx)nx.focus()});
 // A More detail section fades in when opened (class added on the tap only, so the 15 s refresh never replays it).
 document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('#infoCard details>summary');if(!s)return;const d=s.parentElement;if(d.open)return;d.classList.remove('opening');void d.offsetWidth;d.classList.add('opening');setTimeout(()=>d.classList.remove('opening'),400)});
 // A source in the menu shows how old its reading is only when that is over 3 minutes. The Status panel always lists the times.
@@ -1718,11 +1565,11 @@ if(sc){let top=false;sc.addEventListener('touchstart',e=>{top=sc.scrollTop<=0&&e
 if(mq)try{mq.addEventListener('change',()=>apply(true))}catch(e){}})();
 </script><script>(()=>{const panel=document.getElementById('infoPanel'),card=document.getElementById('infoCard'),btn=document.getElementById('infoBtn'),close=document.getElementById('infoClose'),warn=document.getElementById('srcWarn'),hdr=document.querySelector('header'),dbtn=document.getElementById('depthBtn'),about=document.getElementById('infoRows'),depth=document.getElementById('depthRows'),title=card&&card.querySelector('h2');if(!panel||!card||!btn)return;
 let opener=btn;
-// One panel, three views: About (info button), Offer pool (depth button) and Source status (status button).
+// One panel, three views: About (info button), Market depth (depth button) and Source status (status button).
 const sbtn=document.getElementById('statusLink'),stat=document.getElementById('statusRows');
 const legal=document.getElementById('legalRows');
 function show(by){if(legal)legal.hidden=true;const dm=false,sm=by===sbtn&&!!stat;if(about)about.hidden=dm||sm;if(stat)stat.hidden=!sm;if(dm&&window.__depthCentre)requestAnimationFrame(window.__depthCentre);
-  if(title)title.textContent=sm?'Source status':dm?'Offer pool':'About this chart';panel.setAttribute('aria-label',sm?'Source status':dm?'Offers by distance from the price':'About this chart');
+  if(title)title.textContent=sm?'Source status':dm?'Market depth':'About this chart';panel.setAttribute('aria-label',sm?'Source status':dm?'Offers by distance from the price':'About this chart');
   if(sm&&window.statusView)window.statusView.start();else if(window.statusView)window.statusView.stop()}
 const sheet=window.matchMedia('(max-width:600px)');
 const isOpen=()=>panel.classList.contains('open');
@@ -1942,33 +1789,38 @@ setInterval(pc,1500);
     function done(b,w){b.classList.add('ok');b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ck" d="M5 12.5l4.5 4.5L19 7.5"/></svg>'+w;setTimeout(function(){if(b.isConnected){b.classList.remove('ok');b.textContent=w==='Shared'?'Share':'Save image'}},1800)}
     var f=o.querySelector('.shv-go,.shv-x');if(f)f.focus();
   }
-  // The Offer pool as a 4:5 picture: the circle exactly as drawn on the page, each source's XMR, the total and the time (UTC).
+  // Market depth as a 4:5 picture: the same rows and scale as on the page, each source's XMR, the total and the time (UTC).
   function shareOffers(){
     try{
-      var q=DEPTH_ST.q,d=q&&q.benchmark&&q.benchmark.depth,svg=document.querySelector('#depthRows .dring');if(!d||!svg)return;
+      var q=DEPTH_ST.q,d=q&&q.benchmark&&q.benchmark.depth,pb=document.querySelector('#depthRows .mp b'),pl=document.querySelector('#depthRows .mp span');if(!d||!d.venues||!pb)return;
       var pick=DEPTH_ST.hl,names=DEPTH_ORDER.filter(function(n){return d.venues[n]&&(!pick.size||pick.has(n))}),W=1080,H=1350,P=72;
       var amt=names.map(function(n){var t=0;['bid','ask'].forEach(function(k){(d.venues[n][k]||[]).forEach(function(v){t+=Number(v)||0})});return t}),total=amt.reduce(function(a,b){return a+b},0);
       var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),F='"Geist",system-ui,-apple-system,sans-serif';
       var put=function(t,px,py,size,weight,color,al){x.font=weight+' '+size+'px '+F;x.fillStyle=color;x.textAlign=al||'left';x.fillText(t,px,py);return x.measureText(t).width};
       x.fillStyle='#101011';x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
-      put('Monero offer pool',P,112,46,600,'#f4f4f5');
+      put('Monero market depth',P,112,46,600,'#f4f4f5');
       var at=new Date(q.timestamp),when=isNaN(at)?'':at.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})+', '+at.toISOString().slice(11,16)+' UTC';
       put(when,P,156,26,400,'#8a8a93');
-      // The circle, with the same dots dimmed as on the page
-      var S=760,k=S/380,ox=(W-S)/2,oy=196;
-      svg.querySelectorAll('circle').forEach(function(e){var a=function(n){return Number(e.getAttribute(n))};x.globalAlpha=e.classList.contains('off')?.16:1;x.beginPath();x.arc(ox+a('cx')*k,oy+a('cy')*k,a('r')*k,0,7);
-        if(e.classList.contains('ev')){x.fillStyle='#2e2e33';x.fill()}else if(e.getAttribute('fill')==='none'){x.strokeStyle=e.getAttribute('stroke');x.lineWidth=a('stroke-width')*k;x.stroke()}else{x.fillStyle=e.getAttribute('fill');x.fill()}});x.globalAlpha=1;
-      put(svg.querySelector('.dr-t').textContent,W/2,oy+196*k,DU.btc?38:54,600,'#f4f4f5','center');put(svg.querySelector('.dr-s').textContent,W/2,oy+217*k,26,400,'#8a8a93','center');
+      var all=DEPTH_ORDER.filter(function(n){return d.venues[n]}),D=depthSums(d,all,function(n){return !pick.size||pick.has(n)},Math.round(d.max_pct/d.row_pct)),OG='#ff944d',WH='#ececee',GR='#7b7b84',R=W-P,box=function(px,py,w,h,color){x.fillStyle=color;x.fillRect(px,py,w,h)};
+      box(P,232,18,18,OG);put('Buy offers',P+30,249,26,400,'#a1a1aa');put(xmrAmt(D.buy)||'0',P,302,44,600,'#f4f4f5');
+      var sw=put('Sell offers',R,249,26,400,'#a1a1aa','right');box(R-sw-30,232,18,18,WH);put(xmrAmt(D.sell)||'0',R,302,44,600,'#f4f4f5','right');
+      put(pl.textContent,W/2,249,26,400,'#a1a1aa','center');put(pb.textContent,W/2,302,DU.btc?34:44,600,'#f4f4f5','center');
+      // One row for each distance: amount, bar, distance, bar, amount
+      var half=300,mid=W/2,gap=58,rh=60;
+      D.rows.forEach(function(v,i){var cy=372+i*rh,b=v.bid+v.bidMax,a=v.ask+v.askMax,k=D.peak>0?half/D.peak:0;
+        put(((i+1)*d.row_pct).toFixed(1)+'%',mid,cy+9,25,400,'#8a8a93','center');put(xmrAmt(b)||'0',P,cy+9,27,400,'#f4f4f5');put(xmrAmt(a)||'0',R,cy+9,27,400,'#f4f4f5','right');
+        [[-1,v.bid,v.bidMax,OG],[1,v.ask,v.askMax,WH]].forEach(function(z){var n=(z[1]+z[2])*k;if(!(n>0))return;n=Math.max(3,n);var x0=z[0]<0?mid-gap-n:mid+gap,f=n*z[1]/(z[1]+z[2]);x.save();x.beginPath();if(x.roundRect)x.roundRect(x0,cy-13,n,26,Math.min(6,n/2));else x.rect(x0,cy-13,n,26);x.clip();
+          box(z[0]<0?x0+n-f:x0,cy-13,f,26,z[3]);box(z[0]<0?x0:x0+f,cy-13,n-f,26,GR);x.restore()})});
       // Total, then one column for each source
       var y=1052,w=put(xmrAmt(total)||'0',P,y,84,600,'#f4f4f5');put('XMR',P+w+18,y,38,400,'#8a8a93');
       put('Listed within 5% of the price',W-P,y,28,400,'#8a8a93','right');
       x.fillStyle='#262629';x.fillRect(P,1092,W-P*2,2);
       var col=(W-P*2)/Math.max(4,names.length);
-      names.forEach(function(n,i){var lx=P+col*i,up=!!d.venues[n].up_to;x.beginPath();x.arc(lx+9,1141,up?7:9,0,7);if(up){x.strokeStyle=dcol(n);x.lineWidth=4;x.stroke()}else{x.fillStyle=dcol(n);x.fill()}
-        put(SRCN(n),lx+30,1150,26,400,'#a1a1aa');put(xmrAmt(amt[i])||'0',lx,1198,34,500,'#f4f4f5')});
+      names.forEach(function(n,i){var lx=P+col*i,up=!!d.venues[n].up_to;if(up)box(lx,1132,18,18,GR);
+        put(SRCN(n),up?lx+28:lx,1150,26,400,'#a1a1aa');put(xmrAmt(amt[i])||'0',lx,1198,34,500,'#f4f4f5')});
       x.fillStyle='#262629';x.fillRect(P,1238,W-P*2,2);
       put('Decentralized markets only',W-P,1296,26,400,'#8a8a93','right');
-      var logo=new Image(),fin=function(){put('chartxmr.com',P,1296,30,500,'#f4f4f5');c.toBlob(function(b){if(b)preview(b,'Share the Offer pool')},'image/png')};
+      var logo=new Image(),fin=function(){put('chartxmr.com',P,1296,30,500,'#f4f4f5');c.toBlob(function(b){if(b)preview(b,'Share the market depth')},'image/png')};
       logo.onload=function(){var h=84;x.drawImage(logo,W-P-h*logo.width/logo.height,74,h*logo.width/logo.height,h);fin()};logo.onerror=fin;logo.src='/logo-mark.png?v=12';
     }catch(e){}
   }

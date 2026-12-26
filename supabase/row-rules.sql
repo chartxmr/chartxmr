@@ -1,7 +1,7 @@
 -- ChartXMR: which rows the snapshot and hourly tables accept
 -- Paste into Supabase -> SQL Editor -> Run. Safe to run more than once. No data is changed.
 --  * a reading needs a dollar price or a bitcoin price (either is enough);
---  * BasicSwap's no-offers notes ('BasicSwap note') and saved Offer pool totals
+--  * BasicSwap's no-offers notes ('BasicSwap note') and saved depth totals
 --    ('pool day') carry no price;
 --  * THORChain, Serai and Morphit are accepted next to the four sources in use.
 begin;

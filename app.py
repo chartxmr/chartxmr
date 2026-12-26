@@ -66,7 +66,7 @@ def clean_liquidity(value):
 # Each source's summary carries XMR per 0.25% slice of distance from that source's own middle (bid/ask_buckets). The site lines them up against one
 # centre price: a slice centred d% from a source priced p sits at p*(1-+d) and is counted in the DEPTH_ROW_PCT row of its distance from the centre, out
 # to DEPTH_MAX_PCT. Only sources in the price are shown. Display only: nothing here feeds the price. The centre is the price itself, so the
-# Offer pool and the chart show one number. The price is an average, so a source's cheapest sell offer can be below it (or its best buy above it); the
+# Market depth and the chart show one number. The price is an average, so a source's cheapest sell offer can be below it (or its best buy above it); the
 # distance counts the same on both sides.
 DEPTH_SOURCE_BUCKETS=60
 DEPTH_ROW_PCT=0.5
@@ -1703,7 +1703,7 @@ _last_prune=0.0
 SUPABASE_RETENTION_DAYS=14
 async def supabase_prune_snapshots():
  # Once a day, delete raw readings older than 14 days. Daily candles live in xmr_daily_candles and are never touched here. Rows named "pool day" (saved
- # Offer pool totals) are kept.
+ # depth totals) are kept.
  if not _sb_ready():return
  limit=datetime.now(timezone.utc)-timedelta(days=SUPABASE_RETENTION_DAYS)
  try:
