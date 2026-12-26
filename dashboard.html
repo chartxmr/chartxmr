@@ -1176,6 +1176,9 @@ html body #styleBtn[data-style="candles"] svg[data-s="candles"]:not(#_):not(#__)
 @media(max-width:350px){html body #timeframes:not(#_):not(#__):not(#___){--tp:5.5px}html body #timeframes .tgrp button.tool-btn:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:30px}}
 /* Offer pool: each source keeps one shade of blue (DCOL); a tapped ring or day stays as it is and the rest dims. */
 html body #depthRows .dring .ev{fill:#2e2e33}
+html body #depthRows .dshare:not(#_):not(#__):not(#___){flex:none;display:inline-flex;align-items:center;justify-content:flex-end;width:44px;height:44px;margin:-6px 0 0 auto;padding:0;border:0;background:none;color:var(--t-1);cursor:pointer}
+html body #depthRows .dshare svg:not(#_):not(#__){width:22px;height:22px;stroke-width:2.3;overflow:visible}
+html body #depthRows .dshare:active{opacity:.6}
 html body #depthRows .dfor.sr:not(#_):not(#__){position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style></head><body>
 <header><h1 class="brand"><span class="sr">ChartXMR</span><img class="mark" src="/logo-mark.png?v=12" alt="" width="50" height="52"></h1><div class="livebox"><span id="livePulse" class="live-dot idle" aria-hidden="true"></span><span id="updated">Connecting…</span><button id="srcWarn" class="src-warn" type="button" style="display:none"></button></div><div class="hdr-btns"><button id="depthBtn" type="button" aria-label="Offer pool" title="Depth" aria-expanded="true" aria-controls="depthPane"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7h4"/><path d="M5 11h7"/><path d="M9 15h3"/><path d="M12 9h4"/><path d="M12 13h7"/><path d="M12 17h3"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Depth</span><span class="dsp" aria-hidden="true"></span></button><a id="statusLink" href="/#status" aria-expanded="false" aria-controls="infoPanel" title="Source status" aria-label="Source status: readings received from each source"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-6-16-3 8H2"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Status</span></a><button id="infoBtn" type="button" aria-label="About this chart and how the price is made" title="About" aria-expanded="false" aria-controls="infoPanel"><span class="ico"><svg class="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">About</span></button></div></header>
@@ -1600,7 +1603,7 @@ function renderDepth(q){DEPTH_ST.q=q;const d=((q||{}).benchmark||{}).depth,btn=d
   const stepTxt=v=>String(+v.toFixed(2));
   // Footer: the pool total of the sources shown on the left, the price unit on the right, the ring hint/readout below.
   let poolT=0;for(const n of names){if(!on(n))continue;for(let r=0;r<rowsN;r++)poolT+=((d.venues[n].bid||[])[r]||0)+((d.venues[n].ask||[])[r]||0)}
-  h+=`<div class="dfoot"><div class="dpool"><span class="pv">${esc(xmrAmt(poolT)||'0')}<span class="pu">XMR</span></span><span class="pl">${DEPTH_ST.hl.size===1?'Liquidity on '+esc(SRCN([...DEPTH_ST.hl][0])):picking?'Liquidity across selected sources':'Total liquidity across sources'}<br>Listed within 5% of the price</span></div><div class="dread" aria-live="polite">${depthReadout(d,names)}</div></div></div>`;
+  h+=`<div class="dfoot"><div class="dpool"><span class="pv">${esc(xmrAmt(poolT)||'0')}<span class="pu">XMR</span></span><span class="pl">${DEPTH_ST.hl.size===1?'Liquidity on '+esc(SRCN([...DEPTH_ST.hl][0])):picking?'Liquidity across selected sources':'Total liquidity across sources'}<br>Listed within 5% of the price</span></div><button type="button" class="dshare" aria-label="Share the Offer pool as a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.4V3.8"/><path d="M7.8 7.8 12 3.6l4.2 4.2"/><path d="M3.6 13.6v3.6a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-3.6"/></svg></button><div class="dread" aria-live="polite">${depthReadout(d,names)}</div></div></div>`;
   h+=`<details class="dmore"${depthMoreOpen?' open':''}><summary>How depth is measured</summary><p class="fine">Other people’s open offers on the sources in the price, as read by this site, shown as rings by distance from the price (${esc(dFmt(d.reference))}). Each ring is ${esc(stepTxt(step))}% farther out; dots in a ring are that distance’s offers on both sides, and how far they go around the ring shows how much XMR is listed there, compared with the largest ring. Dots are rounded, so a very small amount may not get one; tap a ring for the figures. Each source’s offers are measured from its own price (its middle, or for Eigenwallet its two lowest-priced offers) and lined up against the price, so placement is approximate. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; a ring counts them all. The same XMR can be listed on more than one source, or against more than one coin on the same source, so totals may count it more than once. After this site’s connection to a source has been interrupted, that source’s offers can take some time to reload, and its depth may read low until they do. ${names.some(n=>d.venues[n].up_to)?'Eigenwallet lists only XMR for sale. Each size is a maker’s largest single swap, capped at the XMR the maker holds, so it is a maximum and shown as outlined dots. ':''}</p>${DU.btc?'<p class="fine">BTC prices are the dollar prices above converted with the site’s BTC price ÷ USD price, so they are approximate. Distances and amounts do not change.</p>':''}<p class="fine">Totals count offers within ${esc(String(d.max_pct))}% of the price.</p></details><p class="fine">Totals show what is listed, not what is guaranteed to be available, and the same XMR can be counted more than once.${names.some(n=>d.venues[n].up_to)?' Eigenwallet amounts are maximums.':''} Offers are unverified and can be pulled or filled at any time. Shown for reference only: this site doesn’t place, match or route orders, and no offer can be taken here.</p>`;
   host.innerHTML=h;const lad=host.querySelector('.dlad');DEPTH_ST.ladK=K;
   if(lad){if(sc&&lad.clientHeight>0)depthTop(lad,sc);if(keepTop!=null){sc.scrollTop=keepTop;const nm=lad.querySelector('.dmid');if(keepMid!=null&&nm&&nm.offsetHeight>0)sc.scrollTop+=nm.getBoundingClientRect().top-sc.getBoundingClientRect().top-keepMid}else if(lad.clientHeight>0&&depthCentre(lad))DEPTH_ST.centre=false}}
@@ -2005,11 +2008,11 @@ setInterval(pc,1500);
   var sb=$('shareBtn');if(sb)sb.addEventListener('click',function(e){e.stopPropagation();show(false);if(mode)setMode(null);shareChart()});
   // The image opens in a preview on the page (iOS turns a plain download into a file page). Share hands it to the
   // phone's share sheet from a fresh tap; press and hold saves it on phones; Save downloads it on computers.
-  function preview(blob){
+  function preview(blob,what){
     var d=new Date(),name='chartxmr-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.png';
     var url=URL.createObjectURL(blob),file=null;try{file=new File([blob],name,{type:'image/png'})}catch(e){}
     var canShare=!!(file&&navigator.canShare&&navigator.canShare({files:[file]})),touch=matchMedia('(hover:none)').matches;
-    var o=document.createElement('div');o.className='shv';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Share chart');
+    var o=document.createElement('div');o.className='shv';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label',what||'Share chart');
     o.innerHTML='<div class="shv-card"><img alt="Chart image" src="'+url+'"><p class="shv-tip">'+(touch?'Press and hold the image to save it.':'')+'</p><div class="shv-row">'+(canShare?'<button type="button" class="shv-go" data-a="share">Share</button>':'')+(!touch?'<a class="shv-go" data-a="save" href="'+url+'" download="'+name+'">Save image</a>':'')+'<button type="button" class="shv-x" data-a="close">Close</button></div></div>';
     document.body.appendChild(o);
     function close(){o.remove();document.removeEventListener('keydown',esc);setTimeout(function(){URL.revokeObjectURL(url)},1000)}
@@ -2020,6 +2023,37 @@ setInterval(pc,1500);
     function done(b,w){b.classList.add('ok');b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ck" d="M5 12.5l4.5 4.5L19 7.5"/></svg>'+w;setTimeout(function(){if(b.isConnected){b.classList.remove('ok');b.textContent=w==='Shared'?'Share':'Save image'}},1800)}
     var f=o.querySelector('.shv-go,.shv-x');if(f)f.focus();
   }
+  // The Offer pool as a 4:5 picture: the rings exactly as drawn on the page, each source's XMR, the total and the time (UTC).
+  function shareOffers(){
+    try{
+      var q=DEPTH_ST.q,d=q&&q.benchmark&&q.benchmark.depth,svg=document.querySelector('#depthRows .dring');if(!d||!svg)return;
+      var pick=DEPTH_ST.hl,names=DEPTH_ORDER.filter(function(n){return d.venues[n]&&(!pick.size||pick.has(n))}),W=1080,H=1350,P=72;
+      var amt=names.map(function(n){var t=0;['bid','ask'].forEach(function(k){(d.venues[n][k]||[]).forEach(function(v){t+=Number(v)||0})});return t}),total=amt.reduce(function(a,b){return a+b},0);
+      var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),F='"Geist",system-ui,-apple-system,sans-serif';
+      var put=function(t,px,py,size,weight,color,al){x.font=weight+' '+size+'px '+F;x.fillStyle=color;x.textAlign=al||'left';x.fillText(t,px,py);return x.measureText(t).width};
+      x.fillStyle='#101011';x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
+      put('Monero offer pool',P,112,46,600,'#f4f4f5');
+      var at=new Date(q.timestamp),when=isNaN(at)?'':at.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})+', '+at.toISOString().slice(11,16)+' UTC';
+      put(when,P,156,26,400,'#8a8a93');
+      // Rings
+      var S=760,k=S/380,ox=(W-S)/2,oy=196;
+      svg.querySelectorAll('circle').forEach(function(e){var a=function(n){return Number(e.getAttribute(n))};x.beginPath();x.arc(ox+a('cx')*k,oy+a('cy')*k,a('r')*k,0,7);
+        if(e.classList.contains('ev')){x.fillStyle='#2e2e33';x.fill()}else if(e.getAttribute('fill')==='none'){x.strokeStyle=e.getAttribute('stroke');x.lineWidth=a('stroke-width')*k;x.stroke()}else{x.fillStyle=e.getAttribute('fill');x.fill()}});
+      put(svg.querySelector('.dr-t').textContent,W/2,oy+196*k,DU.btc?38:54,600,'#f4f4f5','center');put(svg.querySelector('.dr-s').textContent,W/2,oy+217*k,26,400,'#8a8a93','center');
+      // Total, then one column for each source
+      var y=1052,w=put(xmrAmt(total)||'0',P,y,84,600,'#f4f4f5');put('XMR',P+w+18,y,38,400,'#8a8a93');
+      put('Listed within 5% of the price',W-P,y,28,400,'#8a8a93','right');
+      x.fillStyle='#262629';x.fillRect(P,1092,W-P*2,2);
+      var col=(W-P*2)/Math.max(4,names.length);
+      names.forEach(function(n,i){var lx=P+col*i,up=!!d.venues[n].up_to;x.beginPath();x.arc(lx+9,1141,up?7:9,0,7);if(up){x.strokeStyle=dcol(n);x.lineWidth=4;x.stroke()}else{x.fillStyle=dcol(n);x.fill()}
+        put(SRCN(n),lx+30,1150,26,400,'#a1a1aa');put((up?'up to ':'')+(xmrAmt(amt[i])||'0'),lx,1198,34,500,'#f4f4f5')});
+      x.fillStyle='#262629';x.fillRect(P,1238,W-P*2,2);
+      put('Decentralized markets only',W-P,1296,26,400,'#8a8a93','right');
+      var logo=new Image(),fin=function(){put('chartxmr.com',P,1296,30,500,'#f4f4f5');c.toBlob(function(b){if(b)preview(b,'Share the Offer pool')},'image/png')};
+      logo.onload=function(){var h=84;x.drawImage(logo,W-P-h*logo.width/logo.height,74,h*logo.width/logo.height,h);fin()};logo.onerror=fin;logo.src='/logo-mark.png?v=12';
+    }catch(e){}
+  }
+  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.dshare'))shareOffers()});
   function shareChart(){
     try{
       if(typeof chart==='undefined'||!chart||!chart.takeScreenshot)return;
