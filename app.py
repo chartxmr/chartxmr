@@ -1429,6 +1429,44 @@ def requote_at(x,rate):
  if mids:usd=basicswap_dollar_price(([usd] if usd else [])+mids)
  if usd:return {**x,"last":float(usd),"extra":{**ex,"btc_usd_conversion":rate}}
  return {**x,"pair":"XMR/BTC","last":b,"currency":"BTC","extra":{**ex,"btc_usd_conversion":None}}
+# 4-hour bars: the saved hourly bars (xmr_hourly_candles) in groups of four, UTC, plus the readings since the last saved hour. Saved hours don't change, so
+# each server keeps them and asks only for newer ones, with a full read every 6 hours.
+H4_HOURS={"rows":{},"full_at":None};H4_MEMO={};H4_LOCK=asyncio.Lock()
+def four_hour_bars(hours,unit="usd"):
+ """hours: rows of xmr_hourly_candles. A bar opens at its first hour's open and closes at its last hour's close."""
+ k="_btc" if unit=="btc" else "";out={}
+ for x in sorted(hours,key=lambda x:_parse_hour(x.get("hour"))):
+  o,h,l,c=(positive_number(x.get(n+k)) for n in ("open","high","low","close"))
+  if not all((o,h,l,c)):continue
+  t=_parse_hour(x["hour"]);t=t.replace(hour=t.hour-t.hour%4);b=out.get(t)
+  if b:b["high"]=max(b["high"],h);b["low"]=min(b["low"],l);b["close"]=c
+  else:out[t]={"ts":_hour_iso(t),"open":o,"high":h,"low":l,"close":c}
+ return [out[t] for t in sorted(out)]
+async def four_hour_candles(unit,now=None):
+ import time as _t
+ hit=H4_MEMO.get(unit)
+ if hit and _t.monotonic()-hit[0]<=60:return hit[1]
+ async with H4_LOCK:
+  hit=H4_MEMO.get(unit)
+  if hit and _t.monotonic()-hit[0]<=60:return hit[1]
+  now=now or datetime.now(timezone.utc);hour=now.replace(minute=0,second=0,microsecond=0);H=H4_HOURS
+  full=H["full_at"] is None or _t.monotonic()-H["full_at"]>21600 or not H["rows"]
+  since=P2P_SHOW_FROM+"T00:00:00Z" if full else _hour_iso(max(H["rows"]))
+  got={}
+  for page in range(200):
+   r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+P2P_HOURLY_TABLE,headers=_sb_headers(),params={"select":"hour,open,high,low,close,open_btc,high_btc,low_btc,close_btc","hour":"gte."+since,"order":"hour.asc","limit":"1000","offset":str(page*1000)})
+   r.raise_for_status();items=r.json()
+   for x in items:got[_parse_hour(x["hour"])]=x
+   if len(items)<1000:break
+  if full:H["rows"]=got;H["full_at"]=_t.monotonic()
+  else:H["rows"].update(got)
+  rows=dict(H["rows"])
+  if not rows:return []
+  last=max(rows);start=max(last+timedelta(hours=1),hour-timedelta(hours=12))
+  new=await aggregate_both_snapshots_between(_hour_iso(start),(hour+timedelta(hours=1)).isoformat().replace("+00:00","Z"))
+  for x in build_hourly_bars_from_snapshots(new,start,hour+timedelta(hours=1),prev_u=positive_number(rows[last].get("close")),prev_b=positive_number(rows[last].get("close_btc"))):rows[_parse_hour(x["hour"])]=x
+  bars=four_hour_bars(rows.values(),unit);H4_MEMO[unit]=(_t.monotonic(),bars)
+  return bars
 class Aggregator:
  def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.price_read_at=None;self.agreed={};self.agreed_read=0.0;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
  async def refresh(self):
@@ -1987,7 +2025,7 @@ async def old_host_redirect(request,call_next):
  return await call_next(request)
 # One address per page. Anything extra after "?" would skip the CDN's saved copy and make the server build and send the page again. Such a request is
 # sent to the plain address, which the CDN already holds.
-CANDLES_QUERIES={"limit=10000","limit=10000&unit=usd","limit=10000&unit=btc","unit=usd","unit=btc"}
+CANDLES_QUERIES={"limit=10000","limit=10000&unit=usd","limit=10000&unit=btc","unit=usd","unit=btc","tf=4h","tf=4h&unit=btc"}
 EMBED_OPTIONS={"unit":("usd","btc"),"tf":("1d","1w","1m","3m","1y"),"style":("bars","candles")}
 STATIC_SUFFIXES=(".png",".ico",".css",".js",".woff2",".svg",".webmanifest")
 def clean_query(path,query):
@@ -1995,7 +2033,8 @@ def clean_query(path,query):
  if not query or path==PRICE_FEED_PATH:return query  # the price answer is tiny and comes from memory
  if path=="/candles":
   if query in CANDLES_QUERIES:return query
-  return "limit=10000"+("&unit=btc" if any(k=="unit" and v.lower()=="btc" for k,v in parse_qsl(query)) else "")
+  given=parse_qsl(query)
+  return ("tf=4h" if ("tf","4h") in given else "limit=10000")+("&unit=btc" if any(k=="unit" and v.lower()=="btc" for k,v in given) else "")
  if path=="/embed":
   given=parse_qsl(query,keep_blank_values=True);keep=[]
   for k,v in given:
@@ -2456,8 +2495,13 @@ async def _candles_for(unit,code):
   else:CANDLES_MEMO[unit]=(_t.monotonic(),data)
   return data,degraded
 @app.get("/candles")
-async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("usd",max_length=8)):
+async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("usd",max_length=8),tf:str=Query("",max_length=4)):
  u=unit.upper()
+ if tf=="4h":
+  unit="btc" if u=="BTC" else "usd"
+  try:data=await four_hour_candles(unit) if _sb_ready() else []
+  except Exception as e:print("4-hour bars read failure:",exception_text(e)[:160]);data=[]
+  return JSONResponse({"notice":DATA_NOTICE,"timeframe":"4H","unit":unit,"count":len(data),"candles":data},headers=None if data else {"Cache-Control":"no-store"})
  unit=u.lower() if u in FX_CODES else ("btc" if u=="BTC" else "usd")
  if u in FX_CODES:
   data,degraded=await _candles_for(unit,u);data=data[-limit:]

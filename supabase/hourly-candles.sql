@@ -1,158 +1,62 @@
--- ChartXMR: Permanent 1-hour (1H) candles + BTC daily candles
--- Paste this whole file into Supabase -> SQL Editor -> Run. Safe to run more than once.
---
--- What this does:
---   1. Ensures xmr_daily_candles_btc exists (idempotent, if not already created).
---   2. Creates xmr_hourly_candles (1-hour USD + BTC OHLC bars, ~1.3 MB/year) so
---      intraday history (1H / 4H / 12H) is preserved permanently before raw
---      xmr_quote_snapshots older than 14 days are pruned.
---   3. Forces Row-Level Security (service_role only; zero public anon access).
---   4. Backfills all closed UTC hours since 2026-12-03 00:00 UTC from existing
---      aggregate snapshots (with a 20% daily median outlier filter).
-
+-- ChartXMR: permanent hourly bars of the combined price (USD and BTC)
+-- Paste into Supabase -> SQL Editor -> Run. Safe to run more than once. Existing tables are only read.
+-- The 4H chart is built from these. The site adds every new hour by itself.
+--  * Hours that still have raw readings get full open, high, low and close (a reading more than 20% from its day's median is left out).
+--  * Older hours, back to December 3, 2026, use the average of each source's median price for that hour (sources within 5% of the middle one).
+-- If Supabase offers to enable RLS, choose to run without it: that is about the temporary tables, and this script locks the one that stays.
 begin;
-
--- 1. Permanent daily XMR/BTC candles (idempotent)
-create table if not exists public.xmr_daily_candles_btc (
-  day date primary key,
-  open numeric(30,16) not null check (open > 0),
-  high numeric(30,16) not null check (high > 0),
-  low numeric(30,16) not null check (low > 0),
-  close numeric(30,16) not null check (close > 0),
-  first_at timestamptz,
-  last_at timestamptz,
+create table if not exists public.xmr_hourly_candles (
+  hour timestamptz primary key,
+  open numeric(30,10), high numeric(30,10), low numeric(30,10), close numeric(30,10),
+  open_btc numeric(30,16), high_btc numeric(30,16), low_btc numeric(30,16), close_btc numeric(30,16),
+  first_at timestamptz, last_at timestamptz,
   snapshot_count integer not null default 0,
   source text not null default 'p2p',
   updated_at timestamptz not null default now(),
-  check (low <= high)
+  check (open is not null or open_btc is not null)
 );
-
--- 2. Permanent 1-hour candles (USD + BTC in one compact row per UTC hour)
-create table if not exists public.xmr_hourly_candles (
-  hour timestamptz primary key,
-  open numeric(30,10) check (open is null or open > 0),
-  high numeric(30,10) check (high is null or high > 0),
-  low numeric(30,10) check (low is null or low > 0),
-  close numeric(30,10) check (close is null or close > 0),
-  open_btc numeric(30,16) check (open_btc is null or open_btc > 0),
-  high_btc numeric(30,16) check (high_btc is null or high_btc > 0),
-  low_btc numeric(30,16) check (low_btc is null or low_btc > 0),
-  close_btc numeric(30,16) check (close_btc is null or close_btc > 0),
-  first_at timestamptz,
-  last_at timestamptz,
-  snapshot_count integer not null default 0 check (snapshot_count >= 0),
-  source text not null default 'p2p',
-  updated_at timestamptz not null default now(),
-  check (open is not null or open_btc is not null),
-  check (low is null or high is null or low <= high),
-  check (low_btc is null or high_btc is null or low_btc <= high_btc)
-);
-
--- 3. Lock down RLS: service-role only, zero anon/authenticated access
-alter table public.xmr_daily_candles_btc enable row level security;
-alter table public.xmr_daily_candles_btc force row level security;
 alter table public.xmr_hourly_candles enable row level security;
 alter table public.xmr_hourly_candles force row level security;
-
-do $$
-declare p record;
-begin
-  for p in select policyname, tablename from pg_policies
-           where schemaname = 'public' and tablename in ('xmr_daily_candles_btc', 'xmr_hourly_candles')
-  loop
-    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
-  end loop;
-end $$;
-
-revoke all on table public.xmr_daily_candles_btc from anon, authenticated;
 revoke all on table public.xmr_hourly_candles from anon, authenticated;
-grant select, insert, update, delete on table public.xmr_daily_candles_btc to service_role;
 grant select, insert, update, delete on table public.xmr_hourly_candles to service_role;
 
--- 4. Backfill all closed UTC hours from 2026-12-03 00:00 UTC up to the current hour
-with raw as (
-  select
-    observed_at,
-    (observed_at at time zone 'utc')::date as d,
-    date_trunc('hour', observed_at at time zone 'utc') at time zone 'utc' as hr,
-    case when price_usd_per_xmr > 0 then price_usd_per_xmr::numeric(30,10) end as u,
-    case when price_btc_per_xmr > 0 and price_btc_per_xmr < 1 then price_btc_per_xmr::numeric(30,16) end as b
+create temp table r on commit drop as
+  select observed_at t, date_trunc('hour', observed_at, 'UTC') hr, date_trunc('day', observed_at, 'UTC') d,
+    price_usd_per_xmr::float8 u, price_btc_per_xmr::float8 b
   from public.xmr_quote_snapshots
-  where source = 'aggregate'
-    and observed_at >= '2026-12-03T00:00:00Z'::timestamptz
-    and observed_at < date_trunc('hour', now())
-),
-day_med as (
-  select
-    d,
-    percentile_cont(0.5) within group (order by u) as med_u,
-    percentile_cont(0.5) within group (order by b) as med_b
-  from raw
-  group by d
-),
-clean as (
-  select
-    r.observed_at,
-    r.hr,
-    case when r.u is not null and m.med_u is not null and r.u between m.med_u * 0.8 and m.med_u * 1.2 then r.u end as u,
-    case when r.b is not null and m.med_b is not null and r.b between m.med_b * 0.8 and m.med_b * 1.2 then r.b end as b
-  from raw r
-  join day_med m using (d)
-),
-hr_raw as (
-  select
-    hr,
-    (array_agg(u order by observed_at asc) filter (where u is not null))[1] as u_first,
-    max(u) as u_high,
-    min(u) as u_low,
-    (array_agg(u order by observed_at desc) filter (where u is not null))[1] as u_close,
-    (array_agg(b order by observed_at asc) filter (where b is not null))[1] as b_first,
-    max(b) as b_high,
-    min(b) as b_low,
-    (array_agg(b order by observed_at desc) filter (where b is not null))[1] as b_close,
-    min(observed_at) as first_at,
-    max(observed_at) as last_at,
-    count(*) filter (where u is not null or b is not null) as n
-  from clean
-  where u is not null or b is not null
-  group by hr
-),
-hr_joined as (
-  select
-    hr,
-    coalesce(lag(u_close) over (order by hr), u_first) as u_open,
-    u_high, u_low, u_close,
-    coalesce(lag(b_close) over (order by hr), b_first) as b_open,
-    b_high, b_low, b_close,
-    first_at, last_at, n
-  from hr_raw
-)
-insert into public.xmr_hourly_candles (
-  hour, open, high, low, close,
-  open_btc, high_btc, low_btc, close_btc,
-  first_at, last_at, snapshot_count, source, updated_at
-)
-select
-  hr,
-  u_open,
-  case when u_high is not null then greatest(u_high, u_open) end,
-  case when u_low is not null then least(u_low, u_open) end,
-  u_close,
-  b_open,
-  case when b_high is not null then greatest(b_high, b_open) end,
-  case when b_low is not null then least(b_low, b_open) end,
-  b_close,
-  first_at, last_at, n, 'p2p', now()
-from hr_joined
+  where source = 'aggregate' and observed_at >= '2026-12-03T00:00:00Z' and observed_at < date_trunc('hour', now());
+create temp table dm on commit drop as
+  select d, percentile_cont(0.5) within group (order by u) mu, percentile_cont(0.5) within group (order by b) mb from r group by d;
+analyze r;
+analyze dm;
+create temp table h on commit drop as
+  select hr, (array_agg(u order by t) filter (where u > 0))[1] uo, max(u) uh, min(u) ul,
+    (array_agg(u order by t desc) filter (where u > 0))[1] uc,
+    (array_agg(b order by t) filter (where b > 0))[1] bo, max(b) bh, min(b) bl,
+    (array_agg(b order by t desc) filter (where b > 0))[1] bc,
+    min(t) f, max(t) l, count(*)::int n, 'p2p' src
+  from (select t, hr, case when u between mu * 0.8 and mu * 1.2 then u end u,
+      case when b between mb * 0.8 and mb * 1.2 then b end b from r join dm using (d)) c
+  where u > 0 or b > 0 group by hr;
+create temp table o on commit drop as
+  select hour hr, price_usd::float8 u, price_btc::float8 b from public.xmr_hourly_sources
+  where hour >= '2026-12-03T00:00:00Z' and hour < coalesce((select min(hr) from h), date_trunc('hour', now()));
+create temp table om on commit drop as
+  select hr, percentile_cont(0.5) within group (order by u) mu, percentile_cont(0.5) within group (order by b) mb from o group by hr;
+analyze o;
+analyze om;
+insert into h
+  select hr, p, p, p, p, q, q, q, q, hr, hr + interval '59 minutes', 0, 'hourly medians'
+  from (select hr, avg(u) filter (where u between mu * 0.95 and mu * 1.05) p,
+      avg(b) filter (where b between mb * 0.95 and mb * 1.05) q from o join om using (hr) group by hr) x
+  where p > 0 or q > 0;
+insert into public.xmr_hourly_candles
+  (hour, open, high, low, close, open_btc, high_btc, low_btc, close_btc, first_at, last_at, snapshot_count, source)
+select hr, u0, greatest(uh, u0), least(ul, u0), uc, b0, greatest(bh, b0), least(bl, b0), bc, f, l, n, src
+from (select *, coalesce(lag(uc) over (order by hr), uo) u0, coalesce(lag(bc) over (order by hr), bo) b0 from h) j
 on conflict (hour) do nothing;
-
 commit;
 
--- 5. Verification summary (printed after Run)
-select
-  (select count(*) from public.xmr_hourly_candles) as hourly_bars_saved,
-  (select min(hour) from public.xmr_hourly_candles) as earliest_hour_utc,
-  (select max(hour) from public.xmr_hourly_candles) as latest_hour_utc,
-  (select bool_and(c.relrowsecurity and c.relforcerowsecurity)
-   from pg_class c join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname = 'public' and c.relname in ('xmr_quote_snapshots','xmr_daily_candles','xmr_daily_candles_btc','xmr_hourly_candles')) as all_tables_rls_forced;
+select count(*) hours_saved, min(hour) first_hour, max(hour) last_hour,
+  count(*) filter (where source = 'p2p') full_detail, min(hour) filter (where source = 'p2p') full_detail_from
+from public.xmr_hourly_candles;
