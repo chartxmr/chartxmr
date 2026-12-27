@@ -98,3 +98,13 @@ def test_the_footer_opens_status():
 def test_only_a_day_the_source_was_closed_throughout_is_drawn_empty():
     page = open("dashboard.html", encoding="utf-8").read()
     assert "shut:off>0&&open<=0," in page and "q.shut?'<i class=\"off\"></i>':'<i><u style" in page
+
+
+def test_the_figures_cover_the_same_30_days_as_the_boxes():
+    gone = span(datetime(2026, 12, 17, tzinfo=U), datetime(2026, 12, 18, tzinfo=U))
+    c = cov({"BasicSwap": gone}, datetime(2027, 1, 15, 12, tzinfo=U))
+    assert len(c["days"]) == 30 and c["days"][0]["day"] == "2026-12-17"
+    assert c["connected"]["BasicSwap"] == int(1000 * (29.5 - 1) / 29.5) / 10
+    c = cov({"BasicSwap": gone}, datetime(2027, 1, 16, 12, tzinfo=U))
+    assert len(c["days"]) == 30 and c["connected"]["BasicSwap"] == 100
+    assert c["windows"]["all"]["BasicSwap"] < 100  # the plain record keeps every day

@@ -2865,6 +2865,7 @@ async def lite_two(request:Request,arg1:str,arg2:str):
 # kept permanently); the last two hours and the current one are counted straight from the raw readings, so it is current to the minute. Counted from
 # STATUS_FROM. It includes this site's own downtime too, so it is a record of readings received, never a rating.
 STATUS_FROM="2026-12-06"
+STATUS_DAYS=30
 # Outages of a source itself. Minutes without a reading inside one are left out of "connected"; every other gap counts against this site.
 # The site saves them on its own (note_source_outage). The ones below are from before it did; add one by hand only when the source announced or confirmed it.
 SOURCE_OFFLINE={
@@ -2962,14 +2963,16 @@ def status_coverage(rows,live=None,now=None,notes=None,outages=None):
   return min(opn,sum(v for h,v in per[n].items() if a<=h<b)),opn
  pct=lambda got,opn:None if opn<=0 else int(1000*got/opn)/10  # rounded down, so 100 means every minute
  out={"from":STATUS_FROM,"windows":{},"connected":{},"days":[],"now":{},"as_of":_hour_iso(now_m)}
- tot=[linked(n,floor,now_m) for n in SRC_NAMES]
+ # The figures and the day boxes cover the same days: the last STATUS_DAYS, today included.
+ first=max(floor,(now_m-timedelta(days=STATUS_DAYS-1)).replace(hour=0,minute=0))
+ tot=[linked(n,first,now_m) for n in SRC_NAMES]
  out["connected"]={**{n:pct(*x) for n,x in zip(SRC_NAMES,tot)},"all":pct(sum(x[0] for x in tot),sum(x[1] for x in tot))}
  for key,delta in (("24h",timedelta(hours=24)),("7d",timedelta(days=7)),("30d",timedelta(days=30)),("all",None)):
   a=floor if delta is None else now_m-delta
   # whole hours only, so archive hours are never split
   a=a.replace(minute=0) if a.minute and delta is not None else a
   w={n:share(n,a,now_m)[0] for n in SRC_NAMES};w["minutes"]=share(SRC_NAMES[0],a,now_m)[1];out["windows"][key]=w
- d=max(floor,(now_m-timedelta(days=29)).replace(hour=0,minute=0))
+ d=first
  while d<now_m:
   e=min(d+timedelta(days=1),now_m);row={"day":d.strftime("%Y-%m-%d")}
   for n in SRC_NAMES:row[n]=share(n,d,e)[0]
