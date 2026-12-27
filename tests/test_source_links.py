@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITES = {
     "BasicSwap": "https://basicswapdex.com/docs/user-guides",
-    "Bisq": "https://bisq.network/get-started",
+    "Bisq": "https://bisq.network/getting-started/",
     "Eigenwallet": "https://docs.eigenwallet.org/getting_started/first_swap",
     "RetoSwap": "https://retoswap.com/",
 }
