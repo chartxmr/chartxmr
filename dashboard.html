@@ -721,7 +721,7 @@ html body #srcMenu .srow:not(#_):not(#__):not(#___):not(#____){align-items:cente
 #srcMenu .sgo{flex:none;width:15px;height:15px;margin-left:-18px;color:var(--t-3)}
 #srcMenu a.srow:active{opacity:.6}@media(hover:hover){html body #srcMenu a.srow:hover:not(#_):not(#__):not(#___):not(#____){color:var(--t-1)}#srcMenu a.srow:hover .sgo{color:var(--t-1)}}
 #srcMenu a.srow:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-radius:4px}
-#srcMenu .shelp{margin:6px 0 2px;font-size:12px;line-height:17px;color:var(--t-3)}
+#srcMenu .shelp{width:0;min-width:100%;margin:6px 0 2px;font-size:12px;line-height:17px;color:var(--t-3)}
 /* The selected bar's figures step aside while the source menu is open; both sit under the price. */
 html body:has(#srcMenu:not([hidden])) #ohlcLabel:not(#_):not(#__):not(#___){visibility:hidden}
 /* Drawing tools: a small menu under the wrench, the same at every width. It lies over the chart; nothing below it moves. */
@@ -1398,7 +1398,7 @@ document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest
 // A source in the menu shows how old its reading is only when that is over 3 minutes. The Status panel always lists the times.
 function srcAges(){const t=window.__readAt||{},m=$("srcMenu");if(m)m.querySelectorAll(".srow[data-src]").forEach(r=>{const el=r.querySelector(".sage"),s=t[r.dataset.src]!=null&&NOW()-t[r.dataset.src]>180000?ago(t[r.dataset.src]):"";if(el&&el.textContent!==s)el.textContent=s})}
 setInterval(()=>{if(!document.hidden)srcAges()},1000);
-// Each source's own instructions. Links go only to the source's official site.
+// Each source's own site.
 const SRC_SITE={BasicSwap:"https://basicswapdex.com/docs/user-guides",Bisq:"https://bisq.network/getting-started/",Eigenwallet:"https://docs.eigenwallet.org/getting_started/first_swap",Haveno:"https://retoswap.com/"};
 const SRC_OUT='<svg class="sgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7h9v9"/><path d="M17 7 7 17"/></svg>';
 const srcRow=(n,cls,attrs,inner)=>SRC_SITE[n]?`<a class="srow${cls}" href="${SRC_SITE[n]}" target="_blank" rel="noopener noreferrer"${attrs}>${inner}${SRC_OUT}</a>`:`<div class="srow${cls}"${attrs}>${inner}<i class="sgo"></i></div>`;
@@ -1429,7 +1429,7 @@ function renderSrcMenu(q){
   const soon=rows&&!order.includes("THORChain")?srcRow("THORChain"," out","",`<span>THORChain</span><span class="num st">${esc(thor)}</span>`):"";
   const old={},u=showBtc?"btc":"usd";if(m.dataset.unit===u)m.querySelectorAll(".srow[data-v]").forEach(r=>{old[r.dataset.src]=Number(r.dataset.v)});
   const had=m.contains(document.activeElement)&&document.activeElement.getAttribute("href");
-  m.innerHTML=rows+soon+(rows?srcRow("Serai"," out","",`<span>Serai</span><span class="num st">Planned</span>`)+notes+'<p class="shelp">Tap a source for its official instructions.</p>':"");m.dataset.unit=u;srcAges();
+  m.innerHTML=rows+soon+(rows?srcRow("Serai"," out","",`<span>Serai</span><span class="num st">Planned</span>`)+notes+'<p class="shelp">Prices can change. Not guaranteed.<br>Tap a source to open its site.</p>':"");m.dataset.unit=u;srcAges();
   if(had){const a=m.querySelector(`a[href="${had}"]`);if(a)a.focus({preventScroll:true})}
   // A source whose price changed gets the same brief tint as the main price.
   if(!m.hidden&&!matchMedia("(prefers-reduced-motion:reduce)").matches)m.querySelectorAll(".srow[data-v]").forEach(r=>{const a=old[r.dataset.src],v=Number(r.dataset.v),el=r.querySelector(".num");if(!(a>0)||(showBtc?a.toFixed(6)===v.toFixed(6):a.toFixed(2)===v.toFixed(2)))return;
