@@ -846,6 +846,7 @@ html body #timeframes #tbPop .marow button:not(#_):not(#__):not(#___):not(#____)
 #statusRows .cn-days i{position:relative;flex:1 1 0;min-width:0;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.09)}
 #statusRows .cn-days i u{position:absolute;left:0;right:0;bottom:0;background:#dcdcdc}
 #statusRows .cn-days i.off{background:none;box-shadow:inset 0 0 0 1px #6c6c74}
+#statusRows .cn-days i.off.part{background:rgba(255,255,255,.09)}
 #statusRows .cn-days i.on{box-shadow:0 0 0 2px var(--og);overflow:visible}
 #statusRows .cn-key{display:flex;gap:18px;padding-top:13px;box-shadow:inset 0 1px 0 var(--line);font-size:12.5px;line-height:18px;color:var(--t-2)}
 #statusRows .cn-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;background:#dcdcdc}#statusRows .cn-key i.off{background:none;box-shadow:inset 0 0 0 1px #6c6c74}
@@ -1647,7 +1648,8 @@ try{syncDrawUi()}catch(e){}
 window.statusView=(function(){const host=document.getElementById('statusRows');if(!host)return null;
   const ORDER=['BasicSwap','Bisq','Eigenwallet','Haveno'],pct=v=>v==null?'\u2014':v>=100?'100%':v.toFixed(1)+'%';let timer=null,last=null,sel=null;
   const day=k=>{const x=new Date(k+'T00:00:00Z');return x.toLocaleString('en-US',{month:'short',timeZone:'UTC'})+' '+x.getUTCDate()};
-  const dayOf=(d,n)=>{const off=(d.offline||{})[n]||0,v=(d.connected||{})[n],open=d.minutes-off;return {off,v:v==null?0:v,shut:off>0&&off>=d.minutes/2,
+  // A day the source was closed for at least half of is outlined. If it was also open for part of that day, the fill shows the share of that part this site was connected.
+  const dayOf=(d,n)=>{const off=(d.offline||{})[n]||0,v=(d.connected||{})[n],open=d.minutes-off;return {off,open,v:v==null?0:v,shut:off>0&&off>=d.minutes/2,
     text:off&&open<=0?'Source offline':off?'Source offline '+(off<90?off+' min':Math.round(off/60)+' h')+', '+pct(v)+' connected':pct(v)+' connected'}};
   function render(d){last=d;const c=d.connected||{},ds=(d.days||[]).slice(-30),now=d.now||{},f=new Date(d.from+'T00:00:00Z'),had=document.activeElement&&host.contains(document.activeElement)&&document.activeElement.dataset.src;
     if(!ds.length||c.all==null){host.innerHTML='<p class="cn-cap">Status is not available right now.</p>';return}
@@ -1656,7 +1658,7 @@ window.statusView=(function(){const host=document.getElementById('statusRows');i
     for(const n of ORDER){const x=now[n]||{},down=x.offline?'Source offline':x.state==='idle'?(x.note==='no_offers'?'Connected, not enough offers for a price':'Not connected right now'):'';
       h+='<section class="cn-src"><div class="cn-row"><b>'+SRCN(n)+'</b><b>'+pct(c[n])+'</b></div>'+(down?'<div class="cn-sub">'+down+'</div>':'')
         +'<div class="cn-days" role="slider" tabindex="0" data-src="'+n+'" aria-label="'+SRCN(n)+' by day" aria-valuemin="0" aria-valuemax="'+(ds.length-1)+'">'
-        +ds.map(y=>{const q=dayOf(y,n);return q.shut?'<i class="off"></i>':'<i><u style="height:'+Math.max(0,Math.min(100,q.v))+'%"></u></i>'}).join('')+'</div><div class="cn-row cn-sub"><span></span><span></span></div></section>'}
+        +ds.map(y=>{const q=dayOf(y,n);return q.shut&&q.open<=0?'<i class="off"></i>':'<i'+(q.shut?' class="off part"':'')+'><u style="height:'+Math.max(0,Math.min(100,q.v))+'%"></u></i>'}).join('')+'</div><div class="cn-row cn-sub"><span></span><span></span></div></section>'}
     host.innerHTML=h+'<div class="cn-key"><span><i></i>Connected</span><span><i class="off"></i>Source offline</span></div>';show();
     if(had){const e=host.querySelector('.cn-days[data-src="'+had+'"]');if(e)e.focus({preventScroll:true})}}
   // The picked day is ringed and read out under its row. Otherwise the line shows where the row starts and ends.

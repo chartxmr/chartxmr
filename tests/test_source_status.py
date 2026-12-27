@@ -93,3 +93,8 @@ def test_a_live_halt_shows_as_the_source_being_offline(monkeypatch):
 def test_the_footer_opens_status():
     page = open("dashboard.html", encoding="utf-8").read()
     assert '<a href="/#status" id="fStatus"' in page and "statusLink" not in page
+
+
+def test_only_a_day_the_source_was_closed_throughout_is_drawn_empty():
+    page = open("dashboard.html", encoding="utf-8").read()
+    assert "q.shut&&q.open<=0?'<i class=\"off\"></i>'" in page
