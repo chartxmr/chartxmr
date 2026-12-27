@@ -2134,6 +2134,30 @@ async def embed_page():
 async def api_terms():return _page("api-terms.html")
 @app.get("/developers",response_class=HTMLResponse)
 async def developers_page():return _page("developers.html")
+# The averaged price 24 hours before now, for the change shown beside the price on the daily chart. It is the median of the last few saved readings at or
+# before that moment, so one odd reading can't set it. No reading within half an hour of that moment: none is given.
+DAY_AGO={"at":0.0,"retry":0.0,"value":None}
+def day_ago_from(rows):
+ pick=lambda i,top:[r[i] for r in sorted(rows,key=lambda r:r[0],reverse=True) if r[i] and r[i]<top][:5]
+ usd,btc=pick(1,float("inf")),pick(2,1)
+ if not usd and not btc:return None
+ return {"at":max(r[0] for r in rows).isoformat(),"usd":statistics.median(usd) if usd else None,"btc":statistics.median(btc) if btc else None}
+async def price_day_ago(now=None):
+ import time as _t
+ t=_t.monotonic()
+ if DAY_AGO["at"] and t-DAY_AGO["at"]<60:return DAY_AGO["value"]
+ if _sb_ready() and t>=DAY_AGO["retry"]:
+  DAY_AGO["retry"]=t+30
+  end=(now or datetime.now(timezone.utc))-timedelta(hours=24);z=lambda d:d.isoformat().replace("+00:00","Z")
+  try:
+   r=await asyncio.wait_for(C.get(s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots",headers=_sb_headers(),params=[("select","price_usd_per_xmr,price_btc_per_xmr,observed_at"),("source","eq.aggregate"),("observed_at","gte."+z(end-timedelta(minutes=30))),("observed_at","lte."+z(end)),("order","observed_at.desc"),("limit","8")]),3)
+   r.raise_for_status()
+   rows=[(datetime.fromisoformat(str(x["observed_at"]).replace("Z","+00:00")),positive_number(x.get("price_usd_per_xmr")),positive_number(x.get("price_btc_per_xmr"))) for x in r.json()]
+   DAY_AGO.update(at=t,value=day_ago_from(rows) if rows else None)
+   return DAY_AGO["value"]
+  except Exception as e:print("24-hour price read failure:",exception_text(e)[:160])
+ # A failed read keeps the last answer for up to 10 minutes.
+ return DAY_AGO["value"] if DAY_AGO["at"] and t-DAY_AGO["at"]<600 else None
 @app.get("/quotes")
 async def quotes():
  # Serverless hosts (Vercel) can freeze the background poll between requests, so
@@ -2143,6 +2167,7 @@ async def quotes():
  if A.last is None:raise HTTPException(status_code=503,detail="Price data is loading",headers={"Cache-Control":"no-store"})
  out=A.payload()
  out["notice"]=DATA_NOTICE
+ out["day_ago"]=await price_day_ago()
  # Lets the price dropdown say "No reading" (BasicSwap answered with no usable book) instead of "Disconnected".
  try:out["basicswap_note"]=await basicswap_note_latest()
  except Exception:out["basicswap_note"]=None
