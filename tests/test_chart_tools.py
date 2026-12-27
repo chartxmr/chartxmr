@@ -23,12 +23,11 @@ def test_retracement_runs_from_the_end_of_the_move_to_its_start_on_the_log_scale
     assert js(f"fibPrice({p1},{p2},{r})", "fibPrice") == pytest.approx(want, rel=1e-9)
 
 
-@pytest.mark.parametrize("p1,p2,p3,r,want", [
-    (100, 200, 150, 0, 150), (100, 200, 150, 1, 300), (100, 200, 150, 1.618, 150 * 2 ** 1.618),
-    (200, 100, 150, 1, 75),
+@pytest.mark.parametrize("p1,p2,r,want", [
+    (400, 100, 1.5, 800), (400, 100, 2, 1600), (400, 100, 1.618, 100 * 4 ** 1.618), (100, 400, 2, 25),
 ])
-def test_extension_repeats_the_same_percentage_move(p1, p2, p3, r, want):
-    assert js(f"fibExtPrice({p1},{p2},{p3},{r})", "fibExtPrice") == pytest.approx(want)
+def test_extension_goes_past_the_first_point(p1, p2, r, want):
+    assert js(f"fibPrice({p1},{p2},{r})", "fibPrice") == pytest.approx(want, rel=1e-9)
 
 
 CLOSES = [100 + (i * 37 % 23) - (i * 11 % 7) for i in range(260)]

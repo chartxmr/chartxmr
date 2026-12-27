@@ -1125,16 +1125,16 @@ const TF_SECONDS={D:86400,W:604800,M:2629746,Q:7889238,Y:31556952};
 const DRAW_COLOR='#5b8def',ZONE_COLOR='rgba(38,122,100,.85)',CHANNEL_COLOR='rgba(46,90,152,.85)',CROSS_COLOR='rgba(210,210,210,.8)';
 let aimed=false,drawings=[],selId=null,draft=null,drag=null,dirty=true,drawKey='',swallow=false,zoneSig='',cur=null,touchNav=null,pendingSel=null,lastPtrType='mouse';
 function validPt(p){return !!p&&Number.isFinite(+p.t)&&Number.isFinite(+p.p)&&+p.p>0}
-function mkZone(a,b,type='rect'){const d={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),type,a:{t:+a.t,p:+a.p},b:{t:+b.t,p:+b.p}};if(type==='channel')d.f=1;if(type==='fibext')d.c={...d.b};return d}
+function mkZone(a,b,type='rect'){const d={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),type,a:{t:+a.t,p:+a.p},b:{t:+b.t,p:+b.p}};if(type==='channel')d.f=1;return d}
 // Channel: a line from a to b extended right, plus a parallel line at price × f
 // (parallel on the log chart). Normalized so a is left of b and f ≥ 1.
 function normChannel(d){if(d.a.t>d.b.t){const x=d.a;d.a=d.b;d.b=x}d.f=+d.f>0?+d.f:1;return d}
 function norm(d){if(d.type==='channel')return normChannel(d);if(d.type==='measure'||isFib(d))return d;const t0=Math.min(d.a.t,d.b.t),t1=Math.max(d.a.t,d.b.t),p0=Math.max(d.a.p,d.b.p),p1=Math.min(d.a.p,d.b.p);d.a={t:t0,p:p0};d.b={t:t1,p:p1};return d}
 // Fibonacci drawings keep their points in the order they were placed: the direction of the move decides where each level goes.
 const isFib=d=>d.type==='fib'||d.type==='fibext';
-function saveDrawings(){try{localStorage.setItem(DRAW_KEY(),JSON.stringify(drawings.map(d=>d.type==='channel'?{id:d.id,type:'channel',a:d.a,b:d.b,f:d.f}:d.type==='fibext'?{id:d.id,type:'fibext',a:d.a,b:d.b,c:d.c}:{id:d.id,type:d.type==='measure'||d.type==='fib'?d.type:'rect',a:d.a,b:d.b})))}catch(e){}}
+function saveDrawings(){try{localStorage.setItem(DRAW_KEY(),JSON.stringify(drawings.map(d=>d.type==='channel'?{id:d.id,type:'channel',a:d.a,b:d.b,f:d.f}:{id:d.id,type:d.type==='measure'||isFib(d)?d.type:'rect',a:d.a,b:d.b})))}catch(e){}}
 function DRAW_KEY(){return unit==='usd'?'xmr_drawings':'xmr_drawings_'+unit}
-function loadDrawings(){try{drawings=(JSON.parse(localStorage.getItem(DRAW_KEY())||'[]')||[]).filter(d=>d&&(d.type==='rect'||d.type==='measure'||d.type==='fib'||(d.type==='fibext'&&validPt(d.c))||(d.type==='channel'&&+d.f>0))&&validPt(d.a)&&validPt(d.b)).map(norm)}catch(e){drawings=[]}}
+function loadDrawings(){try{drawings=(JSON.parse(localStorage.getItem(DRAW_KEY())||'[]')||[]).filter(d=>d&&(d.type==='rect'||d.type==='measure'||isFib(d)||(d.type==='channel'&&+d.f>0))&&validPt(d.a)&&validPt(d.b)).map(norm)}catch(e){drawings=[]}}
 loadDrawings();
 // Clears settings saved by older versions.
 try{localStorage.removeItem('xmr_zone')}catch(e){}
@@ -1164,19 +1164,17 @@ function handleDot(x,y,big){const r=big?6:4.5;ctx.beginPath();ctx.arc(x,y,r,0,Ma
 function tag(text,x,y,align){ctx.font='10.5px "Geist",system-ui';ctx.textBaseline='middle';const w=ctx.measureText(text).width+10;const left=align==='right'?x-w:align==='center'?x-w/2:x;ctx.fillStyle='rgba(42,42,46,.94)';ctx.beginPath();ctx.roundRect?ctx.roundRect(left-3,y-11,w+6,22,11):ctx.rect(left-3,y-11,w+6,22);ctx.fill();ctx.fillStyle='#d4d4d8';ctx.fillText(text,left+5,y)}
 function axisTag(text,pw,y,bg){ctx.font='10.5px "Geist",system-ui';ctx.textBaseline='middle';const w=Math.max(ctx.measureText(text).width+10,overlay.clientWidth-pw);ctx.fillStyle=bg||DRAW_COLOR;ctx.fillRect(pw,y-9,w,18);ctx.fillStyle='#fff';ctx.fillText(text,pw+5,y)}
 // Zones extend right forever: the left edge is anchored to a date, the right edge is the edge of the chart.
-// Fibonacci levels, worked out on the log scale the chart uses, so equal percentage moves are equal distances. Retracement: 0 is the end of the move,
-// 1 its start. Extension: the move from a to b, repeated from c.
-const FIB_RET=[0,.236,.382,.5,.618,.786,1],FIB_EXT=[0,.382,.618,1,1.272,1.618,2.618];
+// Fibonacci levels, worked out on the log scale the chart uses, so equal percentage moves are equal distances. Both tools take two points: 0 is the
+// second one, 1 the first. Retracement gives the levels in between, extension the ones past the first point.
+const FIB_RET=[0,.236,.382,.5,.618,.786,1],FIB_EXT=[0,1,1.272,1.618,2,2.618];
 function fibPrice(p1,p2,r){return Math.exp(Math.log(p2)+r*(Math.log(p1)-Math.log(p2)))}
-function fibExtPrice(p1,p2,p3,r){return Math.exp(Math.log(p3)+r*(Math.log(p2)-Math.log(p1)))}
-function fibLevels(d){return (d.type==='fib'?FIB_RET:FIB_EXT).map(r=>({r,p:d.type==='fib'?fibPrice(d.a.p,d.b.p,r):fibExtPrice(d.a.p,d.b.p,d.c.p,r)})).filter(l=>Number.isFinite(l.p)&&l.p>0)}
-function fibPx(d){const A=toXY(d.a),B=toXY(d.b),C=d.type==='fibext'?toXY(d.c):null;if(!A||!B||(d.type==='fibext'&&!C))return null;
-  const x0=Math.min(A.x,B.x,C?C.x:Infinity),lines=[];
-  if(d.stage!==1)for(const l of fibLevels(d)){const y=series.priceToCoordinate(l.p);if(y!=null&&Number.isFinite(y))lines.push({...l,y})}
-  return{A,B,C,x0,x1:Math.max(x0+1,paneWidth()),lines}}
+function fibLevels(d){return (d.type==='fib'?FIB_RET:FIB_EXT).map(r=>({r,p:fibPrice(d.a.p,d.b.p,r)})).filter(l=>Number.isFinite(l.p)&&l.p>0)}
+function fibPx(d){const A=toXY(d.a),B=toXY(d.b);if(!A||!B)return null;const x0=Math.min(A.x,B.x),lines=[];
+  for(const l of fibLevels(d)){const y=series.priceToCoordinate(l.p);if(y!=null&&Number.isFinite(y))lines.push({...l,y})}
+  return{A,B,x0,x1:Math.max(x0+1,paneWidth()),lines}}
 function drawFib(d,pw,ph,plain){const g=fibPx(d);if(!g)return;const gold=d.type==='fib'?.618:1.618;
   ctx.save();ctx.beginPath();ctx.rect(0,0,pw,ph);ctx.clip();
-  ctx.strokeStyle='rgba(161,161,170,.5)';ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(g.A.x,g.A.y);ctx.lineTo(g.B.x,g.B.y);if(g.C&&d.stage!==1)ctx.lineTo(g.C.x,g.C.y);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle='rgba(161,161,170,.5)';ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(g.A.x,g.A.y);ctx.lineTo(g.B.x,g.B.y);ctx.stroke();ctx.setLineDash([]);
   if(g.x0<pw)for(const l of g.lines){if(l.y<-40||l.y>ph+40)continue;const y=Math.round(l.y)+.5;ctx.strokeStyle=l.r===gold?'rgba(255,148,77,.85)':l.r===0||l.r===.5||l.r===1?'rgba(228,228,231,.55)':'rgba(212,212,216,.34)';
     ctx.lineWidth=l.r===gold?1.25:1;ctx.beginPath();ctx.moveTo(g.x0,y);ctx.lineTo(pw,y);ctx.stroke()}
   // Level and price sit just above each line at its left end, held inside the chart when the start is off screen. A label that would touch its neighbour
@@ -1196,7 +1194,7 @@ function chanPx(d){const ts=chart.timeScale(),la=timeToLogical(d.a.t);if(la==nul
   const B=toXY(d.b);return{pts:[{x:xa,y:ya},{x:pw,y:yr},{x:pw,y:ur},{x:xa,y:ua}],A:{x:xa,y:ya},B,xr:Math.max(xa,pw)}}
 function inPoly(x,y,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x))c=!c}return c}
 const TOP=new Set(['tl','tr','t']),BOTTOM=new Set(['bl','br','b']),LEFT=new Set(['tl','bl','l']),RIGHT=new Set(['tr','br','r']);
-function handlesOf(d){if(isFib(d)){const g=fibPx(d);return g?['a','b','c'].map(k=>{const P=g[k.toUpperCase()];return P&&{k,x:P.x,y:P.y}}).filter(Boolean):[]}
+function handlesOf(d){if(isFib(d)){const g=fibPx(d);return g?['a','b'].map(k=>{const P=g[k.toUpperCase()];return{k,x:P.x,y:P.y}}):[]}
   if(d.type==='measure'){const A=toXY(d.a),B=toXY(d.b);return[A&&{k:'a',x:A.x,y:A.y},B&&{k:'b',x:B.x,y:B.y}].filter(Boolean)}
   if(d.type==='channel'){const g=chanPx(d);if(!g||!g.B)return[];const lm=(timeToLogical(d.a.t)+timeToLogical(d.b.t))/2,xm=lx(lm),ym=series.priceToCoordinate(linePrice(d,lm,d.f));
     return[{k:'a',x:g.A.x,y:g.A.y},{k:'b',x:g.B.x,y:g.B.y},xm!=null&&ym!=null&&{k:'w',x:xm,y:ym}].filter(Boolean)}
@@ -1207,15 +1205,15 @@ let LIVE_START=null;
 // Faint dotted line where the chart switches from Bisq trade history to the live reference, so the change of method is visible.
 function drawLiveMarker(c,hr,vr){if(LIVE_START==null)return;const l=timeToLogical(LIVE_START);if(l==null)return;const x=lx(tf==='D'?l-0.5:l);if(x==null)return;const X=Math.round(x*hr)+.5,H=c.canvas.height;if(X<0||X>c.canvas.width)return;c.save();c.strokeStyle='rgba(170,170,170,.42)';c.lineWidth=Math.max(1,hr);c.setLineDash([2*hr,4*hr]);c.beginPath();c.moveTo(X,0);c.lineTo(X,H);c.stroke();c.setLineDash([]);c.fillStyle='rgba(170,170,170,.75)';c.font=(10*hr)+'px system-ui,sans-serif';c.textBaseline='top';c.fillText('Live data →',X+5*hr,6*vr);c.restore()}
 function drawZonesBehind(c,hr,vr){for(const d of zoneRects()){if(d.type==='measure')continue;
-  // A faint band marks the area traders watch most: 0.5 to 0.618 of a retracement, 1 to 1.618 of an extension.
-  if(isFib(d)){const g=fibPx(d),w=d.type==='fib'?[.5,.618]:[1,1.618],q=g&&w.map(r=>g.lines.find(l=>l.r===r));if(q&&q[0]&&q[1]){c.fillStyle='rgba(255,255,255,.045)';c.fillRect(g.x0*hr,Math.min(q[0].y,q[1].y)*vr,(g.x1-g.x0)*hr,Math.abs(q[1].y-q[0].y)*vr)}continue}
+  // A faint band marks the area traders watch most: 0.5 to 0.618 of a retracement, 1.272 to 1.618 of an extension.
+  if(isFib(d)){const g=fibPx(d),w=d.type==='fib'?[.5,.618]:[1.272,1.618],q=g&&w.map(r=>g.lines.find(l=>l.r===r));if(q&&q[0]&&q[1]){c.fillStyle='rgba(255,255,255,.045)';c.fillRect(g.x0*hr,Math.min(q[0].y,q[1].y)*vr,(g.x1-g.x0)*hr,Math.abs(q[1].y-q[0].y)*vr)}continue}
   if(d.type==='channel'){const g=chanPx(d);if(!g)continue;c.fillStyle=CHANNEL_COLOR;c.beginPath();g.pts.forEach((p,i)=>i?c.lineTo(p.x*hr,p.y*vr):c.moveTo(p.x*hr,p.y*vr));c.closePath();c.fill();continue}
   c.fillStyle=ZONE_COLOR;const r=rectPx(d);if(!r)continue;
   const x0=Math.round(r.x0*hr),x1=Math.round(r.x1*hr),y0=Math.round(r.y0*vr),y1=Math.round(r.y1*vr);c.fillRect(x0,y0,Math.max(1,x1-x0),Math.max(1,y1-y0))}}
-function repaintZones(){const sig=JSON.stringify(zoneRects().map(d=>[d.a,d.b,d.c,d.f,d.stage]))+tf;if(sig===zoneSig)return;zoneSig=sig;try{series.applyOptions({color:BAR_COLOR})}catch(e){}}
+function repaintZones(){const sig=JSON.stringify(zoneRects().map(d=>[d.a,d.b,d.f,d.stage]))+tf;if(sig===zoneSig)return;zoneSig=sig;try{series.applyOptions({color:BAR_COLOR})}catch(e){}}
 // One rule for what the crosshair shows and what gets placed, so the drawing always lands exactly on the crosshair.
 function widthStep(){return mode==='channel'&&draft&&draft.stage===2}
-function cursorPoint(){if(!cur)return null;return snapWick(cur.x,cur.y,draft&&draft.type==='channel'&&draft.stage===1?{notBar:draft.a.t}:draft&&draft.type!=='channel'?{notPoint:draft.stage===2?draft.b:draft.a}:{})}
+function cursorPoint(){if(!cur)return null;return snapWick(cur.x,cur.y,draft&&draft.type==='channel'&&draft.stage===1?{notBar:draft.a.t}:draft&&draft.type!=='channel'?{notPoint:draft.a}:{})}
 // Magnet (off until switched on in the drawing menu). A point close to the tip of a wick, a bar's high or low, lands exactly on it; anywhere
 // else it stays where it is. With bars wide enough to aim at, only the bar under the pointer counts, so the point never jumps to a neighbour. With thin
 // bars the ones a few pixels to each side count too, and a tip that stands out from the bars beside it is slightly preferred. The current tip holds on a
@@ -1223,10 +1221,10 @@ function cursorPoint(){if(!cur)return null;return snapWick(cur.x,cur.y,draft&&dr
 // Ctrl or Cmd held down reverses the magnet until it is let go.
 let magnet=(()=>{try{return localStorage.getItem('xmr_magnet')==='on'}catch(e){return false}})(),ctrlHeld=false,lockTip=null;
 const magnetOn=()=>magnet!==ctrlHeld;
-function nearestWick(d,x0,sp,yOf,x,y,o={}){const n=d.length,touch=!!o.touch,R=touch?26:16,c=(x-x0)/sp,wide=sp>=9,rx=touch?12:6,skip=[].concat(o.notPoint||[]);let from,to,best=null,score=Infinity;
+function nearestWick(d,x0,sp,yOf,x,y,o={}){const n=d.length,touch=!!o.touch,R=touch?26:16,c=(x-x0)/sp,wide=sp>=9,rx=touch?12:6;let from,to,best=null,score=Infinity;
   if(wide){from=to=Math.round(c);if(from<0||from>=n)return null}else{from=Math.max(0,Math.ceil(c-rx/sp));to=Math.min(n-1,Math.floor(c+rx/sp))}
   for(let i=from;i<=to;i++){const b=d[i];if(o.notBar===b.time)continue;const dx=x0+i*sp-x;
-    for(const k of ['high','low']){const p=+b[k];if(!(p>0)||skip.some(q=>q&&q.t===b.time&&q.p===p))continue;const ty=yOf(p);if(ty==null)continue;
+    for(const k of ['high','low']){const p=+b[k];if(!(p>0)||(o.notPoint&&o.notPoint.t===b.time&&o.notPoint.p===p))continue;const ty=yOf(p);if(ty==null)continue;
       const held=!!o.held&&o.held.t===b.time&&o.held.k===k,dy=Math.abs(ty-y);if(dy>(held?R*1.2:R))continue;
       let q=wide?dy:Math.hypot(dx*1.3,dy);
       if(!wide){const l=i>0?+d[i-1][k]:p,e=i<n-1?+d[i+1][k]:p;if(k==='high'?(p<l||p<e):(p>l||p>e))q+=touch?6:3}
@@ -1255,7 +1253,7 @@ function redrawDrawings(plain){if(!ctx||!overlay||!series||!chart)return;repaint
   for(const d of zoneRects()){if(d.type==='measure')drawMeasure(d,pw,H);else if(isFib(d))drawFib(d,pw,ph,plain)}
   if(plain)return;
   for(const d of draft?[draft]:sel?[sel]:[]){if(d.type==='measure'||isFib(d)){if(d===sel){ctx.save();ctx.beginPath();ctx.rect(0,0,pw,H);ctx.clip();for(const h of handlesOf(d))handleDot(h.x,h.y,touch);ctx.restore()}
-      if(isFib(d))for(const q of [d.a,d.b,d.stage===1?null:d.c]){const y=q&&series.priceToCoordinate(q.p);if(y!=null&&q)axisTag(fmtP(q.p),pw,y,'#3a3a40')}continue}
+      if(isFib(d))for(const q of [d.a,d.b]){const y=series.priceToCoordinate(q.p);if(y!=null)axisTag(fmtP(q.p),pw,y,'#3a3a40')}continue}
     if(d.type==='channel'){const g=chanPx(d);if(!g)continue;
       if(d===draft){ctx.save();ctx.beginPath();ctx.rect(0,0,pw,H);ctx.clip();if(d.stage===1){ctx.strokeStyle=CHANNEL_COLOR;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(g.pts[0].x,g.pts[0].y);ctx.lineTo(g.pts[1].x,g.pts[1].y);ctx.stroke()}ctx.restore()}
       if(d===sel){ctx.save();ctx.beginPath();ctx.rect(0,0,pw,H);ctx.clip();for(const h of handlesOf(d))handleDot(h.x,h.y,touch);ctx.restore()}
@@ -1272,11 +1270,11 @@ function redrawDrawings(plain){if(!ctx||!overlay||!series||!chart)return;repaint
     ctx.restore();
     if(pt){axisTag(fmtP(pt.p),pw,y,'#2a2a2a');ctx.font='10.5px "Geist",system-ui';const dt=fmtDate(pt.t),w=ctx.measureText(dt).width+10;ctx.fillStyle='#2a2a2a';ctx.fillRect(Math.max(0,Math.min(pw-w,x-w/2)),ph,w,18);ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(dt,Math.max(0,Math.min(pw-w,x-w/2))+5,ph+9)}
     const first=!draft;
-    const msg=mode==='channel'?(first?(touch?'Tap':'Click')+' the start of the trend':draft.stage===1?(touch?'Tap':'Click')+' a second point':'Set the width, then '+(touch?'tap':'click')):mode==='fib'?(touch?'Tap':'Click')+(first?' where the move started':' where it ended'):mode==='fibext'?(touch?'Tap':'Click')+(first?' where the move started':draft.stage===1?' where it ended':' where the pullback ended'):mode==='measure'?(touch?(first?'Tap point A, or drag to aim, then tap':'Tap point B'):(first?'Click point A':'Click point B')):(touch?(first?'Tap the first edge, or drag to aim, then tap':'Tap the second edge'):(first?'Click the first edge':'Move to set the thickness, then click'));
+    const msg=mode==='channel'?(first?(touch?'Tap':'Click')+' the start of the trend':draft.stage===1?(touch?'Tap':'Click')+' a second point':'Set the width, then '+(touch?'tap':'click')):mode==='fib'||mode==='fibext'?(touch?'Tap':'Click')+(first?' where the move started':' where it ended'):mode==='measure'?(touch?(first?'Tap point A, or drag to aim, then tap':'Tap point B'):(first?'Click point A':'Click point B')):(touch?(first?'Tap the first edge, or drag to aim, then tap':'Tap the second edge'):(first?'Click the first edge':'Move to set the thickness, then click'));
     if(msg)tag(msg,pw/2,Math.max(14,ph-16),'center')}}
 function drawTick(){if(chart&&series){let key='';try{const r=chart.timeScale().getVisibleLogicalRange(),ref=livePrice||100;key=[r?r.from.toFixed(3):'',r?r.to.toFixed(3):'',Math.round((series.priceToCoordinate(ref)||0)*10),Math.round((series.priceToCoordinate(ref*1.5)||0)*10),overlay?overlay.clientWidth:0,overlay?overlay.clientHeight:0,paneWidth()].join(',')}catch(e){}
   if(dirty||key!==drawKey){drawKey=key;dirty=false;redrawDrawings()}}requestAnimationFrame(drawTick)}
-function hitZone(x,y,tol){for(let i=drawings.length-1;i>=0;i--){if(isFib(drawings[i])){const g=fibPx(drawings[i]);if(g&&(distSeg(x,y,g.A.x,g.A.y,g.B.x,g.B.y)<=tol+4||(g.C&&distSeg(x,y,g.B.x,g.B.y,g.C.x,g.C.y)<=tol+4)||(x>=g.x0-tol&&g.lines.some(l=>Math.abs(l.y-y)<=tol+4))))return drawings[i];continue}if(drawings[i].type==='measure'){const A=toXY(drawings[i].a),B=toXY(drawings[i].b);if(A&&B&&distSeg(x,y,A.x,A.y,B.x,B.y)<=tol+4)return drawings[i];continue}if(drawings[i].type==='channel'){const g=chanPx(drawings[i]);if(g&&(inPoly(x,y,g.pts)||g.pts.some((p,j)=>{const q=g.pts[(j+1)%4];return distSeg(x,y,p.x,p.y,q.x,q.y)<=tol})))return drawings[i];continue}const r=rectPx(drawings[i]);if(r&&x>=r.x0-tol&&x<=r.x1+tol&&y>=r.y0-tol&&y<=r.y1+tol)return drawings[i]}return null}
+function hitZone(x,y,tol){for(let i=drawings.length-1;i>=0;i--){if(isFib(drawings[i])){const g=fibPx(drawings[i]);if(g&&(distSeg(x,y,g.A.x,g.A.y,g.B.x,g.B.y)<=tol+4||(x>=g.x0-tol&&g.lines.some(l=>Math.abs(l.y-y)<=tol+4))))return drawings[i];continue}if(drawings[i].type==='measure'){const A=toXY(drawings[i].a),B=toXY(drawings[i].b);if(A&&B&&distSeg(x,y,A.x,A.y,B.x,B.y)<=tol+4)return drawings[i];continue}if(drawings[i].type==='channel'){const g=chanPx(drawings[i]);if(g&&(inPoly(x,y,g.pts)||g.pts.some((p,j)=>{const q=g.pts[(j+1)%4];return distSeg(x,y,p.x,p.y,q.x,q.y)<=tol})))return drawings[i];continue}const r=rectPx(drawings[i]);if(r&&x>=r.x0-tol&&x<=r.x1+tol&&y>=r.y0-tol&&y<=r.y1+tol)return drawings[i]}return null}
 function hitHandle(d,x,y,tol){let best=null,bd=Infinity;for(const h of handlesOf(d)){const dd=Math.hypot(h.x-x,h.y-y);if(dd<=tol&&dd<bd){bd=dd;best=h.k}}return best}
 function distSeg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))}
 function widthAt(d,p,snap=true){const pt=snap?fromXY(p.x,p.y):null;if(pt){const l=timeToLogical(pt.t),base=l==null?null:linePrice(d,l,1);return base?pt.p/base:null}
@@ -1284,22 +1282,21 @@ function widthAt(d,p,snap=true){const pt=snap?fromXY(p.x,p.y):null;if(pt){const 
 // With the magnet on, a zone's left edge lines up with the nearest bar.
 function barEdge(pt){if(!pt||!magnetOn())return pt;const d=aggregate(),l=timeToLogical(pt.t);if(l==null||!d.length)return pt;return{...pt,t:d[Math.max(0,Math.min(d.length-1,Math.round(l)))].time}}
 function applyDrag(d,p){const o=drag.orig;
-  if((d.type==='measure'||isFib(d))&&drag.handle){const pt=snapWick(p.x,p.y,{notPoint:drag.handle==='b'?[o.a,o.c]:o.b});
+  if((d.type==='measure'||isFib(d))&&drag.handle){const pt=snapWick(p.x,p.y,{notPoint:drag.handle==='a'?o.b:o.a});
     // Fibonacci levels need a move to measure, so its two ends never land on the same price.
-    if(pt&&!(isFib(d)&&drag.handle!=='c'&&Math.abs(Math.log(pt.p)-Math.log(drag.handle==='a'?o.b.p:o.a.p))<=1e-5))d[drag.handle]={t:pt.t,p:pt.p};return}
+    if(pt&&!(isFib(d)&&Math.abs(Math.log(pt.p)-Math.log(drag.handle==='a'?o.b.p:o.a.p))<=1e-5))d[drag.handle]={t:pt.t,p:pt.p};return}
   if(d.type==='channel'&&drag.handle){if(drag.handle==='w'){const q=toXY(snapWick(p.x,p.y))||p,f=widthAt(o,q);if(f&&Math.abs(f-1)>0.0005)d.f=f;return}const pt=snapWick(p.x,p.y,{notBar:drag.handle==='a'?o.b.t:o.a.t});if(pt)d[drag.handle]={t:pt.t,p:pt.p};return}
   if(drag.handle){const k=drag.handle,pt=k==='l'?barEdge(fromXY(p.x,p.y)):snapWick(p.x,p.y);if(!pt)return;d.a={...o.a};d.b={...o.b};
     if(TOP.has(k))d.a.p=pt.p;if(BOTTOM.has(k))d.b.p=pt.p;if(LEFT.has(k)){d.a.t=pt.t;if(d.b.t<pt.t)d.b.t=pt.t}if(RIGHT.has(k))d.b.t=pt.t;return}
   const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
-  const shift=pt=>{const xy=toXY(pt);if(!xy)return pt;return fromXY(xy.x+dx,xy.y+dy)||pt};d.a=shift(o.a);d.b=shift(o.b);if(o.c)d.c=shift(o.c)}
+  const shift=pt=>{const xy=toXY(pt);if(!xy)return pt;return fromXY(xy.x+dx,xy.y+dy)||pt};d.a=shift(o.a);d.b=shift(o.b)}
 // With touch the crosshair moves onto the wick tip a point locked to.
 function placePoint(){const pt=cursorPoint();if(!pt)return;
   if(lockTip&&lastPtrType!=='mouse')cur={x:lockTip.x,y:lockTip.y};
   if(mode==='measure'){if(!draft){draft=mkZone(pt,pt,'measure');syncDrawUi();markDirty();return}
     draft.b=pt;const A=toXY(draft.a),B=toXY(draft.b);if(!A||!B||Math.hypot(B.x-A.x,B.y-A.y)<4)return;const d=draft;draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty();if(window.__toolsClose)window.__toolsClose();return}
-  if(mode==='fib'||mode==='fibext'){if(!draft){draft=mkZone(pt,pt,mode);if(mode==='fibext')draft.stage=1;syncDrawUi();markDirty();return}
-    if(draft.stage!==2){draft.b=pt;const A=toXY(draft.a),B=toXY(draft.b);if(!A||!B||Math.abs(B.y-A.y)<4)return;if(draft.stage===1){draft.stage=2;draft.c={...pt};markDirty();return}}
-    else{const B=toXY(draft.b),C=toXY(pt);if(!B||!C||Math.hypot(C.x-B.x,C.y-B.y)<4)return;draft.c=pt;delete draft.stage}
+  if(mode==='fib'||mode==='fibext'){if(!draft){draft=mkZone(pt,pt,mode);syncDrawUi();markDirty();return}
+    draft.b=pt;const A=toXY(draft.a),B=toXY(draft.b);if(!A||!B||Math.abs(B.y-A.y)<4)return;
     const d=draft;draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty();if(window.__toolsClose)window.__toolsClose();return}
   if(mode==='channel'){if(!draft){draft=mkZone(pt,pt,'channel');draft.stage=1;syncDrawUi();markDirty();return}
     if(draft.stage===1){draft.b=pt;const A=toXY(draft.a),B=toXY(draft.b);if(!A||!B||Math.abs(B.x-A.x)<4)return;normChannel(draft);draft.stage=2;markDirty();return}
@@ -1307,7 +1304,7 @@ function placePoint(){const pt=cursorPoint();if(!pt)return;
   if(!draft){draft=mkZone(pt,pt);syncDrawUi();markDirty();return}
   draft.b=pt;const r=rectPx(draft);if(!r||r.x1-r.x0<3||r.y1-r.y0<3)return;
   const d=norm(draft);draft=null;drawings.push(d);saveDrawings();setMode(null);selId=d.id;syncDrawUi();markDirty();if(window.__toolsClose)window.__toolsClose()}
-function updateDraft(){if(draft){if(draft.type==='channel'&&draft.stage===2){const f=widthFromCursor(draft);if(f)draft.f=f}else{const pt=cursorPoint();if(pt)draft[draft.type==='fibext'&&draft.stage===2?'c':'b']=pt}}markDirty()}
+function updateDraft(){if(draft){if(draft.type==='channel'&&draft.stage===2){const f=widthFromCursor(draft);if(f)draft.f=f}else{const pt=cursorPoint();if(pt)draft.b=pt}}markDirty()}
 function syncDrawUi(){document.querySelectorAll('#tbPop [data-tool]').forEach(t=>{const on=t.dataset.tool===mode;t.classList.toggle('active',on);t.setAttribute('aria-pressed',on?'true':'false')});
   {const m=$('moreBtn'),w=mode?'Cancel drawing':'Drawing tools';if(m){m.classList.toggle('using',!!mode);m.title=w;m.setAttribute('aria-label',w)}}
   const del=$('drawDelete');if(del){del.style.display=selId&&!mode?'inline-flex':'none';del.title=selId?'Delete selected drawing':'Delete all drawings';del.setAttribute('aria-label',del.title)}
