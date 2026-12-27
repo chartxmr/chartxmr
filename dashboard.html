@@ -1665,8 +1665,10 @@ window.statusView=(function(){const host=document.getElementById('statusRows');i
   host.addEventListener('click',e=>{const el=e.target.closest('.cn-days');if(!el||!last)return;const r=el.getBoundingClientRect();pick(el,Math.min(el.children.length-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*el.children.length))))});
   host.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('.cn-days');if(!el||!last||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;e.preventDefault();
     const ds=(last.days||[]).slice(-30),k=sel&&sel.n===el.dataset.src?ds.findIndex(x=>x.day===sel.d):ds.length,i=Math.max(0,Math.min(ds.length-1,k+(e.key==='ArrowLeft'?-1:1)));if(i!==k)pick(el,i)});
+  // Read again every 30 seconds while open, and at once on returning to the tab. The server counts to the minute.
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&timer)load()});
   function load(){fetch('/status.json',{cache:'default'}).then(r=>r.ok?r.json():Promise.reject()).then(render).catch(()=>{if(!last)host.innerHTML='<p class="cn-cap">Status is not available right now.</p>'})}
-  return {start(){if(!last)host.innerHTML='<p class="cn-cap">Loading\u2026</p>';load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!host.hidden)load()},60000)},stop(){clearInterval(timer);timer=null}}})();
+  return {start(){if(!last)host.innerHTML='<p class="cn-cap">Loading\u2026</p>';load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load()},30000)},stop(){clearInterval(timer);timer=null}}})();
 // When the price changes, it briefly takes a soft green (up) or red (down) tint that fades back to white. Only on a real change in the same unit.
 const pr=document.getElementById('price');
 if(pr){let lastV=null,lastU=null;const val=()=>{const n=parseFloat(String(pr.textContent||'').replace(/[^0-9.]/g,''));return Number.isFinite(n)&&n>0?n:null};
