@@ -8,7 +8,7 @@ One Monero price, in USD and BTC, averaged from as many decentralized markets as
 
 ChartXMR takes no prices directly from centralized exchanges. The offers it reads are not isolated from them, though (see [Common questions](#common-questions)). The price shows what decentralized markets are asking and bidding, so it is often higher than exchange prices and isn't meant to match them.
 
-No ads, no tracking, no accounts, and nothing loaded from other sites. [`/lite`](https://www.chartxmr.com/lite) works without JavaScript, for Tor Browser's Safest setting. The site is paid for by its maintainer and optional donations.
+No ads, no tracking, no accounts, and nothing loaded from other sites. [`/lite`](https://www.chartxmr.com/lite) works without JavaScript, for Tor Browser's Safest setting. The site is paid for by its maintainer and optional donations. No sponsorships, promotions or paid listings. Donations are the only money this site takes, and they never affect the price or which sources are included.
 
 ## Use it on your site
 Free for any website, wallet or app, with no key and no sign-up. Full documentation: [chartxmr.com/developers](https://www.chartxmr.com/developers).
