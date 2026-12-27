@@ -2853,6 +2853,13 @@ async def lite_two(request:Request,arg1:str,arg2:str):
 # kept permanently); the last two hours and the current one are counted straight from the raw readings, so it is current to the minute. Counted from
 # STATUS_FROM. It includes this site's own downtime too, so it is a record of readings received, never a rating.
 STATUS_FROM="2026-12-06"
+# Known outages of a source itself, in whole UTC hours. Minutes without a reading inside one are left out of "connected"; every other gap counts against this
+# site. Add one only when the source announced or confirmed it.
+SOURCE_OFFLINE={
+ "Haveno":(("2026-12-18T21:00:00Z","2026-12-23T14:00:00Z"),),       # RetoSwap halted trading; ended with release v1.15.0-reto, Dec 23 at 14:10 UTC
+ "Eigenwallet":(("2026-12-20T18:00:00Z","2026-12-20T23:00:00Z"),),  # maker list down for maintenance
+}
+def source_offline(n,h):return any(_parse_hour(a)<=h<_parse_hour(b) for a,b in SOURCE_OFFLINE.get(n,()))
 SRC_COLORS={"Bisq":"#5b8def","Haveno":"#a47de0","BasicSwap":"#2fa89c","Eigenwallet":"#c8b46a"}
 STATUS_LIVE_HOURS=2
 STATUS_LIVE={"at":0.0,"data":None}
@@ -2898,7 +2905,16 @@ def status_coverage(rows,live=None,now=None,notes=None):
   if total<=0:return None,0
   got=sum(v for h,v in per[n].items() if a<=h<b)
   return round(min(100.0,100*got/total),1),total
- out={"from":STATUS_FROM,"windows":{},"days":[],"now":{},"as_of":_hour_iso(now_m)}
+ def linked(n,a,b):
+  # (connected minutes, minutes the source was open) from a to b.
+  got=opn=0;h=max(a,floor)
+  while h<b:
+   g=per[n].get(h,0);m=int((min(h+timedelta(hours=1),b)-h).total_seconds()//60);g=min(g,m);got+=g;opn+=g if source_offline(n,h) else m;h+=timedelta(hours=1)
+  return got,opn
+ pct=lambda got,opn:None if opn<=0 else int(1000*got/opn)/10  # rounded down, so 100 means every minute
+ out={"from":STATUS_FROM,"windows":{},"connected":{},"days":[],"now":{},"as_of":_hour_iso(now_m)}
+ tot=[linked(n,floor,now_m) for n in SRC_NAMES]
+ out["connected"]={**{n:pct(*x) for n,x in zip(SRC_NAMES,tot)},"all":pct(sum(x[0] for x in tot),sum(x[1] for x in tot))}
  for key,delta in (("24h",timedelta(hours=24)),("7d",timedelta(days=7)),("30d",timedelta(days=30)),("all",None)):
   a=floor if delta is None else now_m-delta
   # whole hours only, so archive hours are never split
@@ -2908,7 +2924,8 @@ def status_coverage(rows,live=None,now=None,notes=None):
  while d<now_m:
   e=min(d+timedelta(days=1),now_m);row={"day":d.strftime("%Y-%m-%d")}
   for n in SRC_NAMES:row[n]=share(n,d,e)[0]
-  row["minutes"]=int((e-d).total_seconds()//60);out["days"].append(row);d+=timedelta(days=1)
+  row["minutes"]=int((e-d).total_seconds()//60);day={n:linked(n,d,e) for n in SRC_NAMES}
+  row["connected"]={n:pct(*x) for n,x in day.items()};row["offline"]={n:row["minutes"]-x[1] for n,x in day.items() if x[1]<row["minutes"]};out["days"].append(row);d+=timedelta(days=1)
  for n in SRC_NAMES:
   last=(live.get(n) or {}).get("last")
   out["now"][n]={"last_seen_s":None if last is None else max(0,int((now-last).total_seconds())-30)}  # minute-level: middle of the minute
@@ -2946,7 +2963,10 @@ def status_payload(q,cov):
  # A no-offers note only explains an idle row (BasicSwap answered, but gave no usable price).
  note=cov.get("basicswap_note")
  if note and now.get("BasicSwap",{}).get("state")=="idle":now["BasicSwap"]["note"]="no_offers";now["BasicSwap"]["note_kind"]=note.get("kind") or "empty"
- return {"as_of":cov.get("as_of"),"from":cov.get("from"),"windows":cov.get("windows"),"days":cov.get("days"),"now":now}
+ # A halt the network announces shows as the source being offline while it lasts.
+ for n in paused_sources():
+  if now.get(n,{}).get("state")=="idle":now[n]["offline"]=True
+ return {"as_of":cov.get("as_of"),"from":cov.get("from"),"connected":cov.get("connected"),"windows":cov.get("windows"),"days":cov.get("days"),"now":now}
 async def _status_data():
  await refresh_if(quotes_stale,12)
  q=A.payload()
@@ -2963,7 +2983,7 @@ async def _status_data():
 @app.get("/status")
 async def status_page():
  # Status lives in the chart's panel; the old page address opens it there.
- return RedirectResponse("/",status_code=308)
+ return RedirectResponse("/#status",status_code=307)
 # One upstream check a minute per server instance, however many requests arrive.
 THOR_POOL={"at":0.0,"rec":None,"lock":asyncio.Lock()}
 @app.get("/api/thorchain/xmr-pool")

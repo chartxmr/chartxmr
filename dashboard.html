@@ -135,55 +135,13 @@ footer .copy{color:#8a8a8a}
 @keyframes pickfade{from{opacity:.4}}
 @keyframes pickdim{from{opacity:.7}}
 @media(prefers-reduced-motion:reduce){.tf-glide,#toLatest:not(#_){transition:none}#timeframes .unit-btn .ulbl.roll,#depthRows.pickfade .seg{animation:none}}
-#statusLink:not(#_){position:relative;z-index:21;width:auto;height:44px;padding:0 10px;gap:7px;display:flex;align-items:center;border:1px solid transparent;background:transparent;border-radius:var(--ctl-r);color:#d6d6d6;font:500 14px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:transform var(--press) ease-out,background-color 160ms}
-#statusLink:not(#_):active{transform:scale(.96)}
-@media (hover:hover){#statusLink:not(#_):hover{background:#161616;color:#fff}}
-#statusLink:focus-visible{outline:1.5px solid var(--sel-bd);outline-offset:2px}
-@media (max-width:374px){#statusLink:not(#_):not(#__),#depthBtn:not(#_):not(#__),#infoBtn:not(#_):not(#__){padding:0 5px;gap:4px;font-size:13px}.hdr-btns .ico:not(#_){width:18px;height:18px}.hdr-btns .ico svg:not(#_):not(#__){width:18px;height:18px}}
-/* Status uses the same panel as Depth and About. */
-#statusLink[aria-expanded="true"]:not(#_){border-color:transparent;background:var(--sel-bg);color:var(--sel-fg)}
-#statusRows .st-lead{font-size:13px;color:#9a9a9a;line-height:1.55;margin:0 0 6px}
-#statusRows .st-asof{font-size:12px;color:#727272;margin:0 0 14px}
-#statusRows .st-src{border:1px solid #222;background:#0d0d0d;border-radius:12px;padding:12px 12px 11px;margin:0 0 10px}
-#statusRows .st-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#statusRows .st-dot{width:10px;height:10px;border-radius:3px;background:var(--c);flex:0 0 auto}
-#statusRows .st-name{font-size:14.5px;font-weight:600;color:#ededed}
-#statusRows .st-state{font-size:12px;color:#8a8a8a;margin-left:auto;text-align:right}
-#statusRows .st-state.st-ok{color:#cfcfcf}
-@media (max-width:420px){#statusRows .st-state{margin-left:18px;flex-basis:100%;text-align:left}}
-#statusRows .st-meter{height:4px;border-radius:99px;background:#2a2a2e;margin:11px 0 9px;overflow:hidden}
-#statusRows .st-meter span{display:block;height:100%;background:var(--c);border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
-#statusRows .st-nums{display:flex;gap:20px;margin:0 0 10px}
-#statusRows .st-nv{display:block;font-size:17px;font-weight:600;color:#f2f2f2;font-variant-numeric:tabular-nums}
-#statusRows .st-nl{display:block;font-size:10.5px;color:#7d7d7d;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
-#statusRows .st-cells{display:flex;gap:3px}
-#statusRows .st-cells i{flex:1;min-width:0;max-width:16px;height:16px;border-radius:3px;background:var(--c)}
-#statusRows .st-cells i.l4{opacity:1}#statusRows .st-cells i.l3{opacity:.6}#statusRows .st-cells i.l2{opacity:.3}#statusRows .st-cells i.l1{opacity:.1}#statusRows .st-cells i.l0{opacity:.05}
-#statusRows .st-key{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:#888;margin:8px 0 0}
-#statusRows .st-key i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:#bdbdbd;vertical-align:-1px}
-@media (prefers-reduced-motion:reduce){#statusRows .st-meter span{transition:none}}
+@media (max-width:374px){#depthBtn:not(#_):not(#__),#infoBtn:not(#_):not(#__){padding:0 5px;gap:4px;font-size:13px}.hdr-btns .ico:not(#_){width:18px;height:18px}.hdr-btns .ico svg:not(#_):not(#__){width:18px;height:18px}}
 /* Panel buttons: the icon turns into an X while open, and back when closed. */
-#depthBtn svg,#statusLink svg{transition:opacity var(--press) ease-out,transform 220ms ease-out}
-#depthBtn .i-x,#statusLink .i-x{opacity:0;transform:rotate(-90deg) scale(.6)}
-#depthBtn[aria-expanded="true"] .i-main,#statusLink[aria-expanded="true"] .i-main{opacity:0;transform:rotate(90deg) scale(.6)}
-#depthBtn[aria-expanded="true"] .i-x,#statusLink[aria-expanded="true"] .i-x{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){#depthBtn .i-x,#statusLink .i-x,#depthBtn[aria-expanded="true"] .i-main,#statusLink[aria-expanded="true"] .i-main{transform:none}}
-/* Status panel */
-#statusRows .st-sum{margin:0 0 6px}
-#statusRows .st-big{font-size:20px;font-weight:650;color:#f4f4f4;letter-spacing:-.01em}
-#statusRows .st-sub{font-size:12.5px;color:#9a9a9a;margin-top:3px}
-#statusRows .st-pct{margin-left:auto;text-align:right;line-height:1.05}
-#statusRows .st-pct b{display:block;font-size:20px;font-weight:650;color:#f2f2f2;font-variant-numeric:tabular-nums}
-#statusRows .st-pct small{display:block;font-size:10.5px;color:#7d7d7d;text-transform:uppercase;letter-spacing:.06em;margin-top:3px}
-#statusRows .st-src .st-state{margin:6px 0 0 18px;flex-basis:auto;text-align:left;font-size:12.5px;color:#8a8a8a}
-#statusRows .st-src .st-state.st-ok{color:#c9c9c9}
-#statusRows .st-axis{display:flex;justify-content:space-between;font-size:10.5px;color:#6f6f6f;margin-top:5px;max-width:calc(var(--n,30) * 19px)}
-#statusRows .st-key{align-items:center}
-#statusRows .st-kt{color:#9a9a9a}
-#statusRows .st-fine{font-size:11.5px;color:#7a7a7a;line-height:1.5;margin:10px 0 0}
-/* Day squares fill from the bottom to the day's percentage (a 75% day is three-quarters full). */
-#statusRows .st-cells i:not(#_){opacity:1;background:linear-gradient(to top,var(--c) var(--p,0%),#222 var(--p,0%))}
-#statusRows .st-key i:not(#_){width:10px;height:10px;opacity:1;background:linear-gradient(to top,#cfcfcf var(--p,0%),#2a2a2a var(--p,0%))}
+#depthBtn svg{transition:opacity var(--press) ease-out,transform 220ms ease-out}
+#depthBtn .i-x{opacity:0;transform:rotate(-90deg) scale(.6)}
+#depthBtn[aria-expanded="true"] .i-main{opacity:0;transform:rotate(90deg) scale(.6)}
+#depthBtn[aria-expanded="true"] .i-x{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){#depthBtn .i-x,#depthBtn[aria-expanded="true"] .i-main{transform:none}}/* Day squares fill from the bottom to the day's percentage (a 75% day is three-quarters full). */
 /* The Depth bar under the chart, the same at every width. */
 #depthBar{display:none}
 #depthBtn .dsp{position:absolute;left:0;right:0;bottom:2px;text-align:center;font:500 10px/10px system-ui,-apple-system,sans-serif;letter-spacing:0;color:#7a7f89;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
@@ -258,9 +216,6 @@ header:not(#_) .brand,header:not(#_) .hdr-btns{display:none}
 #priceBtn .plive .plc{width:11px;height:11px;color:#6f747c;margin-left:-1px}
 @media (hover:hover){#priceBtn .plive:not(#_):not(#__):not(#___):hover{background:rgba(255,255,255,.09)}}
 .plive.go:not(#_){margin:0}
-/* Status shows the last 24 hours, one row per source. */
-#statusRows .st-tbl.st-24 .st-src:not(#_):not(#__){display:block;grid-template-columns:none}
-#statusRows .st-tbl.st-24 .st-cells,#statusRows .st-tbl.st-24 .st-th,#statusRows .st-axis{display:none!important}
 /* Depth head */
 /* The footer is quieter than the Depth bar: smaller, lighter, regular weight. */
 footer:not(#_):not(#__){margin-top:6px;padding-top:8px;padding-bottom:2px;gap:14px;font:400 11.5px system-ui,-apple-system,sans-serif;color:#5d626a;border-top:0}
@@ -279,16 +234,12 @@ footer .flinks:not(#_):not(#__):not(#___){display:flex;gap:18px}
 /* Each number is labelled; on narrow phones the middle figure is dropped to keep one line. */
 #depthBar .dbv em{font-style:normal;font-weight:500;color:#6f747c;margin-right:3px}
 #depthBar .dbv .b,#depthBar .dbv .a{font-variant-numeric:tabular-nums}
-@media (max-width:400px){#depthBar .dbv .s{display:none}#depthBar .dbv .s+span::before{content:"\00b7"}}
-/* Every Depth stat sub-line stays on one line at all widths. */
+@media (max-width:400px){#depthBar .dbv .s{display:none}#depthBar .dbv .s+span::before{content:"\00b7"}}/* Every Depth stat sub-line stays on one line at all widths. */
 /* One line per source: name left, last reading right. */
-.st-24 .st-top{display:flex!important;align-items:baseline;gap:10px;width:100%}.st-24 .st-nm{flex:1 1 auto;min-width:0}
-.st-24 .st-top .st-age{margin:0 0 0 auto!important;color:#9399a3;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* On phones 360 px and narrower the gaps tighten and the copyright drops its year so the footer stays on one line. */
 @media (max-width:360px){footer .flinks:not(#_):not(#__):not(#___){gap:12px}footer .copy .yr{display:none}}
 /* The Live label is not a button: no hover. */
 #priceBtn .plive:not(#_):not(#__):not(#___):not(#____){cursor:inherit;background:none}
-#statusLink,#fStatus{display:none!important}
 /* The dot beside the ticker: green with 3 or 4 sources live, yellow with 1 or 2, grey with none. Its label is how long ago the last price arrived. */
 #priceBtn .plive .plv:not(#_):not(#__):not(#___){font-weight:500;font-size:10.5px;color:#8a8f97;white-space:nowrap}
 .xaddr{font-family:inherit;word-break:break-all;user-select:all;-webkit-user-select:all}
@@ -319,106 +270,18 @@ footer .flinks:not(#_):not(#__):not(#___){display:flex;gap:18px}
 /* Footer gaps keep it on one line down to 375 px (two centred lines below that). */
 @media(max-width:400px){footer:not(#_){column-gap:10px}footer .flinks:not(#_){gap:8px}}
 footer .disc:not(#_){color:var(--sel-fg)}
-/* Status panel */
-#statusRows .st-top{flex-wrap:nowrap}
-#statusRows .st-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#statusRows .st-pct{flex:0 0 auto;padding-left:8px}
-#statusRows .st-src .st-state{margin-bottom:10px}
-#statusRows .st-cells{border-radius:4px;cursor:pointer}
-#statusRows .st-cells:focus{outline:none}
-#statusRows .st-cells:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
-#statusRows .st-cells i.on{box-shadow:0 0 0 1.5px #e6e6e6}
-#statusRows .st-axis{line-height:16px;min-height:16px;color:#8a8a8a}
-#statusRows .st-axis .ar{display:none;font-size:12px;color:#d8d8d8;font-variant-numeric:tabular-nums;white-space:nowrap}
-#statusRows .st-axis.sel{max-width:none}
-#statusRows .st-axis.sel .a0,#statusRows .st-axis.sel .a1{display:none}
-#statusRows .st-axis.sel .ar{display:block}
-#statusRows .st-asof{color:#8f8f8f}
-#statusRows .st-fine{color:#8f8f8f}
-#statusRows .st-pct small,#statusRows .st-nl{color:#8f8f8f}
-@media (pointer:coarse){#statusRows .st-cells{padding:8px 0;margin:-8px 0}}
 #infoCard details.opening>:not(summary){animation:detfade 180ms ease-out}
 @keyframes detfade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 #depthRows .fine+.fine{margin-top:-4px}
 html.xapp body:not(#_){padding-top:clamp(6px,1.4vw,16px)}
-@media(max-width:500px){html.xapp body:not(#_){padding-top:5px}}
-/* A small dot and quiet text; the state line is aligned with the lines under it */
-#statusRows .st-src .st-state:not(#_){margin-left:0}
-/* Summary card: a status dot, the count, and a dot per source (hollow when quiet) */
-#statusRows .st-sum:not(#_){border:1px solid #222;background:#0d0d0d;border-radius:12px;padding:12px;margin:0 0 12px}
-#statusRows .st-hd{display:flex;align-items:center;gap:10px}
-#statusRows .st-sig{width:8px;height:8px;border-radius:50%;flex:0 0 auto;box-sizing:border-box;background:#29a36a;box-shadow:0 0 0 3px rgba(41,163,106,.14)}
-#statusRows .st-sum.warn .st-sig{background:#d4a72c;box-shadow:0 0 0 3px rgba(212,167,44,.14)}
-#statusRows .st-sum.idle .st-sig{background:transparent;border:1.5px solid #6a6a6a;box-shadow:none}
-#statusRows .st-hd-t{flex:1 1 auto;min-width:0}
-#statusRows .st-big:not(#_){font-size:16px;font-weight:600;color:#ececec;letter-spacing:-.005em;line-height:1.3}
-#statusRows .st-sub:not(#_){font-size:12.5px;color:#8f8f8f;margin-top:2px;font-variant-numeric:tabular-nums}
-#statusRows .st-nw{white-space:nowrap}
-#statusRows .st-row{display:flex;gap:5px;flex:0 0 auto;align-self:flex-start;margin-top:6px}
-#statusRows .st-row i{width:8px;height:8px;border-radius:2px;background:var(--c)}
-#statusRows .st-row i.q{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c);opacity:.75}
+@media(max-width:500px){html.xapp body:not(#_){padding-top:5px}}/* A small dot and quiet text; the state line is aligned with the lines under it */
 /* The card's state line carries one Lucide mark (check = in the price, minus = fresh but not in the price, dashed ring = quiet); the summary uses the same marks. */
-#statusRows .st-sig:not(#_){width:18px;height:18px;background:none;box-shadow:none;border:0;border-radius:0;align-self:flex-start;margin-top:1px;color:#3fb27f}
-#statusRows .st-sum.warn .st-sig:not(#_){background:none;box-shadow:none;color:#d4a72c}
-#statusRows .st-sum.idle .st-sig:not(#_){background:none;box-shadow:none;border:0;color:#6a6a6a}
-#statusRows .st-sig svg{width:18px;height:18px;display:block}
-#statusRows .st-row i.o{opacity:.35}
-#statusRows .st-src .st-state:not(#_){display:flex;align-items:flex-start;gap:7px;margin-left:0;flex-basis:auto}
-#statusRows .st-mk{flex:0 0 auto;width:15px;height:15px;margin-top:1px;color:#6a6a6a}
-#statusRows .st-mk svg{width:15px;height:15px;display:block}
-#statusRows .st-state.st-ok .st-mk{color:#3fb27f}
-#statusRows .st-state.st-warn .st-mk{color:#d4a72c}
-#statusRows .st-state.st-warn:not(#_){color:#b8b8b8}
-#statusRows .st-src .st-state>span:last-child{min-width:0;line-height:1.45}
 @media (prefers-reduced-motion:reduce){#infoCard details.opening>:not(summary){animation:none}}
 /* Panels: sentence case, hairline rows instead of boxes, softer source colours (set in the scripts). */
-.hdr-btns .ico:not(#_):not(#__):not(#___){display:none}
-#statusLink:not(#_):not(#__):not(#___),#depthBtn:not(#_):not(#__):not(#___),#infoBtn:not(#_):not(#__):not(#___){position:relative;gap:0;padding:0 10px;border-color:transparent;background:transparent;color:#bdbdbd;font:500 14px/1 system-ui,-apple-system,sans-serif}
-#statusLink[aria-expanded="true"]:not(#_):not(#__):not(#___),#depthBtn[aria-expanded="true"]:not(#_):not(#__):not(#___),#infoBtn[aria-expanded="true"]:not(#_):not(#__):not(#___){background:transparent;color:#fff}
-#statusLink::after,#depthBtn::after,#infoBtn::after{content:"";position:absolute;left:10px;right:10px;bottom:7px;height:2px;border-radius:1px;background:var(--sel-fg);opacity:0}
-#statusLink[aria-expanded="true"]::after,#depthBtn[aria-expanded="true"]::after,#infoBtn[aria-expanded="true"]::after{opacity:1}
-@media (hover:hover){#statusLink:not(#_):not(#__):not(#___):hover,#depthBtn:not(#_):not(#__):not(#___):hover,#infoBtn:not(#_):not(#__):not(#___):hover{background:transparent;color:#fff}}
-@media (max-width:374px){#statusLink:not(#_):not(#__):not(#___),#depthBtn:not(#_):not(#__):not(#___),#infoBtn:not(#_):not(#__):not(#___){padding:0 7px;font-size:13.5px}#statusLink::after,#depthBtn::after,#infoBtn::after{left:7px;right:7px}}
-#infoCard .lbl:not(#_),#infoCard .vrow.hdr:not(#_),#statusRows .st-th:not(#_){text-transform:none;letter-spacing:0;font-size:12px;color:#8f8f8f}
-/* Status */
-#statusRows .st-sum:not(#_):not(#__){display:flex;align-items:center;gap:9px;border:0;background:none;border-radius:0;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid #222}
-#statusRows .st-sd{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:#3fb27f}
-#statusRows .st-sum.warn .st-sd{background:#d4a72c}#statusRows .st-sum.idle .st-sd{background:#6a6a6a}
-#statusRows .st-big:not(#_):not(#__){flex:1 1 auto;min-width:0;font-size:15px;font-weight:600;color:#ececec;line-height:1.3}
-#statusRows .st-upd{flex:0 0 auto;font-size:12.5px;color:#8f8f8f;font-variant-numeric:tabular-nums;white-space:nowrap}
-#statusRows .st-tbl{--bw:6px;--bg:3px;--bars:max(calc(var(--n) * (var(--bw) + var(--bg)) - var(--bg)),124px);margin:14px 0 0}
-#statusRows .st-th,#statusRows .st-src:not(#_):not(#__){display:grid;grid-template-columns:minmax(0,1fr) 128px var(--bars);column-gap:18px;align-items:center}
-#statusRows .st-th{padding:0 0 8px;border-bottom:1px solid #222}
-#statusRows .st-th .r{text-align:right;white-space:nowrap}
-#statusRows .st-src:not(#_):not(#__){border:0;border-bottom:1px solid #1e1e1e;background:none;border-radius:0;padding:12px 0;margin:0}
-#statusRows .st-nm{min-width:0}
-#statusRows .st-top:not(#_){display:flex;align-items:center;gap:8px}
-#statusRows .st-dot:not(#_){width:8px;height:8px;border-radius:50%;background:var(--c)}
-#statusRows .st-name:not(#_){font-size:14px;font-weight:600;color:#ededed}
-#statusRows .st-state:not(#_):not(#__){display:block;margin:3px 0 0 16px;font-size:12.5px;line-height:1.45;color:#9a9a9a;text-align:left}
-#statusRows .st-state.st-ok:not(#_):not(#__){color:#9a9a9a}
-#statusRows .st-down{margin:3px 0 0 16px;font-size:12px;line-height:1.45;color:#8f8f8f}
-#statusRows .st-pct:not(#_):not(#__){margin:0;padding:0;text-align:right;line-height:1.2}
-#statusRows .st-pct b:not(#_){display:inline;font-size:15px;font-weight:600;color:#ededed;font-variant-numeric:tabular-nums}
-#statusRows .st-cells:not(#_):not(#__){display:flex;justify-content:space-between;gap:var(--bg);width:var(--bars);height:22px;align-items:stretch;justify-self:end}
-#statusRows .st-cells i:not(#_):not(#__){flex:0 0 var(--bw);width:var(--bw);max-width:none;height:auto;border-radius:2px;opacity:1;background:linear-gradient(to top,#cfcfcf var(--p,0%),#262626 var(--p,0%))}
-#statusRows .st-cells i.on:not(#_){box-shadow:0 0 0 1.5px var(--sel-fg)}
-#statusRows .st-axis:not(#_):not(#__){display:flex;justify-content:flex-end;max-width:none;margin:8px 0 0;min-height:18px;line-height:18px;font-size:12px;color:#8a8a8a}
-#statusRows .st-ax{display:flex;justify-content:space-between;width:var(--bars);font-size:11.5px}
-#statusRows .st-axis .ar:not(#_){display:none;color:#e6e6e6;font-size:12.5px;white-space:normal;text-align:right}
-#statusRows .st-axis.sel .st-ax{display:none}#statusRows .st-axis.sel .ar:not(#_){display:block}
-#statusRows .st-key:not(#_){display:block;margin:12px 0 0;font-size:12px;line-height:1.5;color:#8f8f8f}
-#statusRows .st-fine:not(#_){margin:6px 0 0}
-@media (pointer:coarse){#statusRows .st-cells:not(#_):not(#__){padding:8px 0;margin:-8px 0;height:38px;box-sizing:border-box}}
-@media (max-width:480px){
- #statusRows .st-th,#statusRows .st-src:not(#_):not(#__){grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
- #statusRows .st-thd{display:none}
- #statusRows .st-nm,#statusRows .st-pct:not(#_):not(#__){align-self:start}
- #statusRows .st-cells:not(#_):not(#__){grid-column:1/-1;justify-self:start;margin-top:10px;margin-left:16px}
- #statusRows .st-axis:not(#_):not(#__){justify-content:flex-start;padding-left:16px}
- #statusRows .st-axis .ar:not(#_){text-align:left}
-}
-@media (max-width:480px) and (pointer:coarse){#statusRows .st-cells:not(#_):not(#__){margin-top:2px;margin-bottom:-8px}}
+.hdr-btns .ico:not(#_):not(#__):not(#___){display:none}#depthBtn:not(#_):not(#__):not(#___),#infoBtn:not(#_):not(#__):not(#___){position:relative;gap:0;padding:0 10px;border-color:transparent;background:transparent;color:#bdbdbd;font:500 14px/1 system-ui,-apple-system,sans-serif}#depthBtn[aria-expanded="true"]:not(#_):not(#__):not(#___),#infoBtn[aria-expanded="true"]:not(#_):not(#__):not(#___){background:transparent;color:#fff}#depthBtn::after,#infoBtn::after{content:"";position:absolute;left:10px;right:10px;bottom:7px;height:2px;border-radius:1px;background:var(--sel-fg);opacity:0}#depthBtn[aria-expanded="true"]::after,#infoBtn[aria-expanded="true"]::after{opacity:1}
+@media (hover:hover){#depthBtn:not(#_):not(#__):not(#___):hover,#infoBtn:not(#_):not(#__):not(#___):hover{background:transparent;color:#fff}}
+@media (max-width:374px){#depthBtn:not(#_):not(#__):not(#___),#infoBtn:not(#_):not(#__):not(#___){padding:0 7px;font-size:13.5px}#depthBtn::after,#infoBtn::after{left:7px;right:7px}}
+#infoCard .lbl:not(#_),#infoCard .vrow.hdr:not(#_){text-transform:none;letter-spacing:0;font-size:12px;color:#8f8f8f}
 /* Depth */
 #depthRows .dfor{margin:-4px 0 12px;font-size:12px;color:#8f8f8f}
 #depthRows .seg.upto:not(#_){opacity:1;background:rgba(163,146,87,.16);box-shadow:inset 0 0 0 1px rgba(163,146,87,.75)}
@@ -510,24 +373,6 @@ footer .disc:not(#_):not(#__){color:#bdbdbd}
 #depthRows .dpool{display:flex;flex-direction:column;gap:2px;flex:0 1 auto}#depthRows .dpool .pv{font-size:28px;font-weight:600;line-height:1.1;color:#F4F4F5;font-variant-numeric:tabular-nums;letter-spacing:-.01em}#depthRows .dpool .pu{font-size:14px;font-weight:500;color:var(--pt3);margin-left:6px}#depthRows .dpool .pl{font-size:12px;color:var(--pt3)}#depthRows .dpool.dsp{align-items:flex-end;align-self:flex-end;text-align:right;margin-left:auto}#depthRows .dpool.dsp .pv{font-size:20px;color:var(--pt1)}
 #depthRows details.dmore:not(#_){border-color:var(--pline)}
 #depthRows .dmore summary:not(#_){color:var(--pt1)}
-#statusRows .st-sum:not(#_):not(#__):not(#___){border-bottom-color:var(--pline)}
-#statusRows .st-sd:not(#_):not(#__){background:var(--pbuy)}
-#statusRows .st-sum.warn .st-sd:not(#_):not(#__){background:var(--pwarn)}
-#statusRows .st-sum.idle .st-sd:not(#_):not(#__){background:#5c616b}
-#statusRows .st-big:not(#_){color:var(--pt1)}
-#statusRows .st-upd:not(#_):not(#__){color:var(--pt2)}
-#statusRows .st-lead:not(#_):not(#__){color:var(--pt2)}
-#statusRows .st-th:not(#_):not(#__){color:var(--pt3);border-bottom-color:var(--pline)}
-#statusRows .st-src:not(#_):not(#__):not(#___){border-bottom-color:#17181b}
-#statusRows .st-dot:not(#_):not(#__){display:none}
-#statusRows .st-src[data-st="warn"] .st-dot:not(#_):not(#__),#statusRows .st-src[data-st="idle"] .st-dot:not(#_):not(#__){display:inline-block;width:7px;height:7px;background:var(--pwarn)}
-#statusRows .st-name:not(#_):not(#__){font-weight:500;color:var(--pt1)}
-#statusRows .st-state:not(#_):not(#__):not(#___){color:var(--pwarn)}
-#statusRows .st-down:not(#_){color:var(--pt3)}
-#statusRows .st-age{margin:3px 0 0 16px;font-size:12px;line-height:1.45;color:var(--pt2);font-variant-numeric:tabular-nums;white-space:nowrap}
-#statusRows .st-pct b:not(#_):not(#__){font-weight:500;color:var(--pt1)}
-#statusRows .st-axis:not(#_):not(#__):not(#___){color:var(--pt3)}
-#statusRows .st-fine:not(#_):not(#__){color:var(--pt2)}
 #split{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
 #split>.chartbox{flex:1 1 50%;width:auto;min-width:0;max-height:none}
 #depthPane{--pbg:#0a0b0d;--praise:#141518;--pline:#1f2125;--pt1:#f2f3f5;--pt2:#9399a3;--pt3:#7a7f89;--pbuy:#3fae84;--psell:#d0605e;--pwarn:#c9a227;flex:1 1 50%;min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--pbg);border-bottom:1px solid #1c1c1c}
@@ -551,7 +396,7 @@ footer .disc:not(#_):not(#__){color:#bdbdbd}
 }
 @media (max-width:500px){#depthPane .dp-sc{padding:8px 4px 0}}
 @media all{#split{position:relative}#split>.chartbox{flex:1 1 100%}#depthPane{position:absolute;inset:0;z-index:9;border-bottom:0}}
-.hdr-btns:has(#statusLink[aria-expanded="true"],#infoBtn[aria-expanded="true"]) #depthBtn::after{opacity:0}
+.hdr-btns:has(#infoBtn[aria-expanded="true"]) #depthBtn::after{opacity:0}
 /* A small Monero symbol left of the XMR ticker, drawn inline (nothing loaded from outside). */
 #priceBtn .phead .xmrico{flex:0 0 auto;width:14px;height:14px;margin-right:-3px;display:block}
 @media (min-width:900px){#priceBtn .phead .xmrico{width:15px;height:15px}}
@@ -579,26 +424,6 @@ header>.livebox.warn:not(#_):not(#__){grid-column:1/-1;grid-row:2;justify-self:c
 header>.livebox.warn:not(#_):not(#__) #updated{white-space:normal}
 header>.brand:not(#_){grid-column:1;grid-row:1}header>.hdr-btns:not(#_){grid-column:3;grid-row:1}
 #depthBar .dbv .n:not(#_){color:#8a8f98;font-weight:400}
-/* Status rows, the same layout at every width: name line with the percentage at its right end, "Last reading" under the name. */
-#statusRows .st-th:not(#_):not(#__){display:none}
-#statusRows .st-tbl:not(#_){border-top:1px solid var(--pline,#222)}
-#statusRows .st-src:not(#_):not(#__):not(#___){grid-template-columns:minmax(0,1fr);column-gap:0}
-#statusRows .st-top:not(#_):not(#__){flex-wrap:nowrap}
-#statusRows .st-7d{margin-left:auto;padding-left:12px;white-space:nowrap;font-size:11.5px;color:var(--pt3,#7a7f89)}
-#statusRows .st-7d b{font-size:14px;font-weight:600;color:var(--pt1,#f2f3f5);font-variant-numeric:tabular-nums}
-#statusRows .st-cells:not(#_):not(#__):not(#___){grid-column:1/-1;justify-self:stretch;width:auto;gap:3px;height:30px;margin:12px 0 0}
-#statusRows .st-age:not(#_),#statusRows .st-state:not(#_):not(#__):not(#___),#statusRows .st-down:not(#_){margin-left:0}
-#statusRows .st-cells i:not(#_):not(#__):not(#___){flex:1 1 0;width:auto;min-width:0;border-radius:2px;background:#2a2c30;transition:opacity .15s}
-#statusRows .st-cells:hover i[data-d]:not(:hover):not(.on){opacity:.75}
-#statusRows .st-cells i.g:not(#_):not(#__):not(#___){background:#3fae84}
-#statusRows .st-cells i.a:not(#_):not(#__):not(#___){background:#c9a227}
-#statusRows .st-cells i.r:not(#_):not(#__):not(#___){background:#d0605e}
-#statusRows .st-cells i.nd:not(#_):not(#__):not(#___){background:#16171a;cursor:default}
-#statusRows .st-axis:not(#_):not(#__):not(#___){justify-content:flex-start;padding-left:0}
-#statusRows .st-ax:not(#_){width:100%}
-#statusRows .st-axis .ar:not(#_):not(#__){text-align:left}
-#statusRows .st-since{margin:10px 0 0;font-size:12px;color:var(--pt2,#9399a3);font-variant-numeric:tabular-nums}
-@media (pointer:coarse){#statusRows .st-cells:not(#_):not(#__):not(#___){height:46px;margin:4px 0 -8px}}
 </style>
 <style>
 /* Geist Sans (OFL, self-hosted) everywhere with tabular figures; no borders or divider lines; selected control text is the logo orange. */
@@ -628,7 +453,6 @@ html body #depthRows .lbl:not(#_):not(#__),html body #depthRows .dst .k:not(#_):
 html body #depthRows .dst small:not(#_):not(#__){color:var(--k-t3)}
 html body #depthRows .dst b:not(#_):not(#__):not(#___):not(#____){font-size:19px;font-weight:650;letter-spacing:-.02em}
 html body #depthRows .mv:not(#_):not(#__):not(#___):not(#____){font-size:34px;font-weight:700;letter-spacing:-.04em}
-
 html body #depthBar:not(#_):not(#__):not(#___){background:none!important}
 html body #depthBar .dbl:not(#_):not(#__):not(#___):not(#____){font-weight:700;letter-spacing:-.02em;color:#F4F4F5}
 html body footer:not(#_),html body footer:not(#_) a{color:var(--k-t3)}
@@ -797,10 +621,6 @@ html body #infoCard .era:not(#_){background:rgba(255,255,255,.035);padding:8px 1
 html body #infoCard .era:first-child:not(#_){border-radius:12px 12px 4px 4px}
 html body #infoCard .era:last-child:not(#_){border-radius:4px 4px 12px 12px}
 @media (max-width:390px){html body #infoCard .era:not(#_){grid-template-columns:82px 1fr;gap:10px}}
-html body #statusRows .st-tbl.st-24:not(#_){display:flex;flex-direction:column;gap:2px}
-html body #statusRows .st-tbl.st-24 .st-src:not(#_):not(#__):not(#___):not(#____){background:var(--s-high);padding:11px 13px;border-radius:4px}
-html body #statusRows .st-tbl.st-24 .st-src:first-child:not(#_):not(#__):not(#___):not(#____){border-radius:14px 14px 4px 4px}
-html body #statusRows .st-tbl.st-24 .st-src:last-child:not(#_):not(#__):not(#___):not(#____){border-radius:4px 4px 14px 14px}
 html body #legalRows a:not(#_):not(#__),html body #infoCard .short a:not(#_),html body #infoCard .fine a:not(#_){color:var(--t-1);text-decoration:underline;text-decoration-color:rgba(255,148,77,.5);text-underline-offset:3px}
 @media (hover:hover){html body #legalRows a:hover:not(#_):not(#__),html body #infoCard .short a:hover:not(#_),html body #infoCard .fine a:hover:not(#_){color:#fff;text-decoration-color:var(--og)}}
 /* First-visit notice, Support and Share dialogs */
@@ -936,8 +756,6 @@ html body #infoCard .more:not(#_):not(#__){gap:0}
 html body #infoCard .more > details:not(#_):not(#__):not(#___):not(#____){background:none;border-radius:0!important;padding:0;margin:0!important;box-shadow:inset 0 1px 0 var(--line)}
 html body #infoCard .more > details:last-child:not(#_):not(#__):not(#___):not(#____){box-shadow:inset 0 1px 0 var(--line),inset 0 -1px 0 var(--line)}
 html body #infoCard .eras:not(#_):not(#__){gap:0}html body #infoCard .era:not(#_):not(#__):not(#___){background:none;border-radius:0;padding:8px 0}
-html body #statusRows .st-tbl.st-24:not(#_):not(#__){gap:0}
-html body #statusRows .st-tbl.st-24 .st-src:not(#_):not(#__):not(#___):not(#____):not(#_____){background:none;border-radius:0;padding:12px 0;box-shadow:inset 0 1px 0 var(--line)}
 html body #supCard:not(#_):not(#__),html body .shv-card:not(#_):not(#__):not(#___){background:#161618!important;border-radius:var(--r);box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.6)}
 html body #supCard .supaddr:not(#_):not(#__){background:#101011!important;border-radius:6px;box-shadow:0 0 0 1px var(--line)}
 html body .shv-card img:not(#_):not(#__){border-radius:6px}
@@ -1016,12 +834,27 @@ html body #timeframes #tbPop #maAdd:not(#_):not(#__):not(#___):not(#____):not(#_
 .mahint{margin:0;padding:0 12px 8px;font-size:12px;line-height:17px;color:#ff8982;white-space:normal}.mahint[hidden]{display:none}
 .marow{display:flex;align-items:center;gap:12px;min-height:44px;padding-left:12px;font-size:14px;font-weight:500;color:var(--t-1);font-variant-numeric:tabular-nums}.marow span{flex:1;min-width:0;padding:6px 0;line-height:19px}.marow small{display:block;font-size:12px;font-weight:450;color:var(--t-2)}
 html body #timeframes #tbPop .marow button:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){width:44px;padding:0;justify-content:center;flex:none;color:var(--t-2)!important}
+/* Status: how much of the time this site was connected to its sources. One figure for all, then one row per source with a block per day. */
+#statusRows .cn-big{font-size:38px;font-weight:500;line-height:1.15;letter-spacing:-.02em;color:var(--t-1);font-variant-numeric:tabular-nums;margin:2px 0 4px}
+#statusRows .cn-cap{margin:0 0 20px;font-size:13px;line-height:1.5;color:var(--t-2)}
+#statusRows .cn-src{padding:15px 0 12px;box-shadow:inset 0 1px 0 var(--line)}
+#statusRows .cn-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#statusRows .cn-row b{font-size:15px;font-weight:500;color:var(--t-1);font-variant-numeric:tabular-nums}
+#statusRows .cn-sub{font-size:12.5px;line-height:18px;color:var(--t-2);font-variant-numeric:tabular-nums}
+#statusRows .cn-days{display:flex;gap:3px;height:44px;box-sizing:border-box;padding:9px 0;margin-top:2px;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent;outline:none;border-radius:4px}
+#statusRows .cn-days:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+#statusRows .cn-days i{position:relative;flex:1 1 0;min-width:0;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.09)}
+#statusRows .cn-days i u{position:absolute;left:0;right:0;bottom:0;background:#dcdcdc}
+#statusRows .cn-days i.off{background:none;box-shadow:inset 0 0 0 1px #6c6c74}
+#statusRows .cn-days i.on{box-shadow:0 0 0 2px var(--og);overflow:visible}
+#statusRows .cn-key{display:flex;gap:18px;padding-top:13px;box-shadow:inset 0 1px 0 var(--line);font-size:12.5px;line-height:18px;color:var(--t-2)}
+#statusRows .cn-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;background:#dcdcdc}#statusRows .cn-key i.off{background:none;box-shadow:inset 0 0 0 1px #6c6c74}
 </style></head><body>
-<header><h1 class="brand"><span class="sr">ChartXMR</span><img class="mark" src="/logo-mark.png?v=12" alt="" width="50" height="52"></h1><div class="livebox"><span id="livePulse" class="live-dot idle" aria-hidden="true"></span><span id="updated">Connecting…</span><button id="srcWarn" class="src-warn" type="button" style="display:none"></button></div><div class="hdr-btns"><button id="depthBtn" type="button" aria-label="Market depth" title="Depth" aria-expanded="true" aria-controls="depthPane"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7h4"/><path d="M5 11h7"/><path d="M9 15h3"/><path d="M12 9h4"/><path d="M12 13h7"/><path d="M12 17h3"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Depth</span><span class="dsp" aria-hidden="true"></span></button><a id="statusLink" href="/#status" aria-expanded="false" aria-controls="infoPanel" title="Source status" aria-label="Source status: readings received from each source"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-6-16-3 8H2"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Status</span></a><button id="infoBtn" type="button" aria-label="About this chart and how the price is made" title="About" aria-expanded="false" aria-controls="infoPanel"><span class="ico"><svg class="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">About</span></button></div></header>
+<header><h1 class="brand"><span class="sr">ChartXMR</span><img class="mark" src="/logo-mark.png?v=12" alt="" width="50" height="52"></h1><div class="livebox"><span id="livePulse" class="live-dot idle" aria-hidden="true"></span><span id="updated">Connecting…</span><button id="srcWarn" class="src-warn" type="button" style="display:none"></button></div><div class="hdr-btns"><button id="depthBtn" type="button" aria-label="Market depth" title="Depth" aria-expanded="true" aria-controls="depthPane"><span class="ico"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7h4"/><path d="M5 11h7"/><path d="M9 15h3"/><path d="M12 9h4"/><path d="M12 13h7"/><path d="M12 17h3"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">Depth</span><span class="dsp" aria-hidden="true"></span></button><button id="infoBtn" type="button" aria-label="About this chart and how the price is made" title="About" aria-expanded="false" aria-controls="infoPanel"><span class="ico"><svg class="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="lbl">About</span></button></div></header>
 <div class="controls" id="timeframes"><div id="tbPop" class="tbpop" hidden role="toolbar" aria-orientation="vertical" aria-label="Chart tools"><div id="tbMain"><button type="button" data-tool="rect" title="Support or resistance zone" aria-label="Support or resistance zone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="8" fill="currentColor" fill-opacity=".24" stroke="none"/><path d="M3 8h18"/><path d="M3 16h18"/></svg><span>Zone</span></button><button type="button" data-tool="channel" title="Trend channel" aria-label="Trend channel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5 14.5 4"/><path d="m10.4 18.3 8.2-7.1"/><circle cx="8.8" cy="19.7" r="1.9"/><circle cx="20.2" cy="9.8" r="1.9"/></svg><span>Trend</span></button><button type="button" data-tool="measure" title="Measure percent move" aria-label="Measure percent move" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 5.5l-13 13"/><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="17" r="2.6"/></svg><span>Measure</span></button><button type="button" id="fibOpen" aria-label="Fibonacci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17"/><path d="M3.5 10h17"/><path d="M3.5 14.6h17"/><path d="M3.5 19.5h17"/></svg><span>Fibonacci</span><svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button><button type="button" id="maOpen" aria-label="Moving averages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5c3.2 0 4-9 8-9s4.600 7 10 4"/><path d="M3 20c5 0 7-5.500 18-4.500"/></svg><span>Moving averages</span><em aria-hidden="true"></em><svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button><button type="button" id="magnetBtn" title="Snap points to wick tips" aria-label="Magnet: snap points to wick tips" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4.6v8.6a2.4 2.4 0 0 0 4.8 0V4H19v8.6a7 7 0 0 1-14 0z"/><path d="M5 8.4h4.6"/><path d="M14.4 8.4H19"/></svg><span>Magnet</span><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.500L19 7.500"/></svg></button></div><div id="fibPage" hidden><button type="button" id="fibBack" aria-label="Back to drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg><span>Fibonacci</span></button><button type="button" data-tool="fib" title="Fibonacci retracement" aria-label="Fibonacci retracement" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17"/><path d="M3.5 10h17"/><path d="M3.5 14.6h17"/><path d="M3.5 19.5h17"/></svg><span>Retracement</span></button><button type="button" data-tool="fibext" title="Fibonacci extension" aria-label="Fibonacci extension" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 19.5 5-8.2 4 4.4"/><path d="M12.5 4.5h8"/><path d="M12.5 10.2h8"/><path d="M15.8 15.7h4.7"/></svg><span>Extension</span></button></div><div id="maPage" hidden><button type="button" id="maBack" aria-label="Back to drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg><span>Moving averages</span></button><form id="maForm" autocomplete="off"><input id="maInput" type="text" inputmode="decimal" enterkeyhint="done" maxlength="60" placeholder="Bars" aria-label="Number of bars" aria-describedby="maHint"><button type="submit" id="maAdd">Add</button></form><p id="maHint" class="mahint" role="alert" hidden></p><div id="maList"></div></div></div><span class="tfgrp" role="group" aria-label="Time frame"><button data-tf="D">1D</button><button data-tf="W">1W</button><button data-tf="M">1M</button><button data-tf="Q">3M</button><button data-tf="Y">1Y</button></span><button id="unitBtn" class="unit-btn" type="button" role="switch" aria-checked="false" title="Switch between USD and BTC" aria-label="Show the price in Bitcoin"><i aria-hidden="true"></i><span>USD</span><span>BTC</span></button><span class="tgrp"><button id="styleBtn" class="tool-btn" type="button" aria-label="Switch to candles" title="Switch to candles"><svg data-s="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 3.6v16.8"/><path d="M3.6 8h3.6"/><path d="M7.2 15.2h3"/><path d="M16.8 3.6v16.8"/><path d="M13.8 16.8h3"/><path d="M16.8 8h3.6"/></svg><svg data-s="candles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 3.6v3.6"/><rect width="5.2" height="8.4" x="4.6" y="7.2" rx="1.2"/><path d="M7.2 15.6v4.8"/><path d="M16.8 3.6v4.8"/><rect width="5.2" height="8.4" x="14.2" y="8.4" rx="1.2"/><path d="M16.8 16.8v3.6"/></svg></button><button id="moreBtn" class="tool-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Chart tools" title="Chart tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button><button id="shareBtn" class="tool-btn" type="button" aria-label="Share chart as an image" title="Share chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.4V3.8"/><path d="M7.8 7.8 12 3.6l4.2 4.2"/><path d="M3.6 13.6v3.6a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-3.6"/></svg></button><button id="drawDelete" class="tool-btn" title="Delete selected drawing" aria-label="Delete selected drawing" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11.5v4.5"/><path d="M14 11.5v4.5"/><path d="M3.5 6.5h17"/><path d="M5.5 6.5l.8 11.3a3 3 0 0 0 3 2.7h5.4a3 3 0 0 0 3-2.7l.8-11.3"/><path d="M8.8 6.2V5a1.8 1.8 0 0 1 1.8-1.8h2.8A1.8 1.8 0 0 1 15.2 5v1.2"/></svg></button></span><span class="hint" id="hint"></span><div id="ohlcLabel" class="ohlc-label"><span><span class="k">O</span><span class="v" id="ohlcOpen">—</span></span><span><span class="k">H</span><span class="v" id="ohlcHigh">—</span></span><span><span class="k">L</span><span class="v" id="ohlcLow">—</span></span><span><span class="k">C</span><span class="v" id="ohlcClose">—</span></span><span><span class="v chg" id="ohlcChg"></span></span></div></div>
 <div id="split"><div class="chartbox"><div id="chart"></div><img class="cmark" src="/logo-mark.png?v=12" alt="" width="34" height="35" aria-hidden="true"><div id="chartLoad" class="chart-load on" aria-hidden="true"><div class="bars"><i style="height:38%;animation-delay:0.00s"></i><i style="height:46%;animation-delay:0.12s"></i><i style="height:42%;animation-delay:0.24s"></i><i style="height:55%;animation-delay:0.36s"></i><i style="height:50%;animation-delay:0.48s"></i><i style="height:61%;animation-delay:0.60s"></i><i style="height:57%;animation-delay:0.72s"></i><i style="height:52%;animation-delay:0.84s"></i><i style="height:64%;animation-delay:0.00s"></i><i style="height:70%;animation-delay:0.12s"></i><i style="height:66%;animation-delay:0.24s"></i><i style="height:74%;animation-delay:0.36s"></i><i style="height:69%;animation-delay:0.48s"></i><i style="height:63%;animation-delay:0.60s"></i><i style="height:71%;animation-delay:0.72s"></i><i style="height:78%;animation-delay:0.84s"></i><i style="height:73%;animation-delay:0.00s"></i><i style="height:81%;animation-delay:0.12s"></i><i style="height:76%;animation-delay:0.24s"></i><i style="height:70%;animation-delay:0.36s"></i><i style="height:77%;animation-delay:0.48s"></i><i style="height:84%;animation-delay:0.60s"></i><i style="height:80%;animation-delay:0.72s"></i><i style="height:88%;animation-delay:0.84s"></i></div></div><button id="priceBtn" class="chart-price" type="button" aria-expanded="false" aria-controls="srcMenu"><span class="phead"><svg class="xmrico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span id="ppair">XMR / USD</span><span id="plive" class="plive" hidden><i aria-hidden="true"></i><span class="plt"></span><span class="plv" aria-hidden="true"></span></span></span><span id="price" aria-live="polite">—</span><span id="pchg" class="pchg" title="Change from the previous bar’s close"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="srcMenu" class="srcmenu" role="region" aria-label="Sources in the price" hidden></div><div id="maLabel" hidden></div></div><aside id="depthPane" class="off" aria-label="Market depth"><div class="dgrab" aria-hidden="true"><i></i></div><div class="dp-sc"><div id="depthRows"><p class="fine">Loading…</p></div></div></aside></div>
 <button id="depthBar" type="button" aria-controls="depthPane" aria-expanded="false" aria-label="Market depth"><span class="dbl">Market depth</span><span class="dbv" aria-hidden="true"></span><span class="dbi" aria-hidden="true"><svg class="i-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg><svg class="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button>
-<footer><nav class="flinks"><a href="/#support" id="fSupport" aria-haspopup="dialog" aria-label="Support"><svg class="supico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span class="supw">Support</span></a><a href="/developers">API</a><a href="/#about" id="fAbout">About</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>
+<footer><nav class="flinks"><a href="/#support" id="fSupport" aria-haspopup="dialog" aria-label="Support"><svg class="supico" viewBox="372 372 3756 3756" aria-hidden="true" focusable="false"><path fill="#fff" d="M4128,2249.81C4128,3287,3287.26,4127.86,2250,4127.86S372,3287,372,2249.81,1212.76,371.75,2250,371.75,4128,1212.54,4128,2249.81Z"/><path fill="#f26822" d="M2250,371.75c-1036.89,0-1879.12,842.06-1877.8,1878,.26,207.26,33.31,406.63,95.34,593.12h561.88V1263L2250,2483.57,3470.52,1263v1579.9h562c62.12-186.48,95-385.85,95.37-593.12C4129.66,1212.76,3287,372,2250,372Z"/><path fill="#4d4d4d" d="M1969.3,2764.17l-532.67-532.7v994.14H1029.38l-384.29.07c329.63,540.8,925.35,902.56,1604.91,902.56S3525.31,3766.4,3855,3225.6H3063.25V2231.47l-532.7,532.7-280.61,280.61-280.62-280.61h0Z"/></svg><span class="supw">Support</span></a><a href="/developers">API</a><a href="/#about" id="fAbout">About</a><a href="/#status" id="fStatus" aria-expanded="false" aria-controls="infoPanel">Status</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>
 <div id="ack" role="region" aria-label="Notice"><div>Built only from decentralized sources, so it can differ from exchange prices. Not an exchange or swap service, not a price you can trade at, and not financial advice. Estimates can be wrong or delayed. By using this site you agree to the <a href="/terms">Terms</a>, updated __TERMS_DATE__.</div><button id="ackOk">I agree</button></div>
 <div id="supPanel" role="dialog" aria-modal="true" aria-labelledby="supTitle" hidden><div id="supCard" tabindex="-1"><div class="suphd"><h2 id="supTitle">Support ChartXMR</h2><button id="supClose" class="iconbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><p class="suplead">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes.</p><p class="supaddr" id="supAddr">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</p><button id="supCopy" type="button">Copy address</button></div></div><div id="infoPanel" role="dialog" aria-modal="true" aria-label="About this chart"><div id="infoCard" tabindex="-1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2>About this chart</h2><button id="infoClose" class="iconbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="infoRows"></div><div id="statusRows" hidden></div><div id="legalRows" hidden></div></div></div>
 <noscript><div style="position:fixed;inset:0;z-index:40;background:#101011;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:440px;background:#131316;border-radius:20px;padding:24px;text-align:center;line-height:1.55"><strong style="font-size:16px;color:#f4f4f5;display:block;margin-bottom:6px">Opening the no-JavaScript chart</strong><p style="margin:0 0 16px;color:#a8a8b0;font-size:14px">JavaScript is turned off, so the interactive chart can't run here. The no-JavaScript view has the live price, sources and chart.</p><a href="/lite" style="display:inline-block;background:#f4f4f5;color:#101011;text-decoration:none;font-weight:650;font-size:14px;padding:12px 22px;border-radius:22px">Open it now</a><p style="margin:14px 0 0;font-size:13px;color:#92929b"><a href="/terms" style="color:#a8a8b0">Terms</a> · <a href="/privacy" style="color:#a8a8b0">Privacy</a></p></div></div></noscript>
@@ -1449,7 +1282,7 @@ function renderInfo(q){
 <h3>More detail</h3>
 <div class="more">
 <details data-k="usd"><summary>How prices are read</summary><p class="fine"><b>Sources.</b> Each source's price is the midpoint between its best buy and best sell offer. Eigenwallet lists only sell offers, so its price is the average of its two lowest and tends to sit slightly above a midpoint. BasicSwap's price is found the same way when its buy side can't be used. Network fees, swap fees and deposits are not included. Very small offers and offers far from the rest are ignored.</p><p class="fine"><b>Which offers are used.</b></p><div class="eras"><div class="era"><span class="ed">Bisq</span><span class="et">XMR/BTC, converted to dollars.</span></div><div class="era"><span class="ed">Eigenwallet</span><span class="et">XMR/BTC, converted to dollars.</span></div><div class="era"><span class="ed">BasicSwap</span><span class="et">XMR/BTC, converted to dollars. Its USDT0 and USDC offers count too when there are enough of them, and its dollar price is the middle of those readings.</span></div><div class="era"><span class="ed">RetoSwap</span><span class="et">Dollar offers directly: USD, USDT, USDC and DAI. Its XMR/BTC offers set its price in the BTC view and help set the BTC/USD rate.</span></div><div class="era"><span class="ed">THORChain</span><span class="et">XMR/BTC from its pools, converted to dollars, once its XMR pool qualifies.</span></div></div><p class="fine"><b>Dollars.</b> Prices quoted in BTC are converted with a BTC/USD rate taken from RetoSwap's and Bisq's own offers, ignoring very small ones and any far from the rest. The two are averaged when they are within 5% of each other; further apart, the one closer to the last rate they agreed on is used. When only one of them is reporting, the rate comes from that one alone and affects every converted price. A rate older than 30 minutes is never used. Offers in dollar stablecoins count each coin as $1. The result can differ from exchange rates.</p><p class="fine"><b>BTC view.</b> The USD/BTC button switches the chart to XMR/BTC, the average of the sources' own BTC prices. No dollar conversion is needed.</p><p class="fine">The <a href="https://github.com/chartxmr/chartxmr#how-the-reference-is-calculated" rel="noopener" target="_blank">exact rules</a> are published with the source code.</p></details>
-<details data-k="hist"><summary>Updates and chart history</summary><p class="fine"><b>Updates.</b> Each source is checked about once or twice a minute, so the price can change several times a minute. A reading older than 10 minutes is not used.</p><div class="eras"><div class="era"><span class="ed">2016 to Nov 30, 2026</span><span class="et">Bisq's public trade history, bundled with the site and converted to USD.</span></div><div class="era"><span class="ed">Dec 1 to 2, 2026</span><span class="et">No bars. No data was available to this site for those days.</span></div><div class="era now"><span class="ed">Dec 3, 2026 onward</span><span class="et"><b>Recorded live, one day at a time.</b> This site knows of no public archive of these offers, so this history could not be rebuilt later.</span></div></div><p class="fine"><b>Details.</b></p><ul class="short"><li>Bisq history is smoothed, and days far out of line with their neighbours are left out, so it won't match exchange charts candle for candle.</li><li>Live bars open at the previous close and follow the live price. A sudden jump of more than 20% counts only once it holds for several minutes, so a brief bad reading doesn't mark the chart. They use whichever sources were reporting at the time, so an outage or a source dropping out can leave a gap or move a bar's high, low or close.</li><li>Days and weeks follow UTC. Weekly bars start on Monday.</li></ul></details>
+<details data-k="hist"><summary>Updates and chart history</summary><p class="fine"><b>Updates.</b> Each source is checked about once or twice a minute, so the price can change several times a minute. A reading older than 10 minutes is not used.</p><p class="fine"><b>Status.</b> The share of minutes in which this site had a current reading from a source. Time when a source itself was offline, such as a trading halt or maintenance it announced, is left out. Every other gap counts, whatever caused it. Days are in UTC.</p><div class="eras"><div class="era"><span class="ed">2016 to Nov 30, 2026</span><span class="et">Bisq's public trade history, bundled with the site and converted to USD.</span></div><div class="era"><span class="ed">Dec 1 to 2, 2026</span><span class="et">No bars. No data was available to this site for those days.</span></div><div class="era now"><span class="ed">Dec 3, 2026 onward</span><span class="et"><b>Recorded live, one day at a time.</b> This site knows of no public archive of these offers, so this history could not be rebuilt later.</span></div></div><p class="fine"><b>Details.</b></p><ul class="short"><li>Bisq history is smoothed, and days far out of line with their neighbours are left out, so it won't match exchange charts candle for candle.</li><li>Live bars open at the previous close and follow the live price. A sudden jump of more than 20% counts only once it holds for several minutes, so a brief bad reading doesn't mark the chart. They use whichever sources were reporting at the time, so an outage or a source dropping out can leave a gap or move a bar's high, low or close.</li><li>Days and weeks follow UTC. Weekly bars start on Monday.</li></ul></details>
 <details data-k="disc"><summary>Reference only: full notice</summary><p class="fine">Reference only. Do not trade from this price. It is an estimate from other people's open offers, may be wrong or delayed, and nobody has agreed to trade at it. A source may be excluded at any time, which changes the price and can affect the chart's bars. This is an independent service on limited infrastructure without redundancy, so delays, gaps, outages and errors can happen. This site is not an exchange or swap service: you can't trade here, and it does not buy, sell or hold anything or give financial advice. Always check the venue before trading.</p></details>
 </div>
 <p class="fine">Contact: <a href="https://x.com/chartxmr" rel="noopener" target="_blank">@chartxmr on X</a></p><p class="fine disc"><b>Reference only.</b> Not a price you can trade at, and nothing can be bought or sold here.</p>
@@ -1681,7 +1514,7 @@ btn.addEventListener('click',()=>setOpen(menu.hidden));
 document.addEventListener('pointerdown',e=>{if(menu.hidden||menu.contains(e.target)||btn.contains(e.target))return;setOpen(false)},true);
 window.addEventListener('keydown',e=>{if(e.key!=='Escape'||menu.hidden)return;const inside=btn.contains(document.activeElement)||menu.contains(document.activeElement);setOpen(false);if(inside)btn.focus()});
 window.addEventListener('resize',()=>{if(!menu.hidden)place()});
-['infoBtn','depthBtn','statusLink','moreBtn','unitBtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',()=>setOpen(false))})})();</script><script>
+['infoBtn','depthBtn','moreBtn','unitBtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',()=>setOpen(false))})})();</script><script>
 (()=>{const pane=document.getElementById('depthPane'),btn=document.getElementById('depthBtn');if(!pane||!btn)return;
 let mq=null;try{mq=matchMedia('(min-width:900px) and (min-aspect-ratio:1/1)')}catch(e){}
 const wide=()=>false;// One layout at every width; Depth opens over the chart from the bar or the tab.
@@ -1715,10 +1548,10 @@ if(mq)try{mq.addEventListener('change',()=>apply(true))}catch(e){}})();
 </script><script>(()=>{const panel=document.getElementById('infoPanel'),card=document.getElementById('infoCard'),btn=document.getElementById('infoBtn'),close=document.getElementById('infoClose'),warn=document.getElementById('srcWarn'),hdr=document.querySelector('header'),dbtn=document.getElementById('depthBtn'),about=document.getElementById('infoRows'),depth=document.getElementById('depthRows'),title=card&&card.querySelector('h2');if(!panel||!card||!btn)return;
 let opener=btn;
 // One panel, three views: About (info button), Market depth (depth button) and Source status (status button).
-const sbtn=document.getElementById('statusLink'),stat=document.getElementById('statusRows');
+const sbtn=document.getElementById('fStatus'),stat=document.getElementById('statusRows');
 const legal=document.getElementById('legalRows');
 function show(by){if(legal)legal.hidden=true;const dm=false,sm=by===sbtn&&!!stat;if(about)about.hidden=dm||sm;if(stat)stat.hidden=!sm;if(dm&&window.__depthCentre)requestAnimationFrame(window.__depthCentre);
-  if(title)title.textContent=sm?'Source status':dm?'Market depth':'About this chart';panel.setAttribute('aria-label',sm?'Source status':dm?'Offers by distance from the price':'About this chart');
+  if(title)title.textContent=sm?'Status':dm?'Market depth':'About this chart';panel.setAttribute('aria-label',sm?'Status':dm?'Offers by distance from the price':'About this chart');
   if(sm&&window.statusView)window.statusView.start();else if(window.statusView)window.statusView.stop()}
 const sheet=window.matchMedia('(max-width:600px)');
 const isOpen=()=>panel.classList.contains('open');
@@ -1746,7 +1579,7 @@ async function openLegal(path,from){try{
 if(legal)document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href="/terms"],a[href="/privacy"]');
   if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;e.preventDefault();openLegal(a.getAttribute('href'),a)});
 if(sbtn&&stat){sbtn.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button>0)return;e.preventDefault();toggle(sbtn)});
-  }
+  const hs=()=>{if(location.hash==='#status'&&!isOpen()){history.replaceState(null,'',location.pathname+location.search);setOpen(true,sbtn)}};hs();addEventListener('hashchange',hs)}
 card.addEventListener('click',e=>{if(e.target.closest('.todepth')){setOpen(false);if(window.depthPane)window.depthPane.show(true)}});
 if(warn)warn.addEventListener('click',()=>{if(isOpen()&&opener!==btn)toggle(btn);else setOpen(true,btn)});
 if(close)close.addEventListener('click',()=>setOpen(false));
@@ -1808,65 +1641,32 @@ if(box){const b=document.createElement('button');b.id='toLatest';b.type='button'
   b.addEventListener('click',()=>{try{chart.timeScale().scrollToPosition(base,!reduce.matches)}catch(e){}});
 }
 try{syncDrawUi()}catch(e){}
-// Source status inside the panel, from /status.json, refreshed every 15 s while open.
+// Status, inside the panel, from /status.json. Connected minutes over the minutes each source was open; known outages of a source are left out by the server.
 window.statusView=(function(){const host=document.getElementById('statusRows');if(!host)return null;
-  // One row per source. A source with no fresh reading says the gap is on this site's side and readings will resume.
-  const DOWN="chartxmr's connection to this source is down on our end. Readings will resume once it's restored.";
-  // When BasicSwap answered but its book gave no usable price (/status.json now.BasicSwap.note), say that instead of DOWN.
-  const NOOFFERS="chartxmr is reading BasicSwap, but its current offers aren't enough for a price. It rejoins the price on its own when they are.";
-  const COL={Bisq:'#4f73b8',Haveno:'#7864ad',BasicSwap:'#2a8073',Eigenwallet:'#a39257'},BASE=['Bisq','Haveno','Eigenwallet','BasicSwap'];let NAMES=BASE;
-  const e=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const pct=v=>v==null?'—':(v>=100?'100%':v.toFixed(1)+'%');
-  let timer=null,last=null,sel=null;const narrow=window.matchMedia('(max-width:600px)'),tiny=window.matchMedia('(max-width:380px)');
-  const dayName=k=>{const x=new Date(k+'T00:00:00Z');return x.toLocaleString('en-US',{month:'short',timeZone:'UTC'})+' '+x.getUTCDate()};
-  const cap=t=>t?t.charAt(0).toUpperCase()+t.slice(1):t;
-  // Each live source counts up, by the second, from when the reading the price is using was taken (times from the same /quotes the price and Depth use).
-  function ageText(n){const t=(window.__readAt||{})[n];if(t==null)return '';const a=Math.max(0,Math.floor((NOW()-t)/1000));
-    return 'Last reading '+(a<60?a+' s':a<3600?Math.floor(a/60)+' min '+(a%60)+' s':Math.floor(a/3600)+' h '+Math.floor(a%3600/60)+' min')+' ago'}
-  let tickT=null;
-  function tick(){if(host.hidden)return;host.querySelectorAll('.st-age').forEach(el=>{const t=ageText(el.dataset.src);if(el.textContent!==t)el.textContent=t;el.hidden=!t})}
-  window.__stTick=tick;
-  // State words from /status.json, shortened here only: "Last update 2 min ago · used in the price" reads "In the price · updated 2 min ago".
-  function stateText(x,live){const st=x.state||'idle',t=String(x.text||''),i=t.indexOf(' · ');if(st==='idle'||i<0)return t;
-    const m=t.slice(0,i).match(/^Last update (.+)$/),age=!live&&m&&!/under a minute/.test(m[1])?' · updated '+m[1]:'';
-    const rest=t.slice(i+3);return st==='ok'?'In the price'+age:(/^left out of the price \(too far/i.test(rest)?'Out of the price · too far from the last agreed price':/^left out of the price/i.test(rest)?'Out of the price · over 5% from the middle':cap(rest))+age}
-  function render(d){last=d;const w=d.windows||{},from=new Date((d.from||'2026-12-06')+'T00:00:00Z');
-    const asof=d.as_of?new Date(d.as_of):null,now=d.now||{};NAMES=BASE.concat(['THORChain','Morphit'].filter(n=>now[n]));
-    const live=NAMES.filter(n=>(now[n]||{}).state&&(now[n]||{}).state!=='idle').length,inp=NAMES.filter(n=>(now[n]||{}).state==='ok').length;
-    // Same dot rule as the one beside XMR / USD: green with 3 or 4 sources live, yellow with 1 or 2, grey with none.
-    const sumSt=live>=3?'ok':(live===0?'idle':'warn');
-    // The summary counts live sources. A card's state line shows only when that source is not in the price.
-    let h='<div class="st-sum '+sumSt+'"><span class="st-sd" aria-hidden="true"></span><span class="st-big">'+(live===NAMES.length?'All sources live':live+' of '+NAMES.length+' sources live')+'</span><span class="st-upd">Updated '+(asof&&!isNaN(asof)?e(asof.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})):'—')+'</span></div>';
-    h+='<p class="st-lead">Read-only view of public offers on '+(['four','five','six'][NAMES.length-4])+' decentralized networks. Nothing is bought or sold here.</p>';
-    // Rolling 30 days at every width; days before launch are empty blocks.
-    const dsAll=d.days||[],byDay={};dsAll.forEach(y=>{byDay[y.day]=y});
-    const endDay=dsAll.length?dsAll[dsAll.length-1].day:new Date().toISOString().slice(0,10),ds=[];
-    for(let k=29;k>=0;k--){const t=new Date(endDay+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-k);const key=t.toISOString().slice(0,10);ds.push(byDay[key]||{day:key,nd:1})}
-    if(sel&&!ds.some(y=>y.day===sel.d&&!y.nd))sel=null;
-    const w7=w['24h']||{},wAll=w.all||{},band=v=>v==null?'nd':v>=95?'g':v>=50?'a':'r';
-    // Each source shows its last-24-hours figure, last reading and state.
-    h+='<div class="st-tbl st-24">';
-    NAMES.forEach(n=>{const x=now[n]||{},st=x.state||'idle';
-      h+='<section class="st-src" data-src="'+e(n)+'" data-st="'+e(st)+'" style="--c:'+(COL[n]||'#8a8a94')+'">'
-        +'<div class="st-nm"><div class="st-top"><span class="st-dot"></span><span class="st-name">'+e(SRCN(n))+'</span>'
-        +(st==='idle'?'':'<span class="st-age" data-src="'+e(n)+'"'+(ageText(n)?'':' hidden')+'>'+e(ageText(n))+'</span>')+'</div>'
-        +(st==='ok'?'':'<div class="st-state st-'+e(st)+'">'+e(stateText(x,st!=='idle'&&!!ageText(n)))+'</div>')+(st==='idle'?'<div class="st-down">'+e(x.note==='no_offers'?NOOFFERS:DOWN)+'</div>':'')+'</div>'
-        +'</section>'});
-    h+='</div>';
-        h+='<p class="st-fine">Each source shows how long ago this site last received a reading from it. A reading under 10 minutes old counts as live. These reflect what this site received, not a rating of any source. A live source sits out of the price when it\'s over 5% from the median or, with fewer than three sources, too far from the last price two of them agreed on.</p>';
-    host.innerHTML=h;show()}
-  // Day readout: the picked bar gets a ring and the shared line under the table reads it out.
-  function show(){const ax=host.querySelector('.st-axis');let c=null;
-    host.querySelectorAll('.st-cells i').forEach(i=>{const on=!!sel&&i.dataset.d===sel.d&&i.closest('.st-src').dataset.src===sel.n;i.classList.toggle('on',on);if(on)c=i});
-    if(sel&&!c)sel=null;if(!ax)return;ax.classList.toggle('sel',!!c);
-    ax.querySelector('.ar').textContent=c?sel.n+' · '+(c.dataset.today?'Today (UTC)':dayName(c.dataset.d))+' · '+c.dataset.v+' uptime'+(c.dataset.today?' so far':''):''}
-  host.addEventListener('click',ev=>{const c=ev.target.closest('.st-cells i[data-d]');if(!c)return;const n=c.closest('.st-src').dataset.src;sel=sel&&sel.n===n&&sel.d===c.dataset.d?null:{n,d:c.dataset.d};show()});
-  host.addEventListener('keydown',ev=>{const g=ev.target.closest&&ev.target.closest('.st-cells');if(!g||(ev.key!=='ArrowLeft'&&ev.key!=='ArrowRight'))return;ev.preventDefault();const n=g.closest('.st-src').dataset.src,cells=[...g.querySelectorAll('i[data-d]')];if(!cells.length)return;
-    let k=sel&&sel.n===n?cells.findIndex(i=>i.dataset.d===sel.d):-1;k=k<0?cells.length-1:Math.max(0,Math.min(cells.length-1,k+(ev.key==='ArrowLeft'?-1:1)));sel={n,d:cells[k].dataset.d};show()});
-  const re=()=>{if(last&&!host.hidden)render(last)};
-  if(narrow.addEventListener){narrow.addEventListener('change',re);tiny.addEventListener('change',re)}
-  function load(){fetch('/status.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d)render(d)}).catch(()=>{if(!last)host.innerHTML='<p class="st-lead">Status is not available right now.</p>'})}
-  return {start(){if(!last)host.innerHTML='<p class="st-lead">Loading…</p>';load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!host.hidden)load()},15000);clearInterval(tickT);tickT=setInterval(()=>{if(!document.hidden)tick()},1000)},stop(){clearInterval(timer);timer=null;clearInterval(tickT);tickT=null}}})();
+  const ORDER=['BasicSwap','Bisq','Eigenwallet','Haveno'],pct=v=>v==null?'\u2014':v>=100?'100%':v.toFixed(1)+'%';let timer=null,last=null,sel=null;
+  const day=k=>{const x=new Date(k+'T00:00:00Z');return x.toLocaleString('en-US',{month:'short',timeZone:'UTC'})+' '+x.getUTCDate()};
+  const dayOf=(d,n)=>{const off=(d.offline||{})[n]||0,v=(d.connected||{})[n],open=d.minutes-off;return {off,v:v==null?0:v,shut:off>0&&off>=d.minutes/2,
+    text:off&&open<=0?'Source offline':off?'Source offline '+(off<90?off+' min':Math.round(off/60)+' h')+', '+pct(v)+' connected':pct(v)+' connected'}};
+  function render(d){last=d;const c=d.connected||{},ds=(d.days||[]).slice(-30),now=d.now||{},f=new Date(d.from+'T00:00:00Z'),had=document.activeElement&&host.contains(document.activeElement)&&document.activeElement.dataset.src;
+    if(!ds.length||c.all==null){host.innerHTML='<p class="cn-cap">Status is not available right now.</p>';return}
+    if(sel&&!ds.some(x=>x.day===sel.d))sel=null;
+    let h='<div class="cn-big">'+pct(c.all)+'</div><p class="cn-cap">Connected to sources since '+day(d.from)+', '+f.getUTCFullYear()+'</p>';
+    for(const n of ORDER){const x=now[n]||{},down=x.offline?'Source offline':x.state==='idle'?(x.note==='no_offers'?'Connected, not enough offers for a price':'Not connected right now'):'';
+      h+='<section class="cn-src"><div class="cn-row"><b>'+SRCN(n)+'</b><b>'+pct(c[n])+'</b></div>'+(down?'<div class="cn-sub">'+down+'</div>':'')
+        +'<div class="cn-days" role="slider" tabindex="0" data-src="'+n+'" aria-label="'+SRCN(n)+' by day" aria-valuemin="0" aria-valuemax="'+(ds.length-1)+'">'
+        +ds.map(y=>{const q=dayOf(y,n);return q.shut?'<i class="off"></i>':'<i><u style="height:'+Math.max(0,Math.min(100,q.v))+'%"></u></i>'}).join('')+'</div><div class="cn-row cn-sub"><span></span><span></span></div></section>'}
+    host.innerHTML=h+'<div class="cn-key"><span><i></i>Connected</span><span><i class="off"></i>Source offline</span></div>';show();
+    if(had){const e=host.querySelector('.cn-days[data-src="'+had+'"]');if(e)e.focus({preventScroll:true})}}
+  // The picked day is ringed and read out under its row. Otherwise the line shows where the row starts and ends.
+  function show(){const ds=(last.days||[]).slice(-30);host.querySelectorAll('.cn-days').forEach(el=>{const n=el.dataset.src,k=sel&&sel.n===n?ds.findIndex(x=>x.day===sel.d):-1,[a,b]=el.nextElementSibling.children;
+    [...el.children].forEach((e,i)=>e.classList.toggle('on',i===k));const i=k<0?ds.length-1:k,t=dayOf(ds[i],n).text;
+    a.textContent=day(ds[k<0?0:k].day)+(k===ds.length-1&&k>=0?' so far':'');b.textContent=k<0?'Today':t;el.setAttribute('aria-valuenow',i);el.setAttribute('aria-valuetext',day(ds[i].day)+', '+t)})}
+  const pick=(el,i)=>{const ds=(last.days||[]).slice(-30),d=ds[Math.max(0,Math.min(ds.length-1,i))].day,n=el.dataset.src;sel=sel&&sel.n===n&&sel.d===d&&i>=0&&i<ds.length?null:{n,d};show()};
+  host.addEventListener('click',e=>{const el=e.target.closest('.cn-days');if(!el||!last)return;const r=el.getBoundingClientRect();pick(el,Math.min(el.children.length-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*el.children.length))))});
+  host.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('.cn-days');if(!el||!last||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;e.preventDefault();
+    const ds=(last.days||[]).slice(-30),k=sel&&sel.n===el.dataset.src?ds.findIndex(x=>x.day===sel.d):ds.length,i=Math.max(0,Math.min(ds.length-1,k+(e.key==='ArrowLeft'?-1:1)));if(i!==k)pick(el,i)});
+  function load(){fetch('/status.json',{cache:'default'}).then(r=>r.ok?r.json():Promise.reject()).then(render).catch(()=>{if(!last)host.innerHTML='<p class="cn-cap">Status is not available right now.</p>'})}
+  return {start(){if(!last)host.innerHTML='<p class="cn-cap">Loading\u2026</p>';load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!host.hidden)load()},60000)},stop(){clearInterval(timer);timer=null}}})();
 // When the price changes, it briefly takes a soft green (up) or red (down) tint that fades back to white. Only on a real change in the same unit.
 const pr=document.getElementById('price');
 if(pr){let lastV=null,lastU=null;const val=()=>{const n=parseFloat(String(pr.textContent||'').replace(/[^0-9.]/g,''));return Number.isFinite(n)&&n>0?n:null};
@@ -1902,9 +1702,8 @@ setInterval(pc,1500);
 })();</script><script>
 (function(){
   function openFrom(id){var b=document.getElementById(id);if(b)b.click()}
-  var fa=document.getElementById('fAbout'),fs=document.getElementById('fStatus'),pl=document.getElementById('plive');
+  var fa=document.getElementById('fAbout'),pl=document.getElementById('plive');
   if(fa)fa.addEventListener('click',function(e){e.preventDefault();openFrom('infoBtn')});
-  if(fs)fs.addEventListener('click',function(e){e.preventDefault();openFrom('statusLink')});
   // The Live label is a plain indicator, not a button.
 })();
 </script><script>
