@@ -1063,7 +1063,7 @@ function drawAverages(c,hr,vr,d,toY){const list=maNow();if(!list.length)return;c
   c.restore()}
 // The averages at the bar under the pointer, or at the latest bar. "—" where there are too few bars.
 let maTime=null;
-function maReadout(t=maTime){maTime=t;const el=$('maLabel');if(!el)return;const d=aggregate(),list=maNow(),show=list.length>0&&d.length>0;el.hidden=!show;$('maOpen').querySelector('em').textContent=list.length||'';
+function maReadout(t=maTime){maTime=t;const el=$('maLabel');if(!el)return;if(drawings.some(isFib))markDirty();const d=aggregate(),list=maNow(),show=list.length>0&&d.length>0;el.hidden=!show;$('maOpen').querySelector('em').textContent=list.length||'';
   if(show){let i=t==null?undefined:maLines().at.get(t);if(i==null)i=d.length-1;const f=v=>v==null?'—':unit==='btc'?v.toFixed(6):fmtCur(v);
     el.innerHTML='<em>MA</em>'+list.map(e=>{const a=maLine(e.n[0])[i],b=maLine(e.n[e.n.length-1])[i];return '<span><i style="background:'+MA_COLORS[e.c]+'"></i><b>'+maName(e)+'</b> '+esc(e.n.length>1&&(a!=null||b!=null)?f(a)+' – '+f(b):f(a))+'</span>'}).join('');
     let ps=0;try{ps=chart.priceScale('right').width()||0}catch(e){}el.style.maxWidth='calc(100% - '+(ps+16)+'px)';const pb=$('priceBtn');el.style.top=(pb.offsetTop+pb.offsetHeight+4)+'px'}
@@ -1172,19 +1172,24 @@ function fibLevels(d){return (d.type==='fib'?FIB_RET:FIB_EXT).map(r=>({r,p:fibPr
 function fibPx(d){const A=toXY(d.a),B=toXY(d.b);if(!A||!B)return null;const x0=Math.min(A.x,B.x),lines=[];
   for(const l of fibLevels(d)){const y=series.priceToCoordinate(l.p);if(y!=null&&Number.isFinite(y))lines.push({...l,y})}
   return{A,B,x0,x1:Math.max(x0+1,paneWidth()),lines}}
-function drawFib(d,pw,ph,plain){const g=fibPx(d);if(!g)return;const gold=d.type==='fib'?.618:1.618;
+// The price block at the top left, the averages under it and the open bar's readout. A Fibonacci line that would run through any of them is not drawn at
+// all, and is back as soon as it is clear of them.
+function topInfo(){const o=overlay.getBoundingClientRect();return [$('priceBtn'),$('maLabel'),ohlcLabel].filter(e=>e&&e.offsetWidth).map(e=>{const q=e.getBoundingClientRect();return{r:q.right-o.left+8,b:q.bottom-o.top}})}
+function clearOf(info,x0){return l=>!info.some(q=>x0<q.r&&l.y-17<q.b)}
+function drawFib(d,pw,ph,plain){const g=fibPx(d);if(!g)return;const gold=d.type==='fib'?.618:1.618,lines=g.lines.filter(clearOf(plain?[]:topInfo(),g.x0));
   ctx.save();ctx.beginPath();ctx.rect(0,0,pw,ph);ctx.clip();
+  // A faint band marks the area traders watch most: 0.5 to 0.618 of a retracement, 1.272 to 1.618 of an extension.
+  {const [u,v]=(d.type==='fib'?[.5,.618]:[1.272,1.618]).map(r=>lines.find(l=>l.r===r));if(u&&v&&g.x0<pw){ctx.fillStyle='rgba(255,255,255,.045)';ctx.fillRect(g.x0,Math.min(u.y,v.y),pw-g.x0,Math.abs(v.y-u.y))}}
   ctx.strokeStyle='rgba(161,161,170,.5)';ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(g.A.x,g.A.y);ctx.lineTo(g.B.x,g.B.y);ctx.stroke();ctx.setLineDash([]);
-  if(g.x0<pw)for(const l of g.lines){if(l.y<-40||l.y>ph+40)continue;const y=Math.round(l.y)+.5;ctx.strokeStyle=l.r===gold?'rgba(255,148,77,.85)':l.r===0||l.r===.5||l.r===1?'rgba(228,228,231,.55)':'rgba(212,212,216,.34)';
+  if(g.x0<pw)for(const l of lines){if(l.y<-40||l.y>ph+40)continue;const y=Math.round(l.y)+.5;ctx.strokeStyle=l.r===gold?'rgba(255,148,77,.85)':l.r===0||l.r===.5||l.r===1?'rgba(228,228,231,.55)':'rgba(212,212,216,.34)';
     ctx.lineWidth=l.r===gold?1.25:1;ctx.beginPath();ctx.moveTo(g.x0,y);ctx.lineTo(pw,y);ctx.stroke()}
   // Level and price sit just above each line at its left end, held inside the chart when the start is off screen. A label that would touch its neighbour
-  // is left out, the main level never. Next to the price header a label moves to the header's right, or is left out if there is no room.
-  const head=plain?[]:[$('priceBtn'),$('maLabel')].filter(e=>e&&e.offsetWidth).map(e=>({r:e.offsetLeft+e.offsetWidth+8,t:e.offsetTop,b:e.offsetTop+e.offsetHeight}));
+  // is left out, the main level never.
   if(g.x0<pw){const used=[],f=l=>unit==='btc'?l.p.toFixed(6):fmtP(l.p);ctx.font='500 11px "Geist",system-ui,sans-serif';if('fontVariantNumeric' in ctx)ctx.fontVariantNumeric='tabular-nums';ctx.textBaseline='alphabetic';ctx.textAlign='left';
-    const on=g.lines.filter(l=>l.y>=14&&l.y<=ph).sort((a,b)=>fibRank(b.r,gold)-fibRank(a.r,gold)).filter(l=>!used.some(u=>Math.abs(u-l.y)<18)&&used.push(l.y));
-    const wr=Math.max(0,...on.map(l=>ctx.measureText(String(l.r)).width))+8,w=wr+Math.max(0,...on.map(l=>ctx.measureText(f(l)).width)),x0=Math.max(10,Math.min(g.x0+8,pw-8-w));
+    const on=lines.filter(l=>l.y>=14&&l.y<=ph).sort((a,b)=>fibRank(b.r,gold)-fibRank(a.r,gold)).filter(l=>!used.some(u=>Math.abs(u-l.y)<18)&&used.push(l.y));
+    const wr=Math.max(0,...on.map(l=>ctx.measureText(String(l.r)).width))+8,w=wr+Math.max(0,...on.map(l=>ctx.measureText(f(l)).width)),x=Math.max(10,Math.min(g.x0+8,pw-8-w));
     ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#101011';
-    for(const l of on){const y=Math.round(l.y)-5,a=String(l.r),b=f(l),x=Math.max(x0,...head.filter(h=>y>h.t-2&&y-11<h.b+2).map(h=>h.r));if(x+w>pw-4)continue;ctx.strokeText(a,x,y);ctx.strokeText(b,x+wr,y);ctx.fillStyle=l.r===gold?'#ff944d':'#a1a1aa';ctx.fillText(a,x,y);ctx.fillStyle=l.r===gold?'#ff944d':'#e4e4e7';ctx.fillText(b,x+wr,y)}}
+    for(const l of on){const y=Math.round(l.y)-5,a=String(l.r),b=f(l);ctx.strokeText(a,x,y);ctx.strokeText(b,x+wr,y);ctx.fillStyle=l.r===gold?'#ff944d':'#a1a1aa';ctx.fillText(a,x,y);ctx.fillStyle=l.r===gold?'#ff944d':'#e4e4e7';ctx.fillText(b,x+wr,y)}}
   ctx.restore()}
 const fibRank=(r,gold)=>r===gold?2:r===0||r===1?1:0;
 function rectPx(d){const A=toXY(d.a),B=toXY(d.b);if(!A||!B)return null;const x0=Math.min(A.x,B.x),pw=paneWidth();return{x0,x1:Math.max(x0+1,pw),y0:Math.min(A.y,B.y),y1:Math.max(A.y,B.y)}}
@@ -1205,8 +1210,7 @@ let LIVE_START=null;
 // Faint dotted line where the chart switches from Bisq trade history to the live reference, so the change of method is visible.
 function drawLiveMarker(c,hr,vr){if(LIVE_START==null)return;const l=timeToLogical(LIVE_START);if(l==null)return;const x=lx(tf==='D'?l-0.5:l);if(x==null)return;const X=Math.round(x*hr)+.5,H=c.canvas.height;if(X<0||X>c.canvas.width)return;c.save();c.strokeStyle='rgba(170,170,170,.42)';c.lineWidth=Math.max(1,hr);c.setLineDash([2*hr,4*hr]);c.beginPath();c.moveTo(X,0);c.lineTo(X,H);c.stroke();c.setLineDash([]);c.fillStyle='rgba(170,170,170,.75)';c.font=(10*hr)+'px system-ui,sans-serif';c.textBaseline='top';c.fillText('Live data →',X+5*hr,6*vr);c.restore()}
 function drawZonesBehind(c,hr,vr){for(const d of zoneRects()){if(d.type==='measure')continue;
-  // A faint band marks the area traders watch most: 0.5 to 0.618 of a retracement, 1.272 to 1.618 of an extension.
-  if(isFib(d)){const g=fibPx(d),w=d.type==='fib'?[.5,.618]:[1.272,1.618],q=g&&w.map(r=>g.lines.find(l=>l.r===r));if(q&&q[0]&&q[1]){c.fillStyle='rgba(255,255,255,.045)';c.fillRect(g.x0*hr,Math.min(q[0].y,q[1].y)*vr,(g.x1-g.x0)*hr,Math.abs(q[1].y-q[0].y)*vr)}continue}
+  if(isFib(d))continue;
   if(d.type==='channel'){const g=chanPx(d);if(!g)continue;c.fillStyle=CHANNEL_COLOR;c.beginPath();g.pts.forEach((p,i)=>i?c.lineTo(p.x*hr,p.y*vr):c.moveTo(p.x*hr,p.y*vr));c.closePath();c.fill();continue}
   c.fillStyle=ZONE_COLOR;const r=rectPx(d);if(!r)continue;
   const x0=Math.round(r.x0*hr),x1=Math.round(r.x1*hr),y0=Math.round(r.y0*vr),y1=Math.round(r.y1*vr);c.fillRect(x0,y0,Math.max(1,x1-x0),Math.max(1,y1-y0))}}
@@ -1274,7 +1278,7 @@ function redrawDrawings(plain){if(!ctx||!overlay||!series||!chart)return;repaint
     if(msg)tag(msg,pw/2,Math.max(14,ph-16),'center')}}
 function drawTick(){if(chart&&series){let key='';try{const r=chart.timeScale().getVisibleLogicalRange(),ref=livePrice||100;key=[r?r.from.toFixed(3):'',r?r.to.toFixed(3):'',Math.round((series.priceToCoordinate(ref)||0)*10),Math.round((series.priceToCoordinate(ref*1.5)||0)*10),overlay?overlay.clientWidth:0,overlay?overlay.clientHeight:0,paneWidth()].join(',')}catch(e){}
   if(dirty||key!==drawKey){drawKey=key;dirty=false;redrawDrawings()}}requestAnimationFrame(drawTick)}
-function hitZone(x,y,tol){for(let i=drawings.length-1;i>=0;i--){if(isFib(drawings[i])){const g=fibPx(drawings[i]);if(g&&(distSeg(x,y,g.A.x,g.A.y,g.B.x,g.B.y)<=tol+4||(x>=g.x0-tol&&g.lines.some(l=>Math.abs(l.y-y)<=tol+4))))return drawings[i];continue}if(drawings[i].type==='measure'){const A=toXY(drawings[i].a),B=toXY(drawings[i].b);if(A&&B&&distSeg(x,y,A.x,A.y,B.x,B.y)<=tol+4)return drawings[i];continue}if(drawings[i].type==='channel'){const g=chanPx(drawings[i]);if(g&&(inPoly(x,y,g.pts)||g.pts.some((p,j)=>{const q=g.pts[(j+1)%4];return distSeg(x,y,p.x,p.y,q.x,q.y)<=tol})))return drawings[i];continue}const r=rectPx(drawings[i]);if(r&&x>=r.x0-tol&&x<=r.x1+tol&&y>=r.y0-tol&&y<=r.y1+tol)return drawings[i]}return null}
+function hitZone(x,y,tol){for(let i=drawings.length-1;i>=0;i--){if(isFib(drawings[i])){const g=fibPx(drawings[i]);if(g&&(distSeg(x,y,g.A.x,g.A.y,g.B.x,g.B.y)<=tol+4||(x>=g.x0-tol&&g.lines.filter(clearOf(topInfo(),g.x0)).some(l=>Math.abs(l.y-y)<=tol+4))))return drawings[i];continue}if(drawings[i].type==='measure'){const A=toXY(drawings[i].a),B=toXY(drawings[i].b);if(A&&B&&distSeg(x,y,A.x,A.y,B.x,B.y)<=tol+4)return drawings[i];continue}if(drawings[i].type==='channel'){const g=chanPx(drawings[i]);if(g&&(inPoly(x,y,g.pts)||g.pts.some((p,j)=>{const q=g.pts[(j+1)%4];return distSeg(x,y,p.x,p.y,q.x,q.y)<=tol})))return drawings[i];continue}const r=rectPx(drawings[i]);if(r&&x>=r.x0-tol&&x<=r.x1+tol&&y>=r.y0-tol&&y<=r.y1+tol)return drawings[i]}return null}
 function hitHandle(d,x,y,tol){let best=null,bd=Infinity;for(const h of handlesOf(d)){const dd=Math.hypot(h.x-x,h.y-y);if(dd<=tol&&dd<bd){bd=dd;best=h.k}}return best}
 function distSeg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))}
 function widthAt(d,p,snap=true){const pt=snap?fromXY(p.x,p.y):null;if(pt){const l=timeToLogical(pt.t),base=l==null?null:linePrice(d,l,1);return base?pt.p/base:null}
