@@ -1360,12 +1360,14 @@ class Eigenwallet(Adapter):
   if cached and cached["age"]<=SUPABASE_CACHE_SERVE_SECONDS:
    q=cached["quote"];q["extra"]={**q["extra"],"served_from_supabase_cache":True,"cache_age_seconds":int(cached["age"]),"status_note":"Using recent Supabase observation ("+str(int(cached["age"]))+"s old)"}
    return [q]
-  failures=[];live=None
+  failures=[];live=None;self.list_down=False
   try:live=await self.fetch_live(failures)
   except Exception as e:failures.append(exception_text(e)[:200])
   if live is not None:
    await supabase_store_venue_quote(live)
    return [live]
+  # The site reads the list itself only after the node has sent nothing for 10 minutes. When neither can read it because it is down, the outage is theirs.
+  if self.list_down:await note_source_outage(self.name,"unavailable")
   if cached and cached["age"]<=SUPABASE_CACHE_FALLBACK_SECONDS:
    q=cached["quote"];q["extra"]={**q["extra"],"cached_fallback":True,"cache_age_seconds":int(cached["age"]),"status_note":"Using last-known-good Supabase quote ("+str(int(cached["age"]))+"s old); latest request failed: "+(" | ".join(failures)[:200])}
    return [q]
@@ -1385,6 +1387,9 @@ class Eigenwallet(Adapter):
      if found:return found
    return []
   async def attempt(endpoint):
+   # Eigenwallet's own list counts as down until it answers: no answer in time, a server error or an empty list all leave it so.
+   official=endpoint==endpoints[0]
+   if official:self.list_down=True
    try:
     r=await venue_client().get(endpoint,timeout=VENUE_TIMEOUT,headers={"Accept":"application/json","User-Agent":USER_AGENT})
     r.raise_for_status()
@@ -1392,6 +1397,7 @@ class Eigenwallet(Adapter):
     makers=find_makers(d)
     if not makers:
      failures.append(endpoint+": response contained no maker list; keys="+str(list(d.keys()) if isinstance(d,dict) else type(d).__name__));return None
+    if official:self.list_down=False
     usd=[]
     for m in makers:
      if not isinstance(m,dict):continue
@@ -1423,6 +1429,8 @@ class Eigenwallet(Adapter):
     if liq_m:ex_m["liquidity"]=liq_m
     return quote(self.name,"XMR/BTC",currency="BTC",status="ok",last=ask_m,extra=ex_m)
    except Exception as e:
+    # A refusal (4xx) is about this site, so it is not their outage.
+    if official and isinstance(e,httpx.HTTPStatusError) and e.response.status_code<500:self.list_down=False
     failures.append(endpoint+": "+exception_text(e)[:200]);return None
   live,_=await race_first([(endpoint,(lambda ep=endpoint:attempt(ep))) for endpoint in endpoints],VENUE_FETCH_DEADLINE,failures)
   return live
@@ -2313,6 +2321,7 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
   # The pusher reads the RetoSwap network alert and says only whether trading is halted. No price; never counted as a reading.
   import time
   HAVENO_NETWORK.update(at=time.time(),halted=bool(payload.get("halted")))
+  if HAVENO_NETWORK["halted"]:await note_source_outage("Haveno","halted")
   return {"status":"noted","provider":"Haveno","note":"network_status","halted":HAVENO_NETWORK["halted"]}
  items=payload if isinstance(payload,list) else payload.get("snapshots") if isinstance(payload,dict) and isinstance(payload.get("snapshots"),list) else [payload] if isinstance(payload,dict) else []
  items=items[:10]  # defensive cap (a real push has 1-2 items)
@@ -2853,13 +2862,42 @@ async def lite_two(request:Request,arg1:str,arg2:str):
 # kept permanently); the last two hours and the current one are counted straight from the raw readings, so it is current to the minute. Counted from
 # STATUS_FROM. It includes this site's own downtime too, so it is a record of readings received, never a rating.
 STATUS_FROM="2026-12-06"
-# Known outages of a source itself, in whole UTC hours. Minutes without a reading inside one are left out of "connected"; every other gap counts against this
-# site. Add one only when the source announced or confirmed it.
+# Outages of a source itself. Minutes without a reading inside one are left out of "connected"; every other gap counts against this site.
+# The site saves them on its own (note_source_outage). The ones below are from before it did; add one by hand only when the source announced or confirmed it.
 SOURCE_OFFLINE={
  "Haveno":(("2026-12-18T21:00:00Z","2026-12-23T14:00:00Z"),),       # RetoSwap halted trading; ended with release v1.15.0-reto, Dec 23 at 14:10 UTC
  "Eigenwallet":(("2026-12-20T18:00:00Z","2026-12-20T23:00:00Z"),),  # maker list down for maintenance
 }
-def source_offline(n,h):return any(_parse_hour(a)<=h<_parse_hour(b) for a,b in SOURCE_OFFLINE.get(n,()))
+OUTAGE_TABLE="xmr_source_outages";OUTAGE_JOIN_MINUTES=15  # reports closer together than this are one outage
+OUTAGE_NOTED={};OUTAGES={"at":0.0,"rows":None}
+async def note_source_outage(source,reason):
+ # Called about once a minute while a source is offline on its own side: RetoSwap's network reports a trading halt, or Eigenwallet's maker list can't be read
+ # by the node or by this server. Moves the end of the running outage forward, or starts a new one. Never raises, and never touches the price.
+ import time as _t
+ if not _sb_ready() or _t.monotonic()-OUTAGE_NOTED.get(source,-1e9)<45:return
+ OUTAGE_NOTED[source]=_t.monotonic();now=datetime.now(timezone.utc);url=s.supabase_url.rstrip("/")+"/rest/v1/"+OUTAGE_TABLE;at=_hour_iso(now.replace(microsecond=0))
+ async def save():
+  r=await C.patch(url,json={"last_seen_at":at},headers=_sb_headers({"Content-Type":"application/json","Prefer":"return=representation"}),params={"source":"eq."+source,"last_seen_at":"gte."+_hour_iso((now-timedelta(minutes=OUTAGE_JOIN_MINUTES)).replace(microsecond=0))})
+  r.raise_for_status()
+  if not r.json():
+   r=await C.post(url,json={"source":source,"started_at":_hour_iso(now.replace(second=0,microsecond=0)),"last_seen_at":at,"reason":reason},headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=ignore-duplicates,return=minimal"}));r.raise_for_status()
+ try:await asyncio.wait_for(save(),3)
+ except Exception as e:print("Source outage save failure:",exception_text(e)[:160])
+async def source_outages():
+ # Saved outages as {source: [(start, end)]}. Cached 60 s; empty until supabase/source-outages.sql has been run.
+ import time as _t
+ if OUTAGES["rows"] is None or _t.monotonic()-OUTAGES["at"]>60:
+  rows=[]
+  if _sb_ready():
+   try:
+    r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+OUTAGE_TABLE,headers=_sb_headers(),params={"select":"source,started_at,last_seen_at","order":"started_at.desc","limit":"1000"});r.raise_for_status();rows=r.json()
+   except Exception as e:print("Source outage read failure:",exception_text(e)[:160]);rows=OUTAGES["rows"] or []
+  OUTAGES.update(at=_t.monotonic(),rows=rows)
+ out={}
+ for x in OUTAGES["rows"]:
+  a,b=_parse_minute(x.get("started_at")),_parse_minute(x.get("last_seen_at"))
+  if a and b:out.setdefault(x.get("source"),[]).append((a,b+timedelta(minutes=1)))
+ return out
 SRC_COLORS={"Bisq":"#5b8def","Haveno":"#a47de0","BasicSwap":"#2fa89c","Eigenwallet":"#c8b46a"}
 STATUS_LIVE_HOURS=2
 STATUS_LIVE={"at":0.0,"data":None}
@@ -2877,7 +2915,7 @@ async def status_live(now=None):
    if (u or b) and (d["last"] is None or m>d["last"]):d["last"]=m
  STATUS_LIVE.update(at=_t.time(),data=out)
  return out
-def status_coverage(rows,live=None,now=None,notes=None):
+def status_coverage(rows,live=None,now=None,notes=None,outages=None):
  now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
  now_m=now.replace(second=0,microsecond=0);hour0=now_m.replace(minute=0)
  floor=datetime.fromisoformat(STATUS_FROM+"T00:00:00+00:00")
@@ -2905,12 +2943,20 @@ def status_coverage(rows,live=None,now=None,notes=None):
   if total<=0:return None,0
   got=sum(v for h,v in per[n].items() if a<=h<b)
   return round(min(100.0,100*got/total),1),total
+ # Minutes to leave out, per source and hour: time inside an outage of the source, up to the minutes that had no reading.
+ out_min={n:{} for n in SRC_NAMES}
+ for n in SRC_NAMES:
+  touched={}
+  for a,b in [(_parse_hour(a),_parse_hour(b)) for a,b in SOURCE_OFFLINE.get(n,())]+list((outages or {}).get(n,())):
+   a=max(a,floor);b=min(b,now_m);h=a.replace(minute=0)
+   while h<b:
+    x=max(a,h);y=min(b,h+timedelta(hours=1));touched.setdefault(h,set()).update(range(int((x-h).total_seconds()//60),int((y-h).total_seconds()//60)));h+=timedelta(hours=1)
+  for h,ms in touched.items():
+   m=int((min(h+timedelta(hours=1),now_m)-h).total_seconds()//60);out_min[n][h]=min(len(ms),max(0,m-per[n].get(h,0)))
  def linked(n,a,b):
   # (connected minutes, minutes the source was open) from a to b.
-  got=opn=0;h=max(a,floor)
-  while h<b:
-   g=per[n].get(h,0);m=int((min(h+timedelta(hours=1),b)-h).total_seconds()//60);g=min(g,m);got+=g;opn+=g if source_offline(n,h) else m;h+=timedelta(hours=1)
-  return got,opn
+  a=max(a,floor);total=max(0,int((b-a).total_seconds()//60));opn=total-sum(v for h,v in out_min[n].items() if a<=h<b)
+  return min(opn,sum(v for h,v in per[n].items() if a<=h<b)),opn
  pct=lambda got,opn:None if opn<=0 else int(1000*got/opn)/10  # rounded down, so 100 means every minute
  out={"from":STATUS_FROM,"windows":{},"connected":{},"days":[],"now":{},"as_of":_hour_iso(now_m)}
  tot=[linked(n,floor,now_m) for n in SRC_NAMES]
@@ -2964,7 +3010,7 @@ def status_payload(q,cov):
  note=cov.get("basicswap_note")
  if note and now.get("BasicSwap",{}).get("state")=="idle":now["BasicSwap"]["note"]="no_offers";now["BasicSwap"]["note_kind"]=note.get("kind") or "empty"
  # A halt the network announces shows as the source being offline while it lasts.
- for n in paused_sources():
+ for n in set(paused_sources())|set(cov.get("offline_now") or ()):
   if now.get(n,{}).get("state")=="idle":now[n]["offline"]=True
  return {"as_of":cov.get("as_of"),"from":cov.get("from"),"connected":cov.get("connected"),"windows":cov.get("windows"),"days":cov.get("days"),"now":now}
 async def _status_data():
@@ -2976,7 +3022,9 @@ async def _status_data():
  except Exception as e:print("Status live read failure:",exception_text(e)[:160]);live=None
  try:notes=await basicswap_note_minutes()
  except Exception as e:print("BasicSwap note minutes failure:",exception_text(e)[:160]);notes=None
- cov=status_coverage(rows,live,notes=notes)
+ outages=await source_outages()
+ cov=status_coverage(rows,live,notes=notes,outages=outages)
+ cov["offline_now"]=[n for n,x in outages.items() if any(datetime.now(timezone.utc)-b<=timedelta(minutes=5) for a,b in x)]
  try:cov["basicswap_note"]=await basicswap_note_latest()
  except Exception as e:print("BasicSwap note read failure:",exception_text(e)[:160])
  return q,cov
