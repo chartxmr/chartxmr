@@ -1651,10 +1651,10 @@ window.statusView=(function(){const host=document.getElementById('statusRows');i
   // A day the source was closed for at least half of is outlined. If it was also open for part of that day, the fill shows the share of that part this site was connected.
   const dayOf=(d,n)=>{const off=(d.offline||{})[n]||0,v=(d.connected||{})[n],open=d.minutes-off;return {off,open,v:v==null?0:v,shut:off>0&&off>=d.minutes/2,
     text:off&&open<=0?'Source offline':off?'Source offline '+(off<90?off+' min':Math.round(off/60)+' h')+', '+pct(v)+' connected':pct(v)+' connected'}};
-  function render(d){last=d;const c=d.connected||{},ds=(d.days||[]).slice(-30),now=d.now||{},f=new Date(d.from+'T00:00:00Z'),had=document.activeElement&&host.contains(document.activeElement)&&document.activeElement.dataset.src;
+  function render(d){last=d;const c=d.connected||{},ds=(d.days||[]).slice(-30),now=d.now||{},total=Math.max(1,Math.ceil(((Date.parse(d.as_of)||Date.now())-Date.parse(d.from+'T00:00:00Z'))/864e5)),had=document.activeElement&&host.contains(document.activeElement)&&document.activeElement.dataset.src;
     if(!ds.length||c.all==null){host.innerHTML='<p class="cn-cap">Status is not available right now.</p>';return}
     if(sel&&!ds.some(x=>x.day===sel.d))sel=null;
-    let h='<div class="cn-big">'+pct(c.all)+'</div><p class="cn-cap">Connected to sources since '+day(d.from)+', '+f.getUTCFullYear()+'</p>';
+    let h='<div class="cn-big">'+pct(c.all)+'</div><p class="cn-cap">Connected to sources over '+total+' day'+(total===1?'':'s')+'</p>';
     for(const n of ORDER){const x=now[n]||{},down=x.offline?'Source offline':x.state==='idle'?(x.note==='no_offers'?'Connected, not enough offers for a price':'Not connected right now'):'';
       h+='<section class="cn-src"><div class="cn-row"><b>'+SRCN(n)+'</b><b>'+pct(c[n])+'</b></div>'+(down?'<div class="cn-sub">'+down+'</div>':'')
         +'<div class="cn-days" role="slider" tabindex="0" data-src="'+n+'" aria-label="'+SRCN(n)+' by day" aria-valuemin="0" aria-valuemax="'+(ds.length-1)+'">'
