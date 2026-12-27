@@ -33,15 +33,13 @@
 <tr><td><code>updated_at</code></td><td>Time of the newest reading used in the price (UTC), or <code>null</code></td></tr>
 <tr><td><code>logo</code></td><td>Address of the ChartXMR logo (PNG, transparent background), for use with the credit</td></tr>
 </tbody></table>
-<p>A price always comes from at least two sources that agree within about 5%. Otherwise, or when there is no current reading, it is <code>null</code>, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. Without <code>accept_terms=yes</code> the response is an error and contains no price. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
+<p>A price always comes from at least two sources that agree within about 5%. Otherwise, or when the newest reading is more than 10 minutes old, it is <code>null</code>, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
 <pre class="w" id="live" aria-live="polite" hidden><code></code></pre>
 
 <h3>How often it updates</h3>
 <ul>
 <li>Most sources are read at least every 30 seconds, and BasicSwap about once a minute.</li>
-<li>The API refreshes about every 30 seconds, so a price is usually less than a minute old. <code>updated_at</code> gives the exact time.</li>
-<li>The embedded chart updates its price and current bar about every 30 seconds.</li>
-<li>When the newest reading is more than 10 minutes old, the price is <code>null</code>.</li>
+<li>The API and the embedded chart refresh about every 30 seconds, so a price is usually less than a minute old.</li>
 <li>Fields may be added to version 1, so ignore any you do not recognize. A change that would break it is planned for a new address.</li>
 </ul>
 <h3>JavaScript</h3>
@@ -83,7 +81,6 @@ print(p["usd"], p["updated_at"])</code></pre>
 <h2>What the price isn't</h2>
 <ul>
 <li>A price anyone has agreed to trade at. Your users may get a different one.</li>
-<li>A price to execute or settle a trade, swap, loan, contract or payment.</li>
 <li>Hard to move. These markets are small, and a few offers can change it. The fewer the <code>sources</code>, the less reliable it is.</li>
 <li>Guaranteed. It can be wrong or late, sources can drop out, and at times there may be no price.</li>
 </ul>
@@ -91,10 +88,10 @@ print(p["usd"], p["updated_at"])</code></pre>
 <h2>Main rules</h2>
 <ul>
 <li>Credit "Price by ChartXMR" next to the price, linked to www.chartxmr.com. The embedded chart already includes this.</li>
-<li>You may show the ChartXMR logo with the credit. It is optional. Don't alter it, and serve your own copy so your users' browsers do not request it from this site.</li>
+<li>The ChartXMR logo is optional. Don't alter it, and serve your own copy so your users' browsers do not request it from this site.</li>
 <li>Tell your users it is a reference price, not a quote.</li>
 <li>Don't show it as current when <code>updated_at</code> is more than 10 minutes old.</li>
-<li>Don't use it to set or settle a trade, swap or payment, or on a deceptive or unlawful site.</li>
+<li>Don't use it to execute, set or settle a trade, swap, loan, contract or payment, or on a deceptive or unlawful site.</li>
 <li>Showing a balance in dollars is fine. So is converting an amount a person types, if they confirm the final amount before it is sent.</li>
 </ul>
 <p>The <a href="/api-terms">API Terms</a> have the full rules.</p>
