@@ -1043,7 +1043,7 @@ const BAR_COLOR='#ececec';
 // Moving averages: the plain average of the last n closing prices, counted in bars of the time frame on screen. Visitors choose the lengths, and each
 // time frame keeps its own list. Lengths entered together share one color. Nothing is drawn until n bars exist.
 const MA_COLORS=['#3f94e8','#c4971c','#cf5ca8','#2aa876','#8f7fe8'],MA_MAX=MA_COLORS.length,MA_LINES=8,MA_LONGEST=1000;
-// "200" or "48, 50, 52": whole numbers from 2 to 1000, sorted, without repeats. null when it isn't that.
+// One or more whole numbers from 2 to 1000, sorted, without repeats. null when it isn't that.
 function parseLengths(text,most=8,longest=1000){const w=String(text).split(/[^0-9]+/).filter(Boolean);if(!w.length||w.length>most||/[a-z\-]/i.test(text))return null;const n=[...new Set(w.map(Number))].sort((a,b)=>a-b);return n.every(v=>v>=2&&v<=longest)?n:null}
 let ma=(()=>{const out={D:[],W:[],M:[],Q:[],Y:[]};try{const v=JSON.parse(localStorage.getItem('xmr_ma')||'null');for(const k in out)if(v&&Array.isArray(v[k]))for(const e of v[k]){const n=e&&Array.isArray(e.n)?parseLengths(e.n.join(',')):null;if(n&&e.c>=0&&e.c<MA_MAX&&out[k].length<MA_MAX&&!out[k].some(x=>x.c===e.c))out[k].push({n,c:e.c|0})}}catch(e){}return out})();
 const maNow=()=>ma[tf]||[],maName=e=>e.n.length>1?e.n[0]+'–'+e.n[e.n.length-1]:String(e.n[0]);
@@ -1649,8 +1649,7 @@ for(const ev of ['keydown','keyup'])window.addEventListener(ev,e=>{const h=!!(e.
 window.addEventListener('blur',()=>{ctrlHeld=false;markDirty()});
 // Moving averages page of the menu. Tapping the readout on the chart opens it too.
 $('maLabel').addEventListener('click',()=>{if(window.__maToggle)window.__maToggle()});
-const MA_TF={D:'1D',W:'1W',M:'1M',Q:'3M',Y:'1Y'};
-function maHint(text){const h=$('maHint');h.textContent=text||'For the '+MA_TF[tf]+' chart. To add several, put a comma or period between them: 48,\u00a050,\u00a052';h.classList.toggle('bad',!!text)}
+function maHint(text){const h=$('maHint');h.textContent=text||'Separate several with a comma or period.';h.classList.toggle('bad',!!text)}
 function syncMa(){const list=maNow(),n=aggregate().length;$('maOpen').querySelector('em').textContent=list.length||'';
   $('maList').innerHTML=list.map((e,i)=>'<div class="marow"><i class="mak" style="background:'+MA_COLORS[e.c]+'" aria-hidden="true"></i><span>'+e.n.join(', ')+(n&&e.n[e.n.length-1]>n?'<small>needs '+e.n[e.n.length-1]+' bars, chart has '+n+'</small>':'')+'</span><button type="button" data-i="'+i+'" aria-label="Remove '+e.n.join(', ')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="m7 7 10 10"/></svg></button></div>').join('');
   $('maForm').hidden=list.length>=MA_MAX;maHint();maReadout();try{series&&series.applyOptions({color:BAR_COLOR})}catch(e){}}
