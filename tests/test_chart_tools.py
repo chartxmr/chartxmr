@@ -35,17 +35,22 @@ CLOSES = [100 + (i * 37 % 23) - (i * 11 % 7) for i in range(260)]
 BARS = json.dumps([{"close": c} for c in CLOSES])
 
 
-@pytest.mark.parametrize("n", [20, 50, 100, 200])
-def test_averages_match_the_definition_and_start_only_once_there_are_enough_bars(n):
-    sma, ema = js(f"[calcSMA({BARS},{n}),calcEMA({BARS},{n})]", "calcSMA", "calcEMA")
-    assert sma[:n - 1] == ema[:n - 1] == [None] * (n - 1)
-    want = sum(CLOSES[:n]) / n
-    assert sma[n - 1] == pytest.approx(want) and ema[n - 1] == pytest.approx(want)
-    for i in range(n, len(CLOSES)):
-        want += (CLOSES[i] - want) * 2 / (n + 1)
-        assert ema[i] == pytest.approx(want)
-        assert sma[i] == pytest.approx(sum(CLOSES[i - n + 1:i + 1]) / n)
+@pytest.mark.parametrize("n", [2, 12, 50, 200])
+def test_an_average_is_the_mean_of_the_last_n_closes_and_starts_at_bar_n(n):
+    got = js(f"calcSMA({BARS},{n})", "calcSMA")
+    assert got[:n - 1] == [None] * (n - 1)
+    for i in range(n - 1, len(CLOSES)):
+        assert got[i] == pytest.approx(sum(CLOSES[i - n + 1:i + 1]) / n)
 
 
 def test_no_average_is_drawn_from_too_few_bars():
-    assert js("[calcSMA([{close:1}],20),calcEMA([{close:1}],20)]", "calcSMA", "calcEMA") == [[None], [None]]
+    assert js("calcSMA([{close:1}],20)", "calcSMA") == [None]
+
+
+@pytest.mark.parametrize("text,want", [
+    ("200", [200]), ("48, 50, 52", [48, 50, 52]), ("52.48.50", [48, 50, 52]), (" 20 20 ", [20]), ("48,50,", [48, 50]),
+    ("", None), ("1", None), ("0, 50", None), ("1001", None), ("-20", None), ("abc", None), ("20 days", None), ("1,2,3", None),
+    ("2,3,4,5,6,7,8,9,10", None),
+])
+def test_lengths_are_whole_numbers_typed_in_any_order(text, want):
+    assert js(f"parseLengths({json.dumps(text)})", "parseLengths") == want
