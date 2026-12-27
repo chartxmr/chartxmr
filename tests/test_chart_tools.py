@@ -54,3 +54,10 @@ def test_no_average_is_drawn_from_too_few_bars():
 ])
 def test_lengths_are_whole_numbers_typed_in_any_order(text, want):
     assert js(f"parseLengths({json.dumps(text)})", "parseLengths") == want
+
+
+@pytest.mark.parametrize("lengths,want", [
+    ([200], [[200]]), ([40, 42, 44, 46], [[40, 42, 44, 46]]), ([10, 30, 90], [[10], [30], [90]]), ([10, 12, 100, 110], [[10, 12], [100, 110]]),
+])
+def test_only_lengths_close_to_each_other_share_a_color(lengths, want):
+    assert js(f"groupLengths({lengths})", "groupLengths") == want

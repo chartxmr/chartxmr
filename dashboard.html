@@ -1045,6 +1045,8 @@ const BAR_COLOR='#ececec';
 const MA_COLORS=['#3f94e8','#c4971c','#cf5ca8','#2aa876','#8f7fe8'],MA_MAX=MA_COLORS.length,MA_LINES=8,MA_LONGEST=1000;
 // One or more whole numbers from 2 to 1000, sorted, without repeats. null when it isn't that.
 function parseLengths(text,most=8,longest=1000){const w=String(text).split(/[^0-9]+/).filter(Boolean);if(!w.length||w.length>most||/[a-z\-]/i.test(text))return null;const n=[...new Set(w.map(Number))].sort((a,b)=>a-b);return n.every(v=>v>=2&&v<=longest)?n:null}
+// Lengths typed together stay one group, in one color, while they are close to each other. Where the next is half as long again or more, a new group starts.
+function groupLengths(n){const out=[];n.forEach((v,i)=>{if(i&&v<n[i-1]*1.5)out[out.length-1].push(v);else out.push([v])});return out}
 let ma=(()=>{const out={D:[],W:[],M:[],Q:[],Y:[]};try{const v=JSON.parse(localStorage.getItem('xmr_ma')||'null');for(const k in out)if(v&&Array.isArray(v[k]))for(const e of v[k]){const n=e&&Array.isArray(e.n)?parseLengths(e.n.join(',')):null;if(n&&e.c>=0&&e.c<MA_MAX&&out[k].length<MA_MAX&&!out[k].some(x=>x.c===e.c))out[k].push({n,c:e.c|0})}}catch(e){}return out})();
 const maNow=()=>ma[tf]||[],maName=e=>e.n.length>1?e.n[0]+'–'+e.n[e.n.length-1]:String(e.n[0]);
 function calcSMA(bars,N){const n=bars.length,out=new Array(n).fill(null);let sum=0;for(let i=0;i<n;i++){sum+=+bars[i].close;if(i>=N)sum-=+bars[i-N].close;if(i>=N-1)out[i]=sum/N}return out}
@@ -1061,7 +1063,7 @@ function drawAverages(c,hr,vr,d,toY){const list=maNow();if(!list.length)return;c
   c.restore()}
 // The averages at the bar under the pointer, or at the latest bar. "—" where there are too few bars.
 let maTime=null;
-function maReadout(t=maTime){maTime=t;const el=$('maLabel');if(!el)return;const d=aggregate(),list=maNow(),show=list.length>0&&d.length>0;el.hidden=!show;
+function maReadout(t=maTime){maTime=t;const el=$('maLabel');if(!el)return;const d=aggregate(),list=maNow(),show=list.length>0&&d.length>0;el.hidden=!show;$('maOpen').querySelector('em').textContent=list.length||'';
   if(show){let i=t==null?undefined:maLines().at.get(t);if(i==null)i=d.length-1;const f=v=>v==null?'—':unit==='btc'?v.toFixed(6):fmtCur(v);
     el.innerHTML='<em>MA</em>'+list.map(e=>{const a=maLine(e.n[0])[i],b=maLine(e.n[e.n.length-1])[i];return '<span><i style="background:'+MA_COLORS[e.c]+'"></i><b>'+maName(e)+'</b> '+esc(e.n.length>1&&(a!=null||b!=null)?f(a)+' – '+f(b):f(a))+'</span>'}).join('');
     let ps=0;try{ps=chart.priceScale('right').width()||0}catch(e){}el.style.maxWidth='calc(100% - '+(ps+16)+'px)';const pb=$('priceBtn');el.style.top=(pb.offsetTop+pb.offsetHeight+4)+'px'}
@@ -1650,7 +1652,7 @@ window.addEventListener('blur',()=>{ctrlHeld=false;markDirty()});
 // Moving averages page of the menu. Tapping the readout on the chart opens it too.
 $('maLabel').addEventListener('click',()=>{if(window.__maToggle)window.__maToggle()});
 function maHint(text){const h=$('maHint');h.textContent=text||'';h.hidden=!text}
-function syncMa(){const list=maNow(),n=aggregate().length;$('maOpen').querySelector('em').textContent=list.length||'';
+function syncMa(){const list=maNow(),n=aggregate().length;
   $('maList').innerHTML=list.map((e,i)=>'<div class="marow"><i class="mak" style="background:'+MA_COLORS[e.c]+'" aria-hidden="true"></i><span>'+e.n.join(', ')+(n&&e.n[e.n.length-1]>n?'<small>needs '+e.n[e.n.length-1]+' bars, chart has '+n+'</small>':'')+'</span><button type="button" data-i="'+i+'" aria-label="Remove '+e.n.join(', ')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="m7 7 10 10"/></svg></button></div>').join('');
   $('maForm').hidden=list.length>=MA_MAX;maHint();maReadout();try{series&&series.applyOptions({color:BAR_COLOR})}catch(e){}}
 function maChanged(){try{localStorage.setItem('xmr_ma',JSON.stringify(ma))}catch(e){}syncMa()}
@@ -1659,8 +1661,11 @@ $('maList').addEventListener('click',e=>{const b=e.target.closest('button[data-i
 $('maInput').addEventListener('input',e=>{const x=$('maInput');if(e.inputType==='insertText'&&/^[.,; ]$/.test(e.data||'')&&x.selectionStart===x.value.length)x.value=x.value.replace(/[.,; ]+$/,x.value.trim().length>1?', ':'');if(!$('maHint').hidden)maHint()});
 $('maForm').addEventListener('submit',e=>{e.preventDefault();const x=$('maInput'),n=parseLengths(x.value,MA_LINES,MA_LONGEST),list=ma[tf];
   if(!n)return maHint('Enter whole numbers from 2 to '+MA_LONGEST+', up to '+MA_LINES+' at a time.');
-  if(list.some(q=>q.n.join()===n.join()))return maHint('That one is already on the chart.');
-  list.push({n,c:MA_COLORS.findIndex((_,c)=>!list.some(q=>q.c===c))});x.value='';if(matchMedia('(hover:none)').matches)x.blur();maChanged()});
+  const add=groupLengths(n).filter(g=>!list.some(q=>q.n.join()===g.join()));
+  if(!add.length)return maHint('Already on the chart.');
+  if(list.length+add.length>MA_MAX)return maHint('A chart holds up to '+MA_MAX+' colors. Remove one first.');
+  for(const g of add)list.push({n:g,c:MA_COLORS.findIndex((_,c)=>!list.some(q=>q.c===c))});
+  x.value='';if(matchMedia('(hover:none)').matches)x.blur();maChanged()});
 window.addEventListener('resize',()=>maReadout());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>maReadout());
 
 $('drawDelete').addEventListener('click',deleteSelected);
