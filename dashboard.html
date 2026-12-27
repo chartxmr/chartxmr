@@ -1059,7 +1059,7 @@ function drawAverages(c,hr,vr,d,toY){const list=maNow();if(!list.length)return;c
   const from=Math.max(0,i0-1),to=Math.min(aggregate().length-1,i0+(z-a)),pts=v=>{const o=[];for(let i=from;i<=to;i++)if(v[i]!=null){const y=toY(v[i]);if(y!=null)o.push([(x0+(i-i0)*sp)*hr,y*vr])}return o};
   c.save();c.lineJoin='round';c.lineCap='round';
   for(const e of list){const L=e.n.map(n=>pts(maLine(n)));c.strokeStyle=MA_COLORS[e.c];
-    c.globalAlpha=L.length>1?.85:1;c.lineWidth=(L.length>1?1.1:1.5)*hr;for(const o of L){if(o.length<2)continue;c.beginPath();o.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}}
+    c.globalAlpha=L.length>1?.85:1;c.lineWidth=(L.length>1?2.2:3)*hr;for(const o of L){if(o.length<2)continue;c.beginPath();o.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}}
   c.restore()}
 // The averages at the bar under the pointer, or at the latest bar. "—" where there are too few bars.
 let maTime=null;
