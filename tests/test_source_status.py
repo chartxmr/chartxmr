@@ -97,4 +97,4 @@ def test_the_footer_opens_status():
 
 def test_only_a_day_the_source_was_closed_throughout_is_drawn_empty():
     page = open("dashboard.html", encoding="utf-8").read()
-    assert "q.shut&&q.open<=0?'<i class=\"off\"></i>'" in page
+    assert "shut:off>0&&open<=0," in page and "q.shut?'<i class=\"off\"></i>':'<i><u style" in page
