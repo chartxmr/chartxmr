@@ -1293,7 +1293,7 @@ function renderInfo(q){
 <li>A source may be excluded for a period, for example when this site loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price and the candles saved at that time then use the remaining sources.</li>
 <li>With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one counts. A single source counts only within 10% of that price. Otherwise no price is shown until a second source returns.</li>
 <li>Market depth shows the offers behind the price, by how far they are from it.</li>
-<li>Other decentralized markets are welcome. THORChain joins once its pool qualifies, and Serai is planned. Anyone can <a href="https://github.com/chartxmr/chartxmr/blob/main/CONTRIBUTING.md#suggesting-a-source" rel="noopener" target="_blank">suggest a source</a>. Each one is checked before it is added.</li>
+<li>Other decentralized markets are welcome. THORChain joins once its pool qualifies, and Serai is planned. Anyone can <a href="https://github.com/chartxmr/chartxmr/blob/main/CONTRIBUTING.md#suggesting-a-source" rel="noopener" target="_blank">suggest a source</a>. Its price data is checked before it is added.</li>
 </ul>
 <h3>More detail</h3>
 <div class="more">
@@ -1302,7 +1302,7 @@ function renderInfo(q){
 <details data-k="disc"><summary>Reference only: full notice</summary><p class="fine">Reference only. Do not trade from this price. It is an estimate from other people's open offers, may be wrong or delayed, and nobody has agreed to trade at it. A source may be excluded at any time, which changes the price and can affect the chart's bars. This is an independent service on limited infrastructure without redundancy, so delays, gaps, outages and errors can happen. This site is not an exchange or swap service: you can't trade here, and it does not buy, sell or hold anything or give financial advice. Always check the venue before trading.</p></details>
 </div>
 <p class="fine">Contact: <a href="https://x.com/chartxmr" rel="noopener" target="_blank">@chartxmr on X</a></p><p class="fine disc"><b>Reference only.</b> Not a price you can trade at, and nothing can be bought or sold here.</p>
-<p class="fine">For how each source works, see its own site: <a href="https://basicswapdex.com/docs/user-guides" rel="noopener noreferrer" target="_blank">BasicSwap</a>, <a href="https://bisq.network/getting-started/" rel="noopener noreferrer" target="_blank">Bisq</a>, <a href="https://docs.eigenwallet.org/getting_started/first_swap" rel="noopener noreferrer" target="_blank">Eigenwallet</a>, <a href="https://retoswap.com/" rel="noopener noreferrer" target="_blank">RetoSwap</a>. These are outside sites that ChartXMR does not control, and any site can change without notice. Not affiliated with any source listed.</p>
+<p class="fine">To learn how a source works, see its own site: <a href="https://basicswapdex.com/docs/user-guides" rel="noopener noreferrer" target="_blank">BasicSwap</a>, <a href="https://bisq.network/getting-started/" rel="noopener noreferrer" target="_blank">Bisq</a>, <a href="https://docs.eigenwallet.org/getting_started/first_swap" rel="noopener noreferrer" target="_blank">Eigenwallet</a>, <a href="https://retoswap.com/" rel="noopener noreferrer" target="_blank">RetoSwap</a>. These are outside sites that ChartXMR does not control, and any site can change without notice. Not affiliated with any source listed.</p>
 <p class="fine">Charts by <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView Lightweight Charts™</a>.</p>
 <p class="links"><a href="/developers">API and embed</a><a href="/lite">No-JS view</a>${onionUrl?`<a href="${esc(onionUrl)}/" rel="noopener">.onion mirror</a>`:""}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a></p>
 `;
@@ -1398,11 +1398,16 @@ document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest
 // A source in the menu shows how old its reading is only when that is over 3 minutes. The Status panel always lists the times.
 function srcAges(){const t=window.__readAt||{},m=$("srcMenu");if(m)m.querySelectorAll(".srow[data-src]").forEach(r=>{const el=r.querySelector(".sage"),s=t[r.dataset.src]!=null&&NOW()-t[r.dataset.src]>180000?ago(t[r.dataset.src]):"";if(el&&el.textContent!==s)el.textContent=s})}
 setInterval(()=>{if(!document.hidden)srcAges()},1000);
-// Each source's own site.
+// The sources' own sites.
 const SRC_SITE={BasicSwap:"https://basicswapdex.com/docs/user-guides",Bisq:"https://bisq.network/getting-started/",Eigenwallet:"https://docs.eigenwallet.org/getting_started/first_swap",Haveno:"https://retoswap.com/"};
-const SRC_OUT='<svg class="sgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7h9v9"/><path d="M17 7 7 17"/></svg>';
+const SRC_OUT='<svg class="sgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Opens its site in a new tab"><path d="M8 7h9v9"/><path d="M17 7 7 17"/></svg>';
 const srcRow=(n,cls,attrs,inner)=>SRC_SITE[n]?`<a class="srow${cls}" href="${SRC_SITE[n]}" target="_blank" rel="noopener noreferrer"${attrs}>${inner}${SRC_OUT}</a>`:`<div class="srow${cls}"${attrs}>${inner}<i class="sgo"></i></div>`;
+// A refresh waits while a finger is on the menu, so the row being tapped isn't replaced under it.
+let srcHold=0,srcNext=null;
+$("srcMenu")?.addEventListener("pointerdown",()=>{srcHold=Date.now()+5000});
+["pointerup","pointercancel"].forEach(t=>addEventListener(t,()=>{if(srcHold)setTimeout(()=>{srcHold=0;const q=srcNext;srcNext=null;if(q)renderSrcMenu(q)},400)},true));
 function renderSrcMenu(q){
+  if(Date.now()<srcHold){srcNext=q;return}
   // The source list under the price.
   const m=$("srcMenu"),pb=$("priceBtn");if(!m)return;
   const b=(q&&q.benchmark)||{};
