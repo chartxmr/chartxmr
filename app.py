@@ -2535,7 +2535,7 @@ async def manifest():
     { "src": "/icon-512.png?v=12", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-maskable-512.png?v=12", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
-}""",media_type="application/manifest+json")
+}""",media_type="application/manifest+json",headers={"Cache-Control":"public, max-age=86400"+CDN_DAY})
 @app.get("/",response_class=HTMLResponse)
 async def dashboard():
  html,csp=built_page("/",lambda:Path(__file__).with_name("dashboard.html").read_text().replace("__POLICY_VERSION__",policy_version()).replace("__TERMS_DATE__",terms_date()))
@@ -3066,7 +3066,7 @@ def _page(name):
 @app.get("/robots.txt",include_in_schema=False)
 async def robots():
  body="User-agent: *\nAllow: /\nDisallow: /quotes\nDisallow: /candles\nDisallow: /history\nDisallow: /sources/\nDisallow: /pool/\nDisallow: /api/\n"
- return Response(content=body,media_type="text/plain",headers={"Cache-Control":"public, max-age=86400"})
+ return Response(content=body,media_type="text/plain",headers={"Cache-Control":"public, max-age=86400"+CDN_DAY})
 @app.get("/methodology",response_class=HTMLResponse)
 @app.get("/about",response_class=HTMLResponse)
 async def methodology():return RedirectResponse("/",status_code=301)

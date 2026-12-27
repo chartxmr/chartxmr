@@ -170,3 +170,13 @@ def test_a_page_header_change_does_not_ask_visitors_to_agree_again(monkeypatch, 
 
     assert version("one", "a") == version("two", "a") != version("two", "b")
     monkeypatch.setattr(app, "_POLICY_VER", None)
+
+
+def test_small_fixed_files_are_kept_by_the_host():
+    from fastapi.testclient import TestClient
+    import app
+    c = TestClient(app.app)
+    for path, kind in (("/manifest.webmanifest", "application/manifest+json"), ("/robots.txt", "text/plain")):
+        r = c.get(path)
+        assert r.status_code == 200 and r.headers["content-type"].startswith(kind)
+        assert "s-maxage=86400" in r.headers["cache-control"], path
