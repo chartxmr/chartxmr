@@ -874,14 +874,20 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 // with no gaps, the way a continuous market actually trades.
 const BAR_COLOR='#ececec';
 // Moving averages: the plain average of the last n closing prices, counted in bars of the time frame on screen. Visitors choose the lengths, and each
-// time frame keeps its own list. Lengths entered together share one color. Nothing is drawn until n bars exist.
-const MA_COLORS=['#3f94e8','#c4971c','#cf5ca8','#2aa876','#8f7fe8'],MA_MAX=MA_COLORS.length,MA_LINES=8,MA_LONGEST=1000;
+// time frame keeps its own list. All of them are blue: the shortest on the chart is the lightest, the longest the darkest. Nothing is drawn until n bars
+// exist.
+const MA_BLUES=[[142,204,255],[64,146,238],[38,98,206]],MA_MAX=5,MA_LINES=8,MA_LONGEST=1000;
+// The blue of the i-th shortest of n lengths. One alone gets the middle blue.
+function maBlue(i,n){const t=n>1?i/(n-1)*2:1,k=Math.min(1,Math.floor(t)),a=MA_BLUES[k],b=MA_BLUES[k+1];return 'rgb('+a.map((v,j)=>Math.round(v+(b[j]-v)*(t-k))).join(',')+')'}
 // One or more whole numbers from 2 to 1000, sorted, without repeats. null when it isn't that.
 function parseLengths(text,most=8,longest=1000){const w=String(text).split(/[^0-9]+/).filter(Boolean);if(!w.length||w.length>most||/[a-z\-]/i.test(text))return null;const n=[...new Set(w.map(Number))].sort((a,b)=>a-b);return n.every(v=>v>=2&&v<=longest)?n:null}
-// Lengths typed together stay one group, in one color, while they are close to each other. Where the next is half as long again or more, a new group starts.
+// Lengths typed together stay one entry while they are close to each other. Where the next is half as long again or more, a new group starts.
 function groupLengths(n){const out=[];n.forEach((v,i)=>{if(i&&v<n[i-1]*1.5)out[out.length-1].push(v);else out.push([v])});return out}
-let ma=(()=>{const out={D:[],W:[],M:[],Q:[],Y:[]};try{const v=JSON.parse(localStorage.getItem('xmr_ma')||'null');for(const k in out)if(v&&Array.isArray(v[k]))for(const e of v[k]){const n=e&&Array.isArray(e.n)?parseLengths(e.n.join(',')):null;if(n&&e.c>=0&&e.c<MA_MAX&&out[k].length<MA_MAX&&!out[k].some(x=>x.c===e.c))out[k].push({n,c:e.c|0})}}catch(e){}return out})();
+function maOrder(a,b){return a.n[0]-b.n[0]||a.n[a.n.length-1]-b.n[b.n.length-1]}
+let ma=(()=>{const out={D:[],W:[],M:[],Q:[],Y:[]};try{const v=JSON.parse(localStorage.getItem('xmr_ma')||'null');for(const k in out)if(v&&Array.isArray(v[k]))for(const e of v[k]){const n=e&&Array.isArray(e.n)?parseLengths(e.n.join(',')):null;if(n&&out[k].length<MA_MAX&&!out[k].some(x=>x.n.join()===n.join()))out[k].push({n})}}catch(e){}for(const k in out)out[k].sort(maOrder);return out})();
 const maNow=()=>ma[tf]||[],maName=e=>e.n.length>1?e.n[0]+'–'+e.n[e.n.length-1]:String(e.n[0]);
+function maColor(n){const all=[...new Set(maNow().flatMap(e=>e.n))].sort((a,b)=>a-b);return maBlue(Math.max(0,all.indexOf(n)),all.length)}
+const maSwatch=e=>e.n.length>1?'linear-gradient(90deg,'+maColor(e.n[0])+','+maColor(e.n[e.n.length-1])+')':maColor(e.n[0]);
 function calcSMA(bars,N){const n=bars.length,out=new Array(n).fill(null);let sum=0;for(let i=0;i<n;i++){sum+=+bars[i].close;if(i>=N)sum-=+bars[i-N].close;if(i>=N-1)out[i]=sum/N}return out}
 let maFor=null,maVals=null;
 function maLines(){const d=aggregate();if(maFor!==d){maFor=d;maVals={at:new Map(d.map((b,i)=>[b.time,i]))}}return maVals}
@@ -891,14 +897,15 @@ function drawAverages(c,hr,vr,d,toY){const list=maNow();if(!list.length)return;c
   const i0=b0.time,x0=b0.x;if(!(i0<aggregate().length))return;
   const from=Math.max(0,i0-1),to=Math.min(aggregate().length-1,i0+(z-a)),pts=v=>{const o=[];for(let i=from;i<=to;i++)if(v[i]!=null){const y=toY(v[i]);if(y!=null)o.push([(x0+(i-i0)*sp)*hr,y*vr])}return o};
   c.save();c.lineJoin='round';c.lineCap='round';
-  for(const e of list){const L=e.n.map(n=>pts(maLine(n)));c.strokeStyle=MA_COLORS[e.c];
-    c.globalAlpha=L.length>1?.85:1;c.lineWidth=(L.length>1?2.2:3)*hr;for(const o of L){if(o.length<2)continue;c.beginPath();o.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}}
+  // The longest is drawn first, so where lines meet the shorter, lighter one is on top.
+  const all=[];for(const e of list)for(const n of e.n)if(!all.some(x=>x.n===n))all.push({n,w:e.n.length>1?2.2:3});
+  for(const l of all.sort((a,b)=>b.n-a.n)){const o=pts(maLine(l.n));if(o.length>1){c.strokeStyle=maColor(l.n);c.lineWidth=l.w*hr;c.beginPath();o.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}}
   c.restore()}
 // The averages at the bar under the pointer, or at the latest bar. "—" where there are too few bars.
 let maTime=null;
 function maReadout(t=maTime){maTime=t;const el=$('maLabel');if(!el)return;if(drawings.some(isFib))markDirty();const d=aggregate(),list=maNow(),show=list.length>0&&d.length>0;el.hidden=!show;$('maOpen').querySelector('em').textContent=list.length||'';
   if(show){let i=t==null?undefined:maLines().at.get(t);if(i==null)i=d.length-1;const f=v=>v==null?'—':unit==='btc'?v.toFixed(6):fmtCur(v);
-    el.innerHTML='<em>MA</em>'+list.map(e=>{const a=maLine(e.n[0])[i],b=maLine(e.n[e.n.length-1])[i];return '<span><i style="background:'+MA_COLORS[e.c]+'"></i><b>'+maName(e)+'</b> '+esc(e.n.length>1&&(a!=null||b!=null)?f(a)+' – '+f(b):f(a))+'</span>'}).join('');
+    el.innerHTML='<em>MA</em>'+list.map(e=>{const a=maLine(e.n[0])[i],b=maLine(e.n[e.n.length-1])[i];return '<span><i style="background:'+maSwatch(e)+'"></i><b>'+maName(e)+'</b> '+esc(e.n.length>1&&(a!=null||b!=null)?f(a)+' – '+f(b):f(a))+'</span>'}).join('');
     let ps=0;try{ps=chart.priceScale('right').width()||0}catch(e){}el.style.maxWidth='calc(100% - '+(ps+16)+'px)';const pb=$('priceBtn');el.style.top=(pb.offsetTop+pb.offsetHeight+4)+'px'}
   // On narrow screens the bar's own readout sits in the same corner, so it moves below this one.
   if(ohlcLabel)ohlcLabel.style.top=show&&getComputedStyle(ohlcLabel).position==='absolute'?'calc(100% + '+(el.offsetTop+el.offsetHeight+4)+'px)':''}
@@ -1489,7 +1496,7 @@ window.addEventListener('blur',()=>{ctrlHeld=false;markDirty()});
 $('maLabel').addEventListener('click',()=>{if(window.__maToggle)window.__maToggle()});
 function maHint(text){const h=$('maHint');h.textContent=text||'';h.hidden=!text}
 function syncMa(){const list=maNow(),n=aggregate().length;
-  $('maList').innerHTML=list.map((e,i)=>'<div class="marow"><i class="mak" style="background:'+MA_COLORS[e.c]+'" aria-hidden="true"></i><span>'+e.n.join(', ')+(n&&e.n[e.n.length-1]>n?'<small>needs '+e.n[e.n.length-1]+' bars, chart has '+n+'</small>':'')+'</span><button type="button" data-i="'+i+'" aria-label="Remove '+e.n.join(', ')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="m7 7 10 10"/></svg></button></div>').join('');
+  $('maList').innerHTML=list.map((e,i)=>'<div class="marow"><i class="mak" style="background:'+maSwatch(e)+'" aria-hidden="true"></i><span>'+e.n.join(', ')+(n&&e.n[e.n.length-1]>n?'<small>needs '+e.n[e.n.length-1]+' bars, chart has '+n+'</small>':'')+'</span><button type="button" data-i="'+i+'" aria-label="Remove '+e.n.join(', ')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="m7 7 10 10"/></svg></button></div>').join('');
   $('maForm').hidden=list.length>=MA_MAX;maHint();maReadout();try{series&&series.applyOptions({color:BAR_COLOR})}catch(e){}}
 function maChanged(){try{localStorage.setItem('xmr_ma',JSON.stringify(ma))}catch(e){}syncMa()}
 $('maList').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;ma[tf].splice(+b.dataset.i,1);maChanged()});
@@ -1499,8 +1506,8 @@ $('maForm').addEventListener('submit',e=>{e.preventDefault();const x=$('maInput'
   if(!n)return maHint('Enter whole numbers from 2 to '+MA_LONGEST+', up to '+MA_LINES+' at a time.');
   const add=groupLengths(n).filter(g=>!list.some(q=>q.n.join()===g.join()));
   if(!add.length)return maHint('Already on the chart.');
-  if(list.length+add.length>MA_MAX)return maHint('A chart holds up to '+MA_MAX+' colors. Remove one first.');
-  for(const g of add)list.push({n:g,c:MA_COLORS.findIndex((_,c)=>!list.some(q=>q.c===c))});
+  if(list.length+add.length>MA_MAX)return maHint('A chart holds up to '+MA_MAX+' entries. Remove one first.');
+  for(const g of add)list.push({n:g});list.sort(maOrder);
   x.value='';if(matchMedia('(hover:none)').matches)x.blur();maChanged()});
 window.addEventListener('resize',()=>maReadout());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>maReadout());
 
@@ -1790,7 +1797,7 @@ setInterval(pc,1500);
     try{
       if(typeof chart==='undefined'||!chart||!chart.takeScreenshot)return;
       var shot=chart.takeScreenshot(),dpr=shot.width/Math.max(1,$('chart').clientWidth||shot.width);
-      var pad=Math.round(20*dpr),key=maNow().length?[['MA','']].concat(maNow().map(function(e){return[maName(e),MA_COLORS[e.c]]})):[],head=Math.round((key.length?112:92)*dpr),foot=Math.round(46*dpr);
+      var pad=Math.round(20*dpr),key=maNow().length?[['MA','']].concat(maNow().map(function(e){return[maName(e),maColor(e.n[0]),maColor(e.n[e.n.length-1])]})):[],head=Math.round((key.length?112:92)*dpr),foot=Math.round(46*dpr);
       var c=document.createElement('canvas');c.width=shot.width+pad*2;c.height=shot.height+head+foot;
       var x=c.getContext('2d');x.fillStyle='#101011';x.fillRect(0,0,c.width,c.height);
       x.drawImage(shot,pad,head);
@@ -1805,7 +1812,7 @@ setInterval(pc,1500);
       x.fillText(pair+(tfl?'  ·  '+tfl:''),pad,Math.round(30*dpr));
       x.fillStyle='#f4f4f5';x.font='700 '+Math.round(34*dpr)+'px '+F;x.fillText(price,pad,Math.round(70*dpr));
       if(chg){var pw=x.measureText(price).width;x.font='600 '+Math.round(16*dpr)+'px '+F;x.fillStyle=/^-/.test(chg)?'#e0605e':'#3fae84';x.fillText(chg,pad+pw+Math.round(10*dpr),Math.round(70*dpr))}
-      if(key.length){var kx=pad;x.font='500 '+Math.round(12*dpr)+'px '+F;key.forEach(function(q){if(q[1]){x.fillStyle=q[1];x.fillRect(kx,head-Math.round(15*dpr),Math.round(12*dpr),Math.round(3*dpr));kx+=Math.round(17*dpr)}x.fillStyle='#a1a1aa';x.fillText(q[0],kx,head-Math.round(9*dpr));kx+=x.measureText(q[0]).width+Math.round(12*dpr)})}
+      if(key.length){var kx=pad;x.font='500 '+Math.round(12*dpr)+'px '+F;key.forEach(function(q){if(q[1]){var gr=x.createLinearGradient(kx,0,kx+Math.round(12*dpr),0);gr.addColorStop(0,q[1]);gr.addColorStop(1,q[2]);x.fillStyle=gr;x.fillRect(kx,head-Math.round(15*dpr),Math.round(12*dpr),Math.round(3*dpr));kx+=Math.round(17*dpr)}x.fillStyle='#a1a1aa';x.fillText(q[0],kx,head-Math.round(9*dpr));kx+=x.measureText(q[0]).width+Math.round(12*dpr)})}
       x.fillStyle='#71717a';x.font='500 '+Math.round(12*dpr)+'px '+F;
       var fy=c.height-Math.round(17*dpr);x.fillText('chartxmr.com',pad,fy);
       var note='Decentralized sources only';x.textAlign='right';x.fillText(note,c.width-pad,fy);x.textAlign='left';
