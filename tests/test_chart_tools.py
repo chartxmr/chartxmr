@@ -60,3 +60,15 @@ def test_lengths_are_whole_numbers_typed_in_any_order(text, want):
 ])
 def test_only_lengths_close_to_each_other_share_a_color(lengths, want):
     assert js(f"groupLengths({lengths})", "groupLengths") == want
+
+
+def test_extensions_run_past_the_first_point():
+    """A high, then a low: 1 on the high, 0 on the low, and 1.618 above the high. The other way round, below the low."""
+    import json, re, subprocess
+    page = open("dashboard.html", encoding="utf-8").read()
+    js = "\n".join(re.search(p, page).group(0) for p in (r"const FIB_RET=.*", r"function fibPrice.*", r"function fibLevels.*"))
+    js += "\nconst v=(a,b)=>Object.fromEntries(fibLevels({type:'fibext',a:{p:a},b:{p:b}}).map(l=>[l.r,l.p]));console.log(JSON.stringify([v(200,100),v(100,200)]))"
+    up, down = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert abs(up["1"] - 200) < 1e-9 and abs(up["0"] - 100) < 1e-9 and abs(up["1.618"] - 100 * 2 ** 1.618) < 1e-9
+    assert abs(down["1"] - 100) < 1e-9 and down["1.618"] < 100
+    assert "the high or low to go past" in page and "the other end of the move" in page
