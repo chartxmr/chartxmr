@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import statistics
 import time
 from datetime import datetime, timezone
@@ -875,6 +876,8 @@ def push_once(client: httpx.Client, endpoint: str) -> None:
     snapshot, matched, parsed = normalize(payload)
     books = dollar_books(fetch_basicswap_dollar_offers(client))
     snapshot = with_dollar_books(snapshot, books)
+    if snapshot is not None:
+        with_other_markets(basicswap_other_markets, client, snapshot)
     if snapshot is not None and snapshot.get("pair") == "XMR/USD":
         parts = ", ".join("%s %.2f" % (n, b["mid"]) for n, b in snapshot["dollar_books"].items())
         why = BASICSWAP_SKIP.get("why") or "no usable offers"
@@ -924,6 +927,194 @@ def push_eigenwallet_once(client: httpx.Client, endpoint: str) -> None:
         "Eigenwallet",
         f"XMR/BTC low2={snapshot['btc_per_xmr']:.8f} makers={parsed}/{mainnet}",
     )
+
+
+# ---- Market depth in every currency. Display only: nothing below reaches a price. ----
+# The price uses only BTC and dollar offers. Market depth counts open offers in every currency, each placed by how far its price is from the source's own:
+#   dollars and dollar stablecoins   as they are
+#   other government currencies      converted with the European Central Bank's daily reference rates (no exchange data)
+#   BTC                              from that book's own middle; if it has none, with this site's own BTC/USD rate
+#   anything else (LTC, ETH ...)     from the middle of that coin's own offers, so it needs at least one buyer and one seller within the usual book rule
+# Whatever goes wrong here, the reading is sent exactly as before.
+ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+ECB_EVERY, ECB_RETRY, ECB_MAX_AGE = 6 * 3600.0, 900.0, 10 * 86400.0
+ECB: dict[str, Any] = {"next": 0.0, "at": 0.0, "usd": {}}
+SITE_RATE: dict[str, Any] = {"next": 0.0, "at": 0.0, "rate": None}
+SITE_RATE_EVERY, SITE_RATE_MAX_AGE = 300.0, 1800.0
+DEPTH_LOG: dict[str, float] = {}
+DEPTH_LOG_EVERY = 3600.0
+DOLLAR_PREFIXES = ("USDT", "USDC", "DAI")
+
+
+def parse_ecb(text: str) -> dict[str, float]:
+    """{currency: US dollars per unit} from the ECB's daily file, which quotes units per euro."""
+    per_eur = {c: float(v) for c, v in re.findall(r"currency=['\"]([A-Z]{3})['\"]\s+rate=['\"]([0-9.]+)['\"]", text)}
+    usd = per_eur.get("USD") or 0
+    if not 0.5 < usd < 2.5:
+        return {}
+    return {"EUR": usd, **{c: usd / v for c, v in per_eur.items() if v > 0 and c != "USD"}}
+
+
+def fiat_usd_rates(client: httpx.Client) -> dict[str, float]:
+    """The ECB's rates, asked for every 6 hours. The last good answer is kept for up to 10 days (weekends and holidays have no new one)."""
+    now = time.time()
+    if now >= ECB["next"]:
+        ECB["next"] = now + ECB_RETRY
+        try:
+            resp = (PUBLIC_CLIENT or client).get(ECB_URL)
+            resp.raise_for_status()
+            rates = parse_ecb(resp.text)
+            if rates:
+                ECB.update(next=now + ECB_EVERY, at=now, usd=rates)
+        except Exception as exc:
+            log(f"ECB rates unavailable ({type(exc).__name__}); keeping the last ones")
+    return ECB["usd"] if now - ECB["at"] <= ECB_MAX_AGE else {}
+
+
+def site_btc_usd(client: httpx.Client) -> float | None:
+    """This site's own BTC/USD rate, from its public price API. Asked only when a book can't be placed without it, at most every 5 minutes."""
+    now = time.time()
+    if now >= SITE_RATE["next"]:
+        SITE_RATE["next"] = now + SITE_RATE_EVERY
+        try:
+            resp = client.get(f"{SITE_URL}/api/v1/price?accept_terms=yes")
+            resp.raise_for_status()
+            data = resp.json()
+            usd, btc = number(data.get("usd")), number(data.get("btc"))
+            if usd and btc and 1000 < usd / btc < 10_000_000:
+                SITE_RATE.update(at=now, rate=usd / btc)
+        except Exception as exc:
+            log(f"site BTC/USD rate unavailable ({type(exc).__name__})")
+    return SITE_RATE["rate"] if now - SITE_RATE["at"] <= SITE_RATE_MAX_AGE else None
+
+
+def own_middle(levels: list[tuple[str, float, float]]) -> float | None:
+    """The middle of one market's own offers by the usual book rule, or None."""
+    return book_rule([(p, a) for s, p, a in levels if s == "buy"], [(p, a) for s, p, a in levels if s == "sell"])[0]
+
+
+def add_depth(liq: dict[str, Any], markets: dict[str, tuple[list[tuple[str, float, float]], float | None]], label: str) -> None:
+    """Count more markets in a source's depth slices. markets: {currency: (levels, the source's own price in that currency, or None if unknown)}.
+
+    Only the slices change: the source's price, offer counts and best offers stay as they are. About once an hour one line says what each market added."""
+    seen = []
+    for code, (levels, own) in sorted(markets.items()):
+        total = sum(a for _, _, a in levels)
+        if not levels:
+            continue
+        if not own or own <= 0:
+            seen.append(f"{code} {len(levels)} offers {total:.0f} XMR (not placed)")
+            continue
+        slices = depth_buckets(levels, own)
+        near = sum(sum(v[:int(5 / BUCKET_STEP_PCT)]) for k, v in slices.items() if k.endswith("_buckets"))
+        merge_depth(liq, {k: v for k, v in slices.items() if k.endswith("_buckets")})
+        seen.append(f"{code} {len(levels)} offers {total:.0f} XMR ({near:.0f} within 5%)")
+    if seen and time.monotonic() - DEPTH_LOG.get(label, -DEPTH_LOG_EVERY) >= DEPTH_LOG_EVERY:
+        DEPTH_LOG[label] = time.monotonic()
+        log(f"{label} depth, other currencies: " + "; ".join(seen))
+
+
+def haveno_other_markets(client: httpx.Client, offers_by_currency: dict[str, list[dict[str, Any]]], snapshots: list[dict[str, Any]]) -> None:
+    """Add every RetoSwap market that normalize_haveno_book left out to the depth slices."""
+    import haveno_book
+
+    liq = next((s["liquidity"] for s in snapshots if s.get("liquidity")), None)
+    usd = next((s["usd_price"] for s in snapshots if s["pair"] == "XMR/USD"), None)
+    if not liq or not usd:
+        return
+    counted = set(next(s["details"]["dollar_markets"] for s in snapshots if s["pair"] == "XMR/USD"))
+    if any(s["pair"] == "XMR/BTC" for s in snapshots):
+        counted.add("BTC")
+    inverted = haveno_book.coins_inverted(offers_by_currency)
+    fiat = fiat_usd_rates(client)
+    markets: dict[str, tuple[list[tuple[str, float, float]], float | None]] = {}
+    for code, offers in offers_by_currency.items():
+        if code in counted or not offers:
+            continue
+        if code == "BTC":
+            rate = site_btc_usd(client)
+            markets[code] = haveno_book.offer_levels(offers, "BTC"), usd / rate if rate else None
+        elif code == "USD" or code.startswith(DOLLAR_PREFIXES):
+            markets[code] = haveno_book.offer_levels(offers, "USD"), usd
+        elif code in fiat:
+            markets[code] = haveno_book.raw_levels(offers), usd / fiat[code]
+        else:
+            # Government currencies the ECB doesn't list are quoted per XMR; coins follow this daemon's own way round.
+            coin = len(code) != 3 or code in COIN_CODES
+            if coin and inverted is None:
+                markets[code] = haveno_book.raw_levels(offers), None
+                continue
+            levels = haveno_book.raw_levels(offers, invert=bool(coin and inverted))
+            markets[code] = levels, own_middle(levels)
+    add_depth(liq, markets, "RetoSwap")
+
+
+# Three-letter coins RetoSwap can list; every other three-letter code is a government currency or a metal, quoted per XMR.
+COIN_CODES = {"ETH", "LTC", "BCH", "XRP", "ADA", "SOL", "TRX", "ZEC", "DCR", "ETC", "BNB", "DOT", "XNO", "WOW", "ZEN", "FIL"}
+OTHER_OFFERS: dict[str, Any] = {"at": 0.0, "good_at": 0.0, "offers": []}
+
+
+def fetch_basicswap_other_offers(client: httpx.Client) -> list[dict[str, Any]]:
+    """Every active offer that buys or sells XMR on BasicSwap, against any coin. Asked at most every 5 minutes; an error keeps the last list for 15."""
+    if not BASICSWAP_URL.rstrip("/").endswith("/json/offers"):
+        return []
+    now = time.time()
+    if now - OTHER_OFFERS["at"] >= DOLLAR_BOOKS_EVERY_SECONDS:
+        OTHER_OFFERS["at"] = now
+        try:
+            out: dict[str, dict[str, Any]] = {}
+            for side in ("coin_from", "coin_to"):
+                resp = client.post(BASICSWAP_URL, json={"active": "active", side: "XMR", "limit": 500},
+                                   headers={"Accept": "application/json"}, timeout=DOLLAR_BOOKS_TIMEOUT)
+                resp.raise_for_status()
+                data = resp.json()
+                if isinstance(data, dict) and data.get("error"):
+                    raise RuntimeError("BasicSwap answered with an error")
+                for row in offers_from_payload(data):
+                    out[str(row.get("offer_id") or len(out))] = row
+            OTHER_OFFERS.update(offers=list(out.values()), good_at=now)
+        except Exception as exc:
+            log(f"BasicSwap other-coin offers unavailable ({type(exc).__name__}); depth keeps the last ones")
+    return OTHER_OFFERS["offers"] if now - OTHER_OFFERS["good_at"] <= DOLLAR_BOOKS_MAX_AGE else []
+
+
+def basicswap_other_markets(client: httpx.Client, snapshot: dict[str, Any]) -> None:
+    """Add every BasicSwap market that isn't in the reading yet to the depth slices."""
+    liq = snapshot.get("liquidity")
+    if not liq:
+        return
+    rows: dict[str, list[tuple[str, float, float]]] = {}
+    for offer in fetch_basicswap_other_offers(client):
+        if offer.get("is_expired") is True or offer.get("is_revoked") is True:
+            continue
+        a, b, rate = offer.get("coin_from"), offer.get("coin_to"), number(offer.get("rate"))
+        if not rate or rate <= 0 or is_xmr(a) == is_xmr(b):
+            continue
+        coin = str(b if is_xmr(a) else a)
+        amount = number(offer.get("amount_from") if is_xmr(a) else offer.get("amount_to"))
+        if amount:
+            rows.setdefault(coin, []).append(("sell", rate, amount) if is_xmr(a) else ("buy", 1.0 / rate, amount))
+    counted = set(snapshot.get("dollar_books") or {})
+    markets: dict[str, tuple[list[tuple[str, float, float]], float | None]] = {}
+    for coin, levels in rows.items():
+        if coin in counted or (is_btc(coin) and snapshot.get("pair") == "XMR/BTC"):
+            continue
+        rate = site_btc_usd(client) if is_btc(coin) or coin in BASICSWAP_DOLLAR_COINS else None
+        usd = snapshot.get("usd_price") or (snapshot["btc_per_xmr"] * rate if rate and snapshot.get("btc_per_xmr") else None)
+        if coin in BASICSWAP_DOLLAR_COINS:
+            markets[coin] = levels, usd
+        elif is_btc(coin):
+            markets[coin] = levels, usd / rate if usd and rate else None
+        else:
+            markets[coin] = levels, own_middle(levels)
+    add_depth(liq, markets, "BasicSwap")
+
+
+def with_other_markets(add, *args: Any) -> None:
+    try:
+        add(*args)
+    except Exception as exc:
+        log(f"depth in other currencies skipped: {type(exc).__name__}: {str(exc)[:120]}")
 
 
 def fiat_mids(offers_by_currency: dict[str, list[dict[str, Any]]]) -> dict[str, float]:
@@ -989,7 +1180,7 @@ def normalize_haveno_book(offers_by_currency: dict[str, list[dict[str, Any]]]) -
         dollar_counts = dollar_bids + dollar_asks
         for c in kept_codes:
             b_c, lv_c = dollar_books[c]
-            _add_liq(book_liquidity(lv_c, b_c["mid"], "offer amounts (local Haveno daemon)"))
+            _add_liq(book_liquidity(lv_c, dollar_price, "offer amounts (local Haveno daemon)"))
         rep_book = dollar_books["USD"][0] if "USD" in kept_codes else max(
             (dollar_books[c][0] for c in kept_codes),
             key=lambda b: b["bid_count"] + b["ask_count"],
@@ -1065,6 +1256,7 @@ def push_haveno_daemon_once(client: httpx.Client, endpoint: str) -> bool:
     value = price_of(snapshots)
     if not HAVENO_GATE.due(value, time.monotonic()):
         return True
+    with_other_markets(haveno_other_markets, client, offers, snapshots)
     summary = " | ".join(
         (f"XMR/USD mid={s['usd_price']:.2f}" if s["pair"] == "XMR/USD" else f"XMR/BTC mid={s['btc_per_xmr']:.8f}")
         + f" ({s['matched_offers']} offers)"

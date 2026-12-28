@@ -27,6 +27,7 @@ ATOMIC_PER_XMR = 1e12
 MIN_OFFER_XMR = float(os.environ.get("MIN_OFFER_XMR", "0.5"))
 TINY_OFFER_XMR = 0.1  # same as basicswap_pusher.py: never counts while a larger offer is on its side
 FAR_OFFER_LIMIT = 0.5
+DOLLAR_COIN_PREFIXES = ("USDT", "USDC", "DAI")  # stablecoins counted as $1, as in the price
 STUB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "haveno_grpc")
 
 
@@ -73,6 +74,32 @@ def offer_levels(offers: list[dict[str, Any]], currency: str) -> list[tuple[str,
             continue
         out.append((side, price, xmr))
     return out
+
+
+def raw_levels(offers: list[dict[str, Any]], invert: bool = False) -> list[tuple[str, float, float]]:
+    """(side, price, XMR) for one market of any currency, with no guess about which way round the price is quoted.
+
+    Used for Market depth only. ``invert``: this daemon quotes coins as XMR per coin (see coins_inverted)."""
+    out: list[tuple[str, float, float]] = []
+    for o in offers:
+        price = _num(o.get("price")) if isinstance(o, dict) else None
+        if price is None:
+            continue
+        # Any code other than BTC and any price of 1 or more passes offer_levels unchanged, so its offer checks are shared and only the price is ours.
+        for side, _, xmr in offer_levels([{**o, "price": 1.0}], "ANY"):
+            out.append((side, 1.0 / price if invert else price, xmr))
+    return out
+
+
+def coins_inverted(offers_by_currency: dict[str, list[dict[str, Any]]]) -> bool | None:
+    """True when coin prices come as XMR per coin, False for coin per XMR, None when this book can't tell. XMR is worth well under 1 BTC and well over $1."""
+    for code, offers in offers_by_currency.items():
+        prices = [x for x in (_num(o.get("price")) for o in offers if isinstance(o, dict)) if x]
+        if prices and code == "BTC":
+            return statistics.median(prices) > 1
+        if prices and code.startswith(DOLLAR_COIN_PREFIXES):
+            return statistics.median(prices) < 1
+    return None
 
 
 def without_far_levels(
@@ -165,9 +192,9 @@ def fetch_offers_by_currency(
             d = MessageToDict(offer, preserving_proto_field_name=True)
             c1 = str(d.get("counter_currency_code") or "").upper()
             c2 = str(d.get("base_currency_code") or "").upper()
-            canon = wanted.get(c1) or wanted.get(c2)
-            if canon is not None:
-                grouped[canon].append(d)
+            canon = wanted.get(c1) or wanted.get(c2) or (c2 if c1 == "XMR" else c1)
+            if canon and canon != "XMR":  # every other currency is kept too: Market depth counts them all
+                grouped.setdefault(canon, []).append(d)
     return grouped
 
 
