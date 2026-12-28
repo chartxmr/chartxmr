@@ -1256,7 +1256,7 @@ function renderInfo(q){
 <p class="lead">No ads. No tracking. No accounts. Nothing is loaded from other sites.</p>
 <p class="lead">No sponsorships, promotions or paid listings. Donations are the only money this site takes, and they never affect the price or which sources are included.</p>
 <p class="fine">This site takes no prices directly from centralized exchanges. People who post offers set their own prices, which can follow exchange prices. Bisq and RetoSwap offers can also be a percentage of a market price, which those networks’ own software works out from outside data that includes exchanges.</p>
-<p class="fine">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.${thor?" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 100 XMR.":""}${(q.quotes||[]).some(x=>x&&x.provider==="Morphit")?" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3.":""}</p>
+<p class="fine">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.${thor?" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 10 XMR.":""}${(q.quotes||[]).some(x=>x&&x.provider==="Morphit")?" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3.":""}</p>
 <h3>How it works</h3>
 <ul class="short">
 <li>The price is the average of the sources that are reporting. Each source counts equally.</li>
@@ -1391,7 +1391,7 @@ function renderSrcMenu(q){
   const by={};(b.venue_contributors||[]).forEach(v=>{by[name(v.provider)]=v});
   const left=new Set((showBtc&&unit==="btc"?(b.outliers_excluded_btc||[]):(b.outliers_excluded||[])).map(o=>name(o&&o.provider!=null?o.provider:o)));
   const anyIn=!!(q&&(Object.keys(by).length||left.size));
-  // THORChain is listed only once its pool qualifies (100+ XMR), never as "waiting".
+  // THORChain is listed only once its pool qualifies (10+ XMR), never as "waiting".
   const order=order0.concat(["THORChain","Morphit"].filter(n=>by[n]||left.has(n))).sort((a,b)=>SRCN(a).toLowerCase().localeCompare(SRCN(b).toLowerCase()));
   const isPaused=n=>PAUSED_SOURCES.includes(n)||(b.paused_sources||[]).includes(n);
   const rows=order.map(n=>{const v=by[n];
@@ -1400,7 +1400,7 @@ function renderSrcMenu(q){
     if(left.has(n))return srcRow(n," out","",`<span>${esc(SRCN(n))}</span><span class="num st">Outlier</span>`);
     return anyIn?srcRow(n," out","",`<span>${esc(SRCN(n))}</span><span class="num st">${isPaused(n)?(PAUSE_LABEL[n]||"Paused"):"Waiting"}</span>`):"";}).sort((a,b)=>a.includes("srow out")-b.includes("srow out")).join("");
   const notes=order.filter(n=>anyIn&&!by[n]&&!left.has(n)&&isPaused(n)&&PAUSE_NOTES[n]).map(n=>`<div class="snote">${esc(PAUSE_NOTES[n])}</div>`).join("");
-  // Serai is listed as planned until it can be read. THORChain: "Coming soon" until it has an XMR pool, then how full that pool is ("42 / 100 XMR", rounded down) until its price counts in the row above.
+  // Serai is listed as planned until it can be read. THORChain: "Coming soon" until it has an XMR pool, then how full that pool is ("4.2 / 10 XMR", rounded down) until its price counts in the row above.
   const tp=q&&q.thorchain_pool,tx=tp?Number(tp.xmr):NaN,full=v=>v>=10?Math.floor(v).toLocaleString("en-US"):v>=.1?(Math.floor(v*10)/10).toFixed(1):"<0.1";
   const thor=tx>=0?(tp.state==="filling"?full(tx)+" / "+Number(tp.min_xmr).toLocaleString("en-US")+" XMR":tp.state==="halted"?"Trading halted":tp.state==="closed"?"Not open yet":"Waiting"):((q&&q.quotes)||[]).some(x=>x&&x.provider==="THORChain")?"Waiting":"Coming soon";
   const soon=rows&&!order.includes("THORChain")?srcRow("THORChain"," out","",`<span>THORChain</span><span class="num st">${esc(thor)}</span>`):"";
