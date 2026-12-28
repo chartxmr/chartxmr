@@ -74,7 +74,8 @@ nav span{gap:0 20px}
 nav a:hover{background:none;color:var(--t-1)}
 nav a[aria-current=page],main nav span a[aria-current=page]{background:none;color:var(--og);font-weight:560}
 nav .home,main nav a.home{display:inline-flex;align-items:center;gap:9px;color:var(--t-1);font-size:14.5px;font-weight:640}
-nav .home img{display:block;width:auto;height:21px}
+/* The leaves are light, so the logo is raised 2px: its heavier part then sits level with the arrow and the name. */
+nav .home img{display:block;position:relative;top:-2px;width:auto;height:21px}
 h1{font-size:28px;letter-spacing:-.03em;font-weight:650;margin-bottom:8px}
 h2{font-size:17px;margin:38px 0 8px;letter-spacing:-.015em}
 h3{font-size:15px;margin:26px 0 6px}
@@ -88,5 +89,5 @@ th,td{border-bottom:1px solid var(--line)}
 @media(max-width:600px){nav>span+span{display:none}}
 
 /* The way back to the chart: an arrow before the name, on every page but the chart itself. */
-nav .bk{flex:none;margin:0 -3px 0 -6px;fill:none;stroke:currentColor;stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
+nav .bk{flex:none;margin:0 -6px 0 -5.3px;fill:none;stroke:currentColor;stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
 nav .home:active{opacity:.6}
