@@ -1023,7 +1023,8 @@ def haveno_other_markets(client: httpx.Client, offers_by_currency: dict[str, lis
     if not liq or not usd:
         return
     counted = set(next(s["details"]["dollar_markets"] for s in snapshots if s["pair"] == "XMR/USD"))
-    if any(s["pair"] == "XMR/BTC" for s in snapshots):
+    btc = next((s["btc_per_xmr"] for s in snapshots if s["pair"] == "XMR/BTC"), None)
+    if btc:
         counted.add("BTC")
     inverted = haveno_book.coins_inverted(offers_by_currency)
     fiat = fiat_usd_rates(client)
@@ -1047,6 +1048,36 @@ def haveno_other_markets(client: httpx.Client, offers_by_currency: dict[str, lis
             levels = haveno_book.raw_levels(offers, invert=bool(coin and inverted))
             markets[code] = levels, own_middle(levels)
     add_depth(liq, markets, "RetoSwap")
+    own = {code: (btc if code == "BTC" else usd, False) for code in counted}
+    own.update({code: (price, code not in fiat and bool(inverted)) for code, (_, price) in markets.items() if price})
+    log_repeats(offers_by_currency, own)
+
+
+def repeated_offers(offers_by_currency: dict[str, list[dict[str, Any]]], own: dict[str, tuple[float, bool]]) -> tuple[float, float]:
+    """(XMR listed within 5%, the same with copies counted once).
+
+    RetoSwap lets one maker back up to 15 offers with the same funds. Copies have one maker, one side and one amount, so of a maker's equal offers only the
+    largest number found in any one currency is kept. Makers' addresses are compared here on this machine and never sent or logged."""
+    import haveno_book
+
+    groups: dict[tuple, dict[str, int]] = {}
+    for code, (price, invert) in own.items():
+        for offer in offers_by_currency.get(code) or []:
+            if code == "BTC" or code == "USD" or code.startswith(DOLLAR_PREFIXES):
+                level = haveno_book.offer_levels([offer], "BTC" if code == "BTC" else "USD")
+            else:
+                level = haveno_book.raw_levels([offer], invert=invert)
+            if level and abs(level[0][1] / price - 1) <= 0.05:
+                key = (offer.get("owner_node_address") or offer.get("id"), level[0][0], round(level[0][2], 6))
+                groups.setdefault(key, {})[code] = groups.get(key, {}).get(code, 0) + 1
+    return (sum(k[2] * sum(c.values()) for k, c in groups.items()), sum(k[2] * max(c.values()) for k, c in groups.items()))
+
+
+def log_repeats(offers_by_currency: dict[str, list[dict[str, Any]]], own: dict[str, tuple[float, bool]]) -> None:
+    if time.monotonic() - DEPTH_LOG.get("repeats", -DEPTH_LOG_EVERY) >= DEPTH_LOG_EVERY:
+        DEPTH_LOG["repeats"] = time.monotonic()
+        listed, once = repeated_offers(offers_by_currency, own)
+        log(f"RetoSwap within 5%: {listed:.0f} XMR listed, {once:.0f} XMR with one maker's copies in other currencies counted once")
 
 
 # Three-letter coins RetoSwap can list; every other three-letter code is a government currency or a metal, quoted per XMR.

@@ -168,3 +168,13 @@ def test_coins_inverted():
     assert haveno_book.coins_inverted({"BTC": [offer("SELL", 125, 1)]}) is True
     assert haveno_book.coins_inverted({"USDT-ERC20": [offer("SELL", 400, 1)]}) is False
     assert haveno_book.coins_inverted({"EUR": [offer("SELL", 340, 1)]}) is None
+
+
+def test_copies_of_one_offer_are_measured_once():
+    own = lambda o, who: {**o, "owner_node_address": who}
+    book = {"USD": two_sided(396, 404) + [own(offer("SELL", 404, 10), "a")] * 2, "EUR": [own(offer("SELL", 340, 10), "a")] * 3 + [own(offer("SELL", 340, 10), "b")],
+            "ETH": [own(offer("SELL", 1 / 0.131, 10), "a"), own(offer("BUY", 1 / 0.131, 10), "a"), own(offer("SELL", 1 / 0.2, 10), "a")]}
+    listed, once = bp.repeated_offers(book, {"USD": (400.0, False), "EUR": (333.33, False), "ETH": (0.13, True)})
+    assert listed == pytest.approx(4 + 20 + 40 + 20)
+    # maker a: three equal sells at most in one currency, and one buy; maker b: one; the four without a maker are a buy pair and a sell pair
+    assert once == pytest.approx(4 + 30 + 10 + 10)
