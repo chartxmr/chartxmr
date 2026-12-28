@@ -2083,12 +2083,18 @@ def price_feed_body(a,now=None):
   "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or [] if positive_number(c.get(key))) if ok else [],
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
   "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
-def price_feed_cache(body,now=None):
+PRICE_FEED_WAIT_SECONDS=8.0  # callers commonly give up after 10
+def price_feed_cache(body,now=None,late=False):
  # Near the 10-minute limit the answer is not cached, so a cached price is never older than that.
  if body["updated_at"]:
   age=((now or datetime.now(timezone.utc))-datetime.fromisoformat(body["updated_at"].replace("Z","+00:00"))).total_seconds()
   if age>BRIDGE_FRESHNESS_SECONDS-80:return "no-store"
+ # An answer without a price, or with one this server could not renew, is kept only briefly: the next one may be better.
+ if late or not body["updated_at"]:return "public, max-age=0, s-maxage=10"
  return "public, max-age=10, s-maxage=30, stale-while-revalidate=30"
+def price_feed_unavailable():
+ # The price could not be worked out, which is not the same as "no price". The empty fields are there so simple callers read null.
+ return JSONResponse({"error":"unavailable","usd":None,"btc":None,"sources":[],"updated_at":None},status_code=503,headers={"Cache-Control":"no-store","Retry-After":"30"})
 @app.options(PRICE_FEED_PATH)
 async def price_feed_preflight():
  # Browsers ask first when a site adds a header such as Content-Type to its request.
@@ -2098,11 +2104,13 @@ async def price_feed(request:Request):
  # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
  if set(request.query_params.getlist("accept_terms"))!={"yes"}:
   return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300, s-maxage=3600"})
- await refresh_if(quotes_stale,12)  # if it fails, the last price is still used while its readings are current
+ try:await asyncio.wait_for(refresh_if(quotes_stale,PRICE_FEED_WAIT_SECONDS),PRICE_FEED_WAIT_SECONDS+.5)
+ except asyncio.TimeoutError:pass
+ late=quotes_stale()  # the refresh failed or was too slow; the last price is still used while its readings are current
  try:body=price_feed_body(A)
- except Exception as e:
-  print("Price feed failure:",exception_text(e)[:160]);return JSONResponse({"error":"unavailable"},status_code=503,headers={"Cache-Control":"no-store"})
- return JSONResponse(body,headers={"Cache-Control":price_feed_cache(body)})
+ except Exception as e:print("Price feed failure:",exception_text(e)[:160]);return price_feed_unavailable()
+ if late and not body["updated_at"]:return price_feed_unavailable()
+ return JSONResponse(body,headers={"Cache-Control":price_feed_cache(body,late=late)})
 @app.api_route("/embed",methods=["GET","HEAD"],response_class=HTMLResponse)
 async def embed_page():
  # No frame-ancestors rule at all: "*" would still refuse apps that load pages from their own scheme.

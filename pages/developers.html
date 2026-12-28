@@ -33,7 +33,7 @@
 <tr><td><code>updated_at</code></td><td>Time of the newest reading used in the price (UTC), or <code>null</code></td></tr>
 <tr><td><code>logo</code></td><td>Address of the ChartXMR logo (PNG, transparent background), for use with the credit</td></tr>
 </tbody></table>
-<p>A price is given only when at least two sources agree within about 5% and the newest reading is no more than 10 minutes old. Otherwise it is <code>null</code>, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
+<p>A price is given only when at least two sources agree within about 5% and the newest reading is no more than 10 minutes old. Otherwise it is <code>null</code>, so handle that case. If a request fails, keep the last price until its <code>updated_at</code> is more than 10 minutes old. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
 <pre class="w" id="live" aria-live="polite" hidden><code></code></pre>
 
 <h3>How often it updates</h3>

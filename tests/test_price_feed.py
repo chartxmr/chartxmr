@@ -85,6 +85,42 @@ def test_a_failed_refresh_still_serves_a_current_price(monkeypatch):
     assert r.status_code == 200 and r.json()["usd"] == 400.12
 
 
+def served(monkeypatch, a, stale, refresh=None):
+    async def boom():
+        raise RuntimeError("down")
+
+    a.refresh = refresh or boom
+    monkeypatch.setitem(app.REFRESH_RETRY, "at", 0.0)
+    monkeypatch.setattr(app, "REFRESH_LOCK", asyncio.Lock())
+    monkeypatch.setattr(app, "A", a); monkeypatch.setattr(app, "quotes_stale", lambda: stale)
+    return TestClient(app.app).get("/api/v1/price?accept_terms=yes")
+
+
+def test_a_price_that_could_not_be_worked_out_is_an_error_and_never_kept(monkeypatch):
+    r = served(monkeypatch, agg(3600, now=datetime.now(timezone.utc)), True)
+    assert r.status_code == 503 and r.headers["cache-control"] == "no-store" and r.headers["access-control-allow-origin"] == "*"
+    assert r.json() == {"error": "unavailable", "usd": None, "btc": None, "sources": [], "updated_at": None}
+
+
+def test_answers_that_may_soon_be_better_are_kept_only_briefly(monkeypatch):
+    now = datetime.now(timezone.utc)
+    r = served(monkeypatch, agg(5, None, None, now=now), False)  # worked out, and there is no price
+    assert r.status_code == 200 and r.json()["usd"] is None and r.headers["cache-control"] == "public, max-age=0, s-maxage=10"
+    r = served(monkeypatch, agg(200, now=now), True)  # the refresh failed, the last price is still current
+    assert r.status_code == 200 and r.json()["usd"] == 400.12 and r.headers["cache-control"] == "public, max-age=0, s-maxage=10"
+    assert "s-maxage=30" in served(monkeypatch, agg(5, now=now), False).headers["cache-control"]
+
+
+def test_a_slow_refresh_does_not_hold_the_answer(monkeypatch):
+    async def slow():
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(app, "PRICE_FEED_WAIT_SECONDS", 0.1)
+    began = datetime.now(timezone.utc)
+    r = served(monkeypatch, agg(60, now=began), True, slow)
+    assert r.status_code == 200 and r.json()["usd"] == 400.12 and (datetime.now(timezone.utc) - began).total_seconds() < 3
+
+
 def test_embed_keeps_the_chart_library_credit():
     e = (app.PAGES_DIR / "embed.html").read_text()
     assert "sessionStorage" not in e
