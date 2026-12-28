@@ -787,7 +787,11 @@ def fetch_basicswap_offers(client: httpx.Client) -> Any:
             return combined
     response = client.get(BASICSWAP_URL, timeout=LOCAL_BASICSWAP_TIMEOUT)
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    # BasicSwap reports its own trouble (a busy or locked node) as {"error": ...} in an answer marked OK. That is a failed read, not an empty book.
+    if isinstance(data, dict) and data.get("error"):
+        raise RuntimeError(f"BasicSwap answered with an error: {str(data['error'])[:160]}")
+    return data
 
 
 BASICSWAP_DOLLAR_ENABLED = _enabled("BASICSWAP_DOLLAR_BOOKS")
@@ -817,15 +821,18 @@ def fetch_basicswap_dollar_offers(client: httpx.Client) -> list[dict[str, Any]]:
         return DOLLAR_CACHE["offers"]
     DOLLAR_CACHE["at"] = now
     out: list[dict[str, Any]] = []
+    failed = False
     try:
         for name, ticker in BASICSWAP_DOLLAR_COINS.items():
             for c_from, c_to in (("XMR", ticker), (ticker, "XMR")):
                 resp = client.post(BASICSWAP_URL,
                                    json={"active": "active", "coin_from": c_from, "coin_to": c_to, "limit": 500},
                                    headers={"Accept": "application/json"}, timeout=DOLLAR_BOOKS_TIMEOUT)
-                if resp.status_code >= 400:
+                data = resp.json() if resp.status_code < 400 else None
+                if data is None or (isinstance(data, dict) and data.get("error")):
+                    failed = True
                     continue
-                rows = offers_from_payload(resp.json())
+                rows = offers_from_payload(data)
                 if any({r.get("coin_from"), r.get("coin_to")} - {"Monero", name} for r in rows):
                     DOLLAR_CACHE.update(off=True, offers=[])
                     log("BasicSwap ignored the stablecoin filter; stablecoin books off until restart")
@@ -834,6 +841,8 @@ def fetch_basicswap_dollar_offers(client: httpx.Client) -> list[dict[str, Any]]:
     except Exception as exc:
         log(f"BasicSwap stablecoin offers error: {type(exc).__name__}: {exc}; using XMR/BTC only")
         return DOLLAR_CACHE["offers"]
+    if failed and len(out) < len(DOLLAR_CACHE["offers"]):
+        return DOLLAR_CACHE["offers"]  # a failed question never empties the last good list (it is dropped after 15 minutes)
     DOLLAR_CACHE.update(offers=out, good_at=now)
     return out
 

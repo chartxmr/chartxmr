@@ -37,7 +37,7 @@ def test_every_minute_connected_is_100():
 def test_an_announced_halt_is_left_out():
     c = cov({"Haveno": span(*HALT)}, NOW)
     assert c["connected"]["Haveno"] == 100 and c["connected"]["all"] == 100
-    assert c["windows"]["all"]["Haveno"] < 80  # the plain record keeps the gap
+    assert c["windows"]["30d"]["Haveno"] < 80  # the plain record keeps the gap
     d = day(c, "2026-12-20")
     assert d["connected"]["Haveno"] is None and d["offline"]["Haveno"] == 1440
 
@@ -107,4 +107,4 @@ def test_the_figures_cover_the_same_30_days_as_the_boxes():
     assert c["connected"]["BasicSwap"] == int(1000 * (29.5 - 1) / 29.5) / 10
     c = cov({"BasicSwap": gone}, datetime(2027, 1, 16, 12, tzinfo=U))
     assert len(c["days"]) == 30 and c["connected"]["BasicSwap"] == 100
-    assert c["windows"]["all"]["BasicSwap"] < 100  # the plain record keeps every day
+    assert c["windows"]["30d"]["BasicSwap"] < 100  # the plain record keeps every day

@@ -816,7 +816,7 @@ async def hist_close_btc(day_key):
    return positive_number(r[0]) if r else None
  except Exception:return None
 async def p2p_btc_finalize_days(day_start,rows_by_day,lookback=35,need_open=False):
- # Persist closed XMR/BTC days permanently so they survive 30-day snapshot pruning.
+ # Persist closed XMR/BTC days permanently so they survive the 14-day pruning of raw readings.
  for k in range(lookback,0,-1):
   d=day_start-timedelta(days=k);dk=d.strftime("%Y-%m-%d");end=d+timedelta(days=1);row=rows_by_day.get(dk)
   if dk<P2P_SHOW_FROM:continue
@@ -980,7 +980,7 @@ async def hist_rows_present():
 BTC_P2P_CACHE={}
 async def btc_p2p_closed_days(day_start,opening):
  # Closed XMR/BTC days from P2P_SHOW_FROM on: read from permanent xmr_daily_candles_btc
- # when available (survives 30-day snapshot pruning), falling back to raw snapshots
+ # when available (kept past the 14-day pruning of raw readings), falling back to raw snapshots
  # if a day has not been persisted yet or the table is not yet created.
  out=[]
  if not _sb_ready():return out
@@ -1545,7 +1545,6 @@ class Aggregator:
   agreed=await self._last_agreed(venue_avg,btc_by)
   kept,self.outliers=checked_sources(venue_avg,agreed.get("usd"))
   for item in self.outliers:print("Benchmark outlier excluded:",item)
-  for name,values in snapshot_values.items():await store(sum(values)/len(values),now,source=name)
   # Plain average of the source prices that pass the check.
   self.benchmark=reference_price(kept.values())
   fresh_avg={name:sum(values)/len(values) for name,values in fresh_venue_values.items()}
@@ -1597,6 +1596,7 @@ class Aggregator:
    if provider not in best or score>best[provider][0]:best[provider]=(score,x)
   self.quotes=[item[1] for item in best.values()];self.last=now
   # Saving comes last: if it fails or is cut short, the price above and its time still match.
+  for name,values in snapshot_values.items():await store(sum(values)/len(values),now,source=name)
   import time as _t
   if (self.fresh_benchmark or self.fresh_benchmark_btc) and _t.time()-self.last_agg_write>=AGG_WRITE_EVERY:
    self.last_agg_write=_t.time()
@@ -1739,9 +1739,9 @@ async def refresh_locked():
  # One refresh at a time, shared by the polling loop and on-demand requests.
  async with REFRESH_LOCK:await A.refresh()
 # Per-source hourly archive: each source's own price per UTC hour (median of that hour's readings, USD and BTC), kept permanently in xmr_hourly_sources
-# so About can show how far apart the sources have been. Starts Dec 3 2026. Bisq counts only from the site's own node.
+# with the minutes that had one, for Status. Starts Dec 3 2026. Bisq counts only from the site's own node.
 SRC_HOURLY_TABLE="xmr_hourly_sources";SRC_NAMES=("Bisq","Haveno","BasicSwap","Eigenwallet")
-SRC_STATE={"done_hour":None,"retry_at":0.0,"empty":set()};SRC_HIST_CACHE={"at":0.0,"body":None}
+SRC_STATE={"done_hour":None,"retry_at":0.0,"empty":set()};SRC_HIST_CACHE={"at":0.0,"rows":None}
 SRC_HOURS_PER_RUN=4  # closed hours saved per maintenance run (each saved as soon as it is built)
 SRC_MINUTES_FROM="2026-12-13T02:30:00+00:00"  # hourly rows written before this are rebuilt with usable-minute counts
 def _hour_iso(dt):return dt.isoformat().replace("+00:00","Z")
@@ -1842,57 +1842,19 @@ async def source_hourly_maintenance(now_utc=None):
  if len(missing)<=len(batch):SRC_STATE["done_hour"]=hour_key
  else:SRC_STATE["retry_at"]=_t.time()+20
  return n_rows
-def source_history_body(rows,now=None):
- # rows: [{hour, source, price_usd, price_btc}] ascending. Daily = each source's
- # last saved hour of the UTC day. Spread = (highest - lowest) / lowest across the
- # sources that hour, after the same 5%-from-median check as the live price.
- by_hour={}
- for x in rows:
-  h=_parse_hour(x.get("hour"));src=x.get("source")
-  if h and src in SRC_NAMES:by_hour.setdefault(h,{})[src]=x
- daily={};spread=[]
- for h in sorted(by_hour):
-  srcs=by_hour[h];dk=h.strftime("%Y-%m-%d");d=daily.setdefault(dk,{"day":dk,"usd":{},"btc":{}})
-  pt={"t":int(h.timestamp())}
-  for unit,key in (("usd","price_usd"),("btc","price_btc")):
-   vals={n:float(v[key]) for n,v in srcs.items() if positive_number(v.get(key))}
-   for n,v in vals.items():d[unit][n]=v
-   kept,_=split_outlier_venues(vals)
-   if len(kept)>=2:
-    lo,hi=min(kept.values()),max(kept.values());pt[unit]=round(100*(hi-lo)/lo,3)
-  if len(pt)>1:spread.append(pt)
- # Reporting rate: share of the last 7 days' closed UTC hours (never before Dec 3 2026) in which this site saved a reading from each source. Counts this
- # site's own downtime too, so it is a record of readings received, not a source rating.
- now_h=(now or datetime.now(timezone.utc)).replace(minute=0,second=0,microsecond=0)
- start=max(now_h-timedelta(days=7),datetime.fromisoformat(P2P_SHOW_FROM+"T00:00:00+00:00"))
- total=int((now_h-start).total_seconds()//3600);coverage={}
- if total>0:
-  for n in SRC_NAMES:
-   hit=sum(1 for h,srcs in by_hour.items() if start<=h<now_h and n in srcs)
-   coverage[n]=round(100*hit/total,1)
- # Each source's own hourly price over the last 24 saved hours (About-panel trend).
- recent={n:[] for n in SRC_NAMES};cut=now_h-timedelta(hours=24)
- for h in sorted(by_hour):
-  if h<cut:continue
-  for n,v in by_hour[h].items():
-   pt={"t":int(h.timestamp())}
-   if positive_number(v.get("price_usd")):pt["usd"]=float(v["price_usd"])
-   if positive_number(v.get("price_btc")):pt["btc"]=float(v["price_btc"])
-   recent[n].append(pt)
- return {"notice":DATA_NOTICE,"sources":list(SRC_NAMES),"daily":[daily[k] for k in sorted(daily)],"spread_hourly":spread,"coverage":{"hours":total,"pct":coverage},"recent_24h":recent}
-async def source_history():
+async def source_history(now=None):
+ # Saved hours for Status, for the days it shows (and one more). Cached 10 minutes.
  import time as _t
- if SRC_HIST_CACHE["body"] is not None and _t.time()-SRC_HIST_CACHE["at"]<=600:return SRC_HIST_CACHE["body"]
+ if SRC_HIST_CACHE["rows"] is not None and _t.time()-SRC_HIST_CACHE["at"]<=600:return SRC_HIST_CACHE["rows"]
  rows=[]
  if _sb_ready():
-  url=s.supabase_url.rstrip("/")+"/rest/v1/"+SRC_HOURLY_TABLE
-  for page in range(60):
-   r=await C.get(url,headers=_sb_headers(),params={"select":"hour,source,price_usd,price_btc,readings","order":"hour.asc","limit":"1000","offset":str(page*1000)})
+  since=_hour_iso((now or datetime.now(timezone.utc)).replace(minute=0,second=0,microsecond=0)-timedelta(days=STATUS_DAYS+1))
+  for page in range(20):
+   r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+SRC_HOURLY_TABLE,headers=_sb_headers(),params={"select":"hour,source,readings","hour":"gte."+since,"order":"hour.asc,source.asc","limit":"1000","offset":str(page*1000)})
    r.raise_for_status();items=r.json();rows+=items
    if len(items)<1000:break
- body=source_history_body(rows)
- SRC_HIST_CACHE.update(at=_t.time(),body=body,rows=rows)
- return body
+ SRC_HIST_CACHE.update(at=_t.time(),rows=rows)
+ return rows
 async def refresh_after_ingest():
  # Serverless hosts only poll when someone visits. The Pis push every few seconds to a minute, so
  # use those pushes to keep the aggregate snapshots (and the daily bar) going
@@ -2053,6 +2015,7 @@ async def security_headers(request,call_next):
  elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
  elif path=="/quotes":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=5"
  elif path=="/candles" and resp.headers.get("Cache-Control")!="no-store":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=120, stale-while-revalidate=600"
+ if request.method=="HEAD":resp.headers["Vercel-CDN-Cache-Control"]="no-store"  # an answer without a page is never kept as the page
  return resp
 
 # Chart library, served from this site instead of a public CDN. Fetched once per
@@ -2149,6 +2112,7 @@ async def quotes():
  # requests share one refresh instead of each hitting every venue.
  await refresh_if(quotes_stale,12)
  if A.last is None:raise HTTPException(status_code=503,detail="Price data is loading",headers={"Cache-Control":"no-store"})
+ if not any(c["provider"]=="Haveno" for c in A.contributors):await source_outages()  # for paused_sources(); saved for a minute
  out=A.payload()
  out["notice"]=DATA_NOTICE
  # Lets the price dropdown say "No reading" (BasicSwap answered with no usable book) instead of "Disconnected".
@@ -2162,9 +2126,12 @@ async def quotes():
 HAVENO_NETWORK={"at":0.0,"halted":False}
 HAVENO_NETWORK_FRESH_SECONDS=600
 def paused_sources():
- # Sources whose own network announced a trading halt (fresh note only; a real reading always wins on the page).
+ # Sources whose own network announced a trading halt (fresh note only; a real reading always wins on the page). The note reaches one server, so the
+ # saved outage tells the others.
  import time
- return ["Haveno"] if HAVENO_NETWORK["halted"] and time.time()-float(HAVENO_NETWORK["at"] or 0)<=HAVENO_NETWORK_FRESH_SECONDS else []
+ if time.time()-float(HAVENO_NETWORK["at"] or 0)<=HAVENO_NETWORK_FRESH_SECONDS:return ["Haveno"] if HAVENO_NETWORK["halted"] else []
+ since=datetime.now(timezone.utc)-timedelta(seconds=HAVENO_NETWORK_FRESH_SECONDS)
+ return sorted({x["source"] for x in OUTAGES["rows"] or [] if x.get("reason")=="halted" and (_parse_minute(x.get("last_seen_at")) or since)>since})
 BASICSWAP_NOTE_SOURCE="BasicSwap note";BASICSWAP_NOTE_KINDS=("empty","one_sided","crossed","wide")
 BASICSWAP_NOTE={"at":None,"kind":None};BASICSWAP_NOTE_CACHE={"at":0.0,"data":None}
 async def basicswap_no_offers_note(payload):
@@ -2209,11 +2176,15 @@ async def basicswap_note_latest():
   if rows:data={"at":rows[0].get("observed_at"),"kind":rows[0].get("kind") if rows[0].get("kind") in BASICSWAP_NOTE_KINDS else "empty"}
  BASICSWAP_NOTE_CACHE.update(at=_t.time(),data=data)
  return fresh(data)
+def finite(text):
+ # A number a sender wrote as NaN, Infinity or 1e999 is no number. It would also stop /quotes from being written, so it counts as empty.
+ v=float(text);return v if math.isfinite(v) else None
+async def ingest_json(request):return json.loads(await request.body(),parse_float=finite,parse_constant=lambda name:None)
 @app.post("/api/ingest/basicswap")
 @app.post("/api/basicswap/ingest")
 async def basicswap_ingest(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
  if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
- try:payload=await request.json()
+ try:payload=await ingest_json(request)
  except Exception:raise HTTPException(status_code=400,detail="Invalid JSON")
  items=payload if isinstance(payload,list) else payload.get("snapshots") if isinstance(payload,dict) and isinstance(payload.get("snapshots"),list) else [payload] if isinstance(payload,dict) else []
  items=items[:10]  # defensive cap (a real push has 1-2 items)
@@ -2269,7 +2240,7 @@ async def eigenwallet_ingest(request:Request,x_api_key:str=Header(default="",ali
  # Mirror of the BasicSwap bridge: the Pi's Eigenwallet poll posts the average
  # of the two lowest non-dust mainnet maker asks here (BTC/XMR).
  if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
- try:payload=await request.json()
+ try:payload=await ingest_json(request)
  except Exception:raise HTTPException(status_code=400,detail="Invalid JSON")
  items=payload if isinstance(payload,list) else payload.get("snapshots") if isinstance(payload,dict) and isinstance(payload.get("snapshots"),list) else [payload] if isinstance(payload,dict) else []
  items=items[:10]  # defensive cap (a real push has 1-2 items)
@@ -2315,7 +2286,7 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
  # once durably in Supabase, and pi_<venue> only ever holds ONE displayed quote
  # so a venue can never appear twice in /quotes.
  if not ingest_authorized(request,x_api_key,s.haveno_ingest_key if provider=="Haveno" else None):raise HTTPException(status_code=401,detail="Unauthorized")
- try:payload=await request.json()
+ try:payload=await ingest_json(request)
  except Exception:raise HTTPException(status_code=400,detail="Invalid JSON")
  if provider=="Haveno" and isinstance(payload,dict) and payload.get("note")=="network_status":
   # The pusher reads the RetoSwap network alert and says only whether trading is halted. No price; never counted as a reading.
@@ -2488,13 +2459,6 @@ async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("
  # Nor one built while Supabase was unreachable (recent days would be missing).
  if len(full)<100 or CANDLES_DEGRADED.get():return JSONResponse(body,headers={"Cache-Control":"no-store"})
  return JSONResponse(body)  # plain values already; skipping the framework's re-check saves most of the CPU time
-@app.get("/sources/history")
-async def sources_history_endpoint():
- try:body=await source_history()
- except Exception as e:
-  print("Source history read failure:",exception_text(e)[:160])
-  return JSONResponse({"notice":DATA_NOTICE,"sources":list(SRC_NAMES),"daily":[],"spread_hourly":[]},headers={"Cache-Control":"no-store"})
- return JSONResponse(body,headers={"Cache-Control":"public, max-age=0, s-maxage=600, stale-while-revalidate=1200"})
 # App icons (ChartXMR logo): browser tab, Safari home screen, Chrome/desktop install.
 STATIC_DIR=Path(__file__).with_name("static")
 ICON_FILES={"/favicon.ico":("favicon.ico","image/x-icon"),"/favicon-16.png":("favicon-16.png","image/png"),"/favicon-32.png":("favicon-32.png","image/png"),"/favicon-48.png":("favicon-48.png","image/png"),
@@ -2648,6 +2612,8 @@ def _render_lite(q,candles,unit,rng):
  thor_on=any(isinstance(x,dict) and x.get("provider")=="THORChain" for x in quotes)  # only once its pool qualifies
  thor_pool=(q or {}).get("thorchain_pool")  # its size while it does not count yet
  morph_on=any(isinstance(x,dict) and x.get("provider")=="Morphit" for x in quotes)
+ src_list="Bisq, RetoSwap, Eigenwallet, BasicSwap and THORChain" if thor_on else "Bisq, RetoSwap, Eigenwallet and BasicSwap"
+ welcome="Serai is planned" if thor_on else "THORChain joins once its pool qualifies, Serai is planned"
  n_all=4+(1 if thor_on else 0)+(1 if morph_on else 0)
  thor_note=" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 100 XMR." if thor_on else ""
  if morph_on:thor_note+=" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3."
@@ -2825,18 +2791,18 @@ details.dsec .vtable td{{background:var(--s-high,#222225)}}
 {svg}
 {stats_line}
 {src_table}
-<div class="notice-box"><strong>Reference only. Do not trade from this price.</strong> Built only from decentralized sources (Bisq, RetoSwap, Eigenwallet and BasicSwap), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a>.</div>
+<div class="notice-box"><strong>Reference only. Do not trade from this price.</strong> Built only from decentralized sources ({src_list}), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a>.</div>
 <p class="muted">The price is the average of the sources that are reporting, and each source counts equally. A source may be excluded for a period, for example when this site loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price and the candles saved at that time then use the remaining sources.</p>
 <p class="muted">With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one counts. A single source counts only within 10% of that price. Otherwise no price is shown until a second source returns.</p>
 <p class="muted">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.{thor_note} This site takes no prices directly from centralized exchanges. People who post offers set their own prices, and many follow exchange prices. Bisq and RetoSwap offers can also be a percentage of a market price, which those networks' own software works out from outside data that includes exchanges.</p>
-<p class="muted">Other decentralized markets are welcome: THORChain joins once its pool qualifies, Serai is planned, and anyone can suggest a source.</p>
+<p class="muted">Other decentralized markets are welcome: {welcome}, and anyone can suggest a source.</p>
 <p class="muted">To learn how a source works, see its own site: <a href="https://basicswapdex.com/docs/user-guides" rel="noopener noreferrer" target="_blank">BasicSwap</a>, <a href="https://bisq.network/getting-started/" rel="noopener noreferrer" target="_blank">Bisq</a>, <a href="https://docs.eigenwallet.org/getting_started/first_swap" rel="noopener noreferrer" target="_blank">Eigenwallet</a>, <a href="https://retoswap.com/" rel="noopener noreferrer" target="_blank">RetoSwap</a>. These are outside sites that ChartXMR does not control, and any site can change without notice. Not affiliated with any source listed.</p>
 <p class="muted">ChartXMR is independent and runs its own nodes. Donations in Monero fund hardware upgrades for those nodes.<span class="xmr-well">85wDBZgSQ5d67aPLAkgDgBUEu4b1voAxjMJEg2qP2owtcRoQ5b6n7VfRKaQW2j9yZJGZnE6Vk36yA1Cqwc1rUbyQ3TSDLsT</span></p>
 {liq_block}
 <h2>How it works</h2>
 <div class="dgrp-list">
 <details class="dsec"><summary>How prices are read</summary><p>Each source's price is the midpoint between its best buy and best sell offer. Eigenwallet lists only sell offers, so its price is the average of its two lowest and tends to sit slightly above a midpoint. BasicSwap's price is found the same way when its buy side can't be used. Network fees, swap fees and deposits are not included. Very small offers and offers far from the rest are ignored.</p><table class="vtable"><tr><td><strong>Bisq, Eigenwallet</strong></td><td>XMR/BTC, converted to dollars.</td></tr><tr><td><strong>BasicSwap</strong></td><td>XMR/BTC, converted to dollars. Its USDT0 and USDC offers count too when there are enough of them, and its dollar price is the middle of those readings.</td></tr><tr><td><strong>RetoSwap</strong></td><td>Dollar offers directly: USD, USDT, USDC and DAI. Its XMR/BTC offers set its price in the BTC view and help set the BTC/USD rate.</td></tr><tr><td><strong>THORChain</strong></td><td>XMR/BTC from its pools, converted to dollars, once its XMR pool qualifies.</td></tr></table><p>Prices quoted in BTC are converted with a BTC/USD rate taken from RetoSwap's and Bisq's own offers, ignoring very small ones and any far from the rest. The two are averaged when within 5% of each other; further apart, the one closer to the last rate they agreed on is used. When only one is reporting, its rate alone affects every converted price. A rate older than 30 minutes is never used. Dollar stablecoins count as $1. The result can differ from exchange rates.</p><p>The BTC view is the average of the sources' own BTC prices, with no conversion. The <a href="https://github.com/chartxmr/chartxmr#how-the-reference-is-calculated" rel="noopener" target="_blank">exact rules</a> are published with the source code.</p></details>
-<details class="dsec"><summary>Chart history</summary><p>Daily bars from 2016 through November 30, 2026 come from Bisq's public trade history, converted to USD and smoothed, with days far out of line with their neighbours left out. December 1 and 2, 2026 have no bars. From December 3, 2026 onward, bars open at the previous close and follow the live price (a sudden jump of more than 20% counts only once it holds for several minutes), using whichever sources were reporting at the time. This site knows of no public archive of these offers, so this history could not be rebuilt later.</p></details>
+<details class="dsec"><summary>Chart history</summary><p>Daily bars from 2016 through November 30, 2026 come from Bisq's public trade history, converted to USD and smoothed, with days far out of line with their neighbours left out. December 1 and 2, 2026 have no bars: the sources and the method were still changing, so the readings from those days are not shown. From December 3, 2026 onward, bars open at the previous close and follow the live price (a sudden jump of more than 20% counts only once it holds for several minutes), using whichever sources were reporting at the time. This site knows of no public archive of these offers, so this history could not be rebuilt later.</p></details>
 </div>
 <p class="muted" style="margin-top:24px">No ads, no tracking, no accounts, no JavaScript required. No sponsorships, promotions or paid listings. Donations are the only money this site takes, and they never affect the price or which sources are included. Contact: <a href="https://x.com/chartxmr" rel="noopener" target="_blank">@chartxmr on X</a>. <a href="https://github.com/chartxmr/chartxmr" rel="noopener" target="_blank">Source code</a> (AGPL-3.0).</p>
 </main></body></html>"""
@@ -2844,9 +2810,8 @@ async def _serve_lite(request:Request,unit:str,rng:str):
  if request.url.query:return RedirectResponse(_lite_path(unit,rng),status_code=308)
  await refresh_if(quotes_stale,12)
  q=A.payload()
- CANDLES_DEGRADED.set(False)
- candles=await (daily_candles_btc(10000) if unit=="btc" else daily_candles(10000))
- degraded=len(candles)<100 or CANDLES_DEGRADED.get() or not positive_number((q.get("benchmark") or {}).get("price_btc" if unit=="btc" else "price"))
+ candles,degraded=await _candles_for(unit,None)
+ degraded=degraded or not positive_number((q.get("benchmark") or {}).get("price_btc" if unit=="btc" else "price"))
  cache="no-store" if degraded else "public, max-age=0, s-maxage=15, stale-while-revalidate=30"
  return safe_html(_render_lite(q,candles,unit,rng),cache=cache)
 @app.get("/lite",response_class=HTMLResponse)
@@ -2895,7 +2860,7 @@ async def source_outages():
   rows=[]
   if _sb_ready():
    try:
-    r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+OUTAGE_TABLE,headers=_sb_headers(),params={"select":"source,started_at,last_seen_at","order":"started_at.desc","limit":"1000"});r.raise_for_status();rows=r.json()
+    r=await asyncio.wait_for(C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+OUTAGE_TABLE,headers=_sb_headers(),params={"select":"source,started_at,last_seen_at,reason","order":"started_at.desc","limit":"1000"}),4);r.raise_for_status();rows=r.json()
    except Exception as e:print("Source outage read failure:",exception_text(e)[:160]);rows=OUTAGES["rows"] or []
   OUTAGES.update(at=_t.monotonic(),rows=rows)
  out={}
@@ -2968,10 +2933,8 @@ def status_coverage(rows,live=None,now=None,notes=None,outages=None):
  first=max(floor,(now_m-timedelta(days=STATUS_DAYS-1)).replace(hour=0,minute=0))
  tot=[linked(n,first,now_m) for n in SRC_NAMES]
  out["connected"]={**{n:pct(*x) for n,x in zip(SRC_NAMES,tot)},"all":pct(sum(x[0] for x in tot),sum(x[1] for x in tot))}
- for key,delta in (("24h",timedelta(hours=24)),("7d",timedelta(days=7)),("30d",timedelta(days=30)),("all",None)):
-  a=floor if delta is None else now_m-delta
-  # whole hours only, so archive hours are never split
-  a=a.replace(minute=0) if a.minute and delta is not None else a
+ for key,delta in (("24h",timedelta(hours=24)),("7d",timedelta(days=7)),("30d",timedelta(days=30))):
+  a=(now_m-delta).replace(minute=0)  # whole hours only, so archive hours are never split
   w={n:share(n,a,now_m)[0] for n in SRC_NAMES};w["minutes"]=share(SRC_NAMES[0],a,now_m)[1];out["windows"][key]=w
  d=first
  while d<now_m:
@@ -3023,7 +2986,7 @@ def status_payload(q,cov):
 async def _status_data():
  await refresh_if(quotes_stale,12)
  q=A.payload()
- try:await source_history();rows=SRC_HIST_CACHE.get("rows") or []
+ try:rows=await source_history()
  except Exception as e:print("Status read failure:",exception_text(e)[:160]);rows=[]
  try:live=await status_live()
  except Exception as e:print("Status live read failure:",exception_text(e)[:160]);live=None
@@ -3080,5 +3043,8 @@ async def terms():return _page("terms.html")
 async def privacy():return _page("privacy.html")
 @app.get("/pages.css",include_in_schema=False)
 async def pages_css():return Response(content=(PAGES_DIR/"pages.css").read_text(),media_type="text/css",headers={"Cache-Control":"public, max-age=86400"+CDN_DAY})
+# Uptime monitors and link checkers ask for the headers only (HEAD). Every page answers them as it answers a visit.
+for _route in app.routes:
+ if "GET" in (getattr(_route,"methods",None) or ()):_route.methods.add("HEAD")
 # Every fixed address on the site, for one_address_per_page().
 PLAIN_PATHS={r.path for r in app.routes if "GET" in (getattr(r,"methods",None) or ()) and "{" not in r.path and not r.path.startswith("/lite")}

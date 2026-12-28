@@ -72,3 +72,49 @@ def test_status_counts_basicswap_no_offer_minutes_as_connected():
     day = next(d for d in cov["days"] if d["day"] == "2026-12-20")
     assert day["BasicSwap"] > 0 and day["Haveno"] == 0
     assert cov["windows"]["24h"]["BasicSwap"] == round(100 * 60 / (24 * 60), 1)
+
+
+class _Answers:
+    """A local BasicSwap that answers every question the same way."""
+    def __init__(self, data):
+        self.data = data
+
+    def post(self, *a, **k):
+        return self
+
+    get = post
+    status_code = 200
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.data
+
+
+def test_an_error_inside_a_normal_answer_is_a_failed_read_not_an_empty_book(monkeypatch):
+    import pytest
+    sent = []
+    monkeypatch.setattr(bp, "post_snapshot", lambda *a: sent.append(a) or True)
+    busy = _Answers({"error": "timed out"})
+    with pytest.raises(RuntimeError, match="timed out"):
+        bp.fetch_basicswap_offers(busy)
+    # Stablecoin offers read a few minutes ago must not stand in for the Bitcoin book.
+    offers = [{"coin_from": "Monero", "coin_to": "USDC (Arc)", "rate": "400", "amount_from": "5", "amount_to": "2000"}] * 3
+    monkeypatch.setattr(bp, "DOLLAR_CACHE", {"at": 0.0, "good_at": bp.time.time(), "offers": offers, "off": False})
+    bp.push_once(busy, "https://example.invalid/api/ingest/basicswap")
+    assert sent == []  # no reading and no "no offers" note
+    assert bp.fetch_basicswap_dollar_offers(busy) == offers  # the last good list stays
+
+
+def test_an_empty_book_is_still_reported_as_empty(monkeypatch):
+    sent = []
+    monkeypatch.setattr(bp, "DOLLAR_CACHE", {"at": 0.0, "good_at": 0.0, "offers": [], "off": False})
+    monkeypatch.setattr(bp, "post_snapshot", lambda c, e, snap, label, detail: sent.append(snap) or True)
+    bp.push_once(_Answers([]), "https://example.invalid/api/ingest/basicswap")
+    assert len(sent) == 1 and sent[0]["note"] == "no_offers"
+
+
+def test_old_stablecoin_offers_are_dropped_after_15_minutes_of_errors(monkeypatch):
+    monkeypatch.setattr(bp, "DOLLAR_CACHE", {"at": 0.0, "good_at": bp.time.time() - 901, "offers": [{"x": 1}], "off": False})
+    assert bp.fetch_basicswap_dollar_offers(_Answers({"error": "busy"})) == []

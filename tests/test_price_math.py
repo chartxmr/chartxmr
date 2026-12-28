@@ -376,33 +376,6 @@ def test_source_hours_use_median_per_hour_and_skip_public_bisq():
     assert out["BasicSwap"]["price_usd"] is None and out["BasicSwap"]["readings"] == 10
 
 
-def test_spread_history_applies_5_percent_check():
-    rows = [{"hour": "2026-12-08T14:00:00Z", "source": n, "price_usd": p, "price_btc": None}
-            for n, p in (("Bisq", 348.0), ("Haveno", 350.0), ("BasicSwap", 352.0), ("Eigenwallet", 500.0))]
-    body = app.source_history_body(rows)
-    pt = body["spread_hourly"][0]
-    assert pt["usd"] == pytest.approx(100 * (352 - 348) / 348, abs=1e-3)  # 500 left out
-    assert "btc" not in pt
-    assert body["daily"][0]["usd"]["Eigenwallet"] == 500.0  # overlay still shows each source's own price
-
-
-def test_readings_received_share_of_hours():
-    from datetime import datetime, timezone
-    now = datetime(2026, 12, 9, 12, 30, tzinfo=timezone.utc)
-    rows = []
-    for h in range(24):  # Haveno every hour, Bisq half of them
-        stamp = f"2026-12-08T{h:02d}:00:00Z"
-        rows.append({"hour": stamp, "source": "Haveno", "price_usd": 350.0, "price_btc": None})
-        if h % 2 == 0:
-            rows.append({"hour": stamp, "source": "Bisq", "price_usd": 351.0, "price_btc": None})
-    cov = app.source_history_body(rows, now=now)["coverage"]
-    assert cov["hours"] == 6 * 24 + 12  # window starts Dec 3 00:00 (archive start), ends Dec 9 12:00
-    total = cov["hours"]
-    assert cov["pct"]["Haveno"] == round(100 * 24 / total, 1)
-    assert cov["pct"]["Bisq"] == round(100 * 12 / total, 1)
-    assert cov["pct"]["Eigenwallet"] == 0.0
-
-
 def test_book_rule_wide_book_is_left_out():
     # BasicSwap best buy 0.0062, best sell 0.00741784 (~18% wide).
     buys = [(0.0062, 1.0), (0.0061, 2.0), (0.0060, 1.0)]

@@ -41,7 +41,7 @@ def test_only_the_feed_and_embed_are_open(monkeypatch):
     assert "x-frame-options" not in e.headers and "frame-ancestors" not in e.headers["content-security-policy"] and "default-src 'none'" in e.headers["content-security-policy"]
     assert "localStorage" not in e.text and "document.cookie" not in e.text
     assert e.headers["cross-origin-resource-policy"] == "cross-origin"
-    for path in ("/", "/terms", "/developers", "/api-terms", "/privacy", "/robots.txt", "/sources/history"):
+    for path in ("/", "/terms", "/developers", "/api-terms", "/privacy", "/robots.txt"):
         h = c.get(path).headers
         assert h["x-frame-options"] == "DENY" and "access-control-allow-origin" not in h, path
 
@@ -147,7 +147,7 @@ def test_no_other_data_path_is_open_to_other_sites():
     from starlette.responses import Response
 
     async def answer(_): return Response("{}", media_type="application/json")
-    for path in ("/quotes", "/candles", "/status.json", "/lite", "/sources/history", "/api/thorchain/xmr-pool"):
+    for path in ("/quotes", "/candles", "/status.json", "/lite", "/api/thorchain/xmr-pool"):
         req = Request({"type": "http", "method": "GET", "path": path, "query_string": b"", "headers": [(b"host", b"www.chartxmr.com")], "scheme": "https", "server": ("www.chartxmr.com", 443)})
         h = asyncio.run(app.security_headers(req, answer)).headers
         assert "access-control-allow-origin" not in h and h["cross-origin-resource-policy"] == "same-origin" and h["x-frame-options"] == "DENY", path

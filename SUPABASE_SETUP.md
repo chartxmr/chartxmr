@@ -2,7 +2,7 @@
 
 1. In Supabase SQL Editor, run:
    - `supabase/hardening-2026-12.sql` (creates `xmr_quote_snapshots`, `xmr_daily_candles`, and `xmr_daily_candles_btc` with forced RLS, service-role only)
-   - `supabase/source-hourly.sql` (permanent hourly price per source, used for the source history in About; the site fills it in automatically)
+   - `supabase/source-hourly.sql` (permanent hourly record per source: its price, and the minutes that had a reading, used for Status; the site fills it in automatically)
    - `supabase/fx-daily-candles.sql` (permanent daily bars in other currencies, e.g. EUR; optional: the site offers USD and BTC only)
    - `supabase/hourly-candles.sql` (creates permanent 1-hour USD + BTC archive `xmr_hourly_candles` with forced RLS and backfills closed hours since `2026-12-03`)
    - `supabase/source-outages.sql` (outages of a source itself, left out of the Status figure; the site fills it in automatically)
