@@ -213,3 +213,34 @@ def test_a_failed_read_is_reported_as_failed_not_as_no_reading(monkeypatch):
     for load in (app.supabase_latest_basic_swap, app.supabase_latest_eigenwallet, app.supabase_latest_haveno, app.supabase_latest_bisq):
         with pytest.raises(RuntimeError):
             asyncio.run(load())
+
+
+def test_a_read_that_fails_once_is_tried_again(monkeypatch):
+    calls = {}
+
+    def once(name):
+        async def load():
+            calls[name] = calls.get(name, 0) + 1
+            if calls[name] == 1:
+                raise RuntimeError("connection closed")
+            return ALL_NOW[name]
+        return load
+
+    ALL_NOW = {"basic_swap": reading("BasicSwap", 400.0, 0.0080), "haveno": reading("Haveno", 404.0, 0.0081),
+               "bisq": reading("Bisq", 410.0, 0.0082), "eigenwallet": reading("Eigenwallet", 415.0, 0.0083)}
+    a = server(monkeypatch, {n: once(n) for n in ALL_NOW})
+    asyncio.run(a.refresh())
+    assert len(a.contributors) == 4 and set(calls.values()) == {2}
+
+
+def test_a_failed_read_is_tried_only_once_more(monkeypatch):
+    calls = []
+
+    async def load():
+        calls.append(1)
+        raise RuntimeError("down")
+
+    a = server(monkeypatch, {n: gives(r) for n, r in ALL.items()} | {"bisq": load})
+    with pytest.raises(RuntimeError, match="Bisq"):
+        asyncio.run(a.refresh())
+    assert len(calls) == 2

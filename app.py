@@ -1460,7 +1460,13 @@ class Aggregator:
   async def newest(provider,attr,loader):
    record=fresh_bridge_record(getattr(self,attr));broken=False
    if record is None or record_age(record)>BRIDGE_MEMORY_TRUST_SECONDS:
-    try:stored=await loader()
+    began=asyncio.get_running_loop().time()
+    try:
+     try:stored=await loader()
+     except Exception:
+      # One more try after a quick failure, such as a connection that closed while the server was paused.
+      if asyncio.get_running_loop().time()-began>2:raise
+      await asyncio.sleep(0.2);stored=await loader()
     except Exception as e:print(provider+" Supabase recovery failure:",repr(e));stored=None;broken=True
     if stored and (record is None or record_age(stored)<record_age(record)):record=stored
     held=fresh_bridge_record(getattr(self,attr))  # one may have arrived meanwhile
@@ -2084,6 +2090,7 @@ def price_feed_body(a,now=None):
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
   "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
 PRICE_FEED_WAIT_SECONDS=8.0  # callers commonly give up after 10
+PRICE_FEED_HELD_WAIT_SECONDS=4.0  # with a current price already in hand
 def price_feed_cache(body,now=None,late=False):
  # Near the 10-minute limit the answer is not cached, so a cached price is never older than that.
  if body["updated_at"]:
@@ -2104,7 +2111,10 @@ async def price_feed(request:Request):
  # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
  if set(request.query_params.getlist("accept_terms"))!={"yes"}:
   return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300, s-maxage=3600"})
- try:await asyncio.wait_for(refresh_if(quotes_stale,PRICE_FEED_WAIT_SECONDS),PRICE_FEED_WAIT_SECONDS+.5)
+ try:now_held=price_feed_body(A);held=bool(now_held["updated_at"]) and price_feed_cache(now_held)!="no-store"
+ except Exception:held=False
+ wait=PRICE_FEED_HELD_WAIT_SECONDS if held else PRICE_FEED_WAIT_SECONDS
+ try:await asyncio.wait_for(refresh_if(quotes_stale,wait),wait+.5)
  except asyncio.TimeoutError:pass
  late=quotes_stale()  # the refresh failed or was too slow; the last price is still used while its readings are current
  try:body=price_feed_body(A)

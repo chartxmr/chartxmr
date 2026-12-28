@@ -115,10 +115,18 @@ def test_a_slow_refresh_does_not_hold_the_answer(monkeypatch):
     async def slow():
         await asyncio.sleep(5)
 
-    monkeypatch.setattr(app, "PRICE_FEED_WAIT_SECONDS", 0.1)
+    monkeypatch.setattr(app, "PRICE_FEED_HELD_WAIT_SECONDS", 0.1)  # a current price is in hand
     began = datetime.now(timezone.utc)
     r = served(monkeypatch, agg(60, now=began), True, slow)
     assert r.status_code == 200 and r.json()["usd"] == 400.12 and (datetime.now(timezone.utc) - began).total_seconds() < 3
+    monkeypatch.setattr(app, "PRICE_FEED_WAIT_SECONDS", 0.1)  # nothing in hand
+    began = datetime.now(timezone.utc)
+    r = served(monkeypatch, agg(3600, now=began), True, slow)
+    assert r.status_code == 503 and (datetime.now(timezone.utc) - began).total_seconds() < 3
+
+
+def test_callers_with_a_ten_second_limit_always_get_an_answer():
+    assert app.PRICE_FEED_HELD_WAIT_SECONDS < app.PRICE_FEED_WAIT_SECONDS <= 8.5
 
 
 def test_embed_keeps_the_chart_library_credit():
