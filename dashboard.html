@@ -714,6 +714,12 @@ html body #srcMenu .srow:not(#_):not(#__):not(#___):not(#____){align-items:cente
 #srcMenu .sgo{flex:none;width:15px;height:15px;margin-left:-18px;color:var(--t-3)}
 #srcMenu a.srow:active{opacity:.6}@media(hover:hover){html body #srcMenu a.srow:hover:not(#_):not(#__):not(#___):not(#____){color:var(--t-1)}#srcMenu a.srow:hover .sgo{color:var(--t-1)}}
 #srcMenu a.srow:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-radius:4px}
+#srcMenu .sown{width:0;min-width:100%;margin:6px 0 8px;font-size:12px;line-height:17px;color:var(--t-3)}
+html body #srcMenu .sshare:not(#_):not(#__):not(#___):not(#____){display:flex;align-items:center;justify-content:space-between;width:calc(100% + 28px);height:44px;margin:0 -14px -10px;padding:0 14px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--t-1);font:560 13px/1 "Geist",system-ui,sans-serif;text-align:left;cursor:pointer}
+html body #srcMenu .sshare[hidden]:not(#_):not(#__):not(#___):not(#____):not(#_____){display:none}
+#srcMenu .sshare svg{width:18px;height:18px;margin-right:-2px;overflow:visible}
+#srcMenu .sshare:active{opacity:.6}
+#srcMenu .sshare:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
 /* The selected bar's figures step aside while the source menu is open; both sit under the price. */
 html body:has(#srcMenu:not([hidden])) #ohlcLabel:not(#_):not(#__):not(#___){visibility:hidden}
 /* Drawing tools: a small menu under the wrench, the same at every width. It lies over the chart; nothing below it moves. */
@@ -1258,7 +1264,7 @@ function renderInfo(q){
 </ul>
 <h3>More detail</h3>
 <div class="more">
-<details data-k="usd"><summary>How prices are read</summary><p class="fine"><b>Sources.</b> Each source's price is the midpoint between its best buy and best sell offer. Eigenwallet lists only sell offers, so its price is the average of its two lowest and can sit above a midpoint. BasicSwap's price is found the same way when its buy side can't be used. Network fees, swap fees and deposits are not included. Very small offers and offers far from the rest are ignored.</p><p class="fine"><b>Which offers are used.</b></p><div class="eras"><div class="era"><span class="ed">Bisq, Eigenwallet</span><span class="et">XMR/BTC, converted to dollars.</span></div><div class="era"><span class="ed">BasicSwap</span><span class="et">XMR/BTC, converted to dollars. Its USDT0 and USDC offers count too when there are enough of them, and its dollar price is the middle of those readings.</span></div><div class="era"><span class="ed">RetoSwap</span><span class="et">Dollar offers directly: USD, USDT, USDC and DAI. Its XMR/BTC offers set its price in the BTC view and help set the BTC/USD rate.</span></div><div class="era"><span class="ed">THORChain</span><span class="et">XMR/BTC from its pools, converted to dollars, once its XMR pool qualifies.</span></div></div><p class="fine"><b>Dollars.</b> Prices quoted in BTC are converted with a BTC/USD rate taken from RetoSwap's and Bisq's own offers, ignoring very small ones and any far from the rest. The two are averaged when within 5% of each other; further apart, the one closer to the last rate they agreed on is used. When only one is reporting, its rate alone affects every converted price. A rate older than 30 minutes is never used. Dollar stablecoins count as $1. The result can differ from exchange rates.</p><p class="fine"><b>BTC view.</b> The average of the sources' own BTC prices, with no conversion.</p><p class="fine">The <a href="https://github.com/chartxmr/chartxmr#how-the-reference-is-calculated" rel="noopener" target="_blank">exact rules</a> are published with the source code.</p></details>
+<details data-k="usd"><summary>How prices are read</summary><p class="fine"><b>Sources.</b> Each source's price is calculated by this site from the open offers it receives from that source. It is not a price set or published by the source. It is the midpoint between the best buy and best sell offer. Eigenwallet lists only sell offers, so its price is the average of its two lowest and can sit above a midpoint. BasicSwap's price is found the same way when its buy side can't be used. Network fees, swap fees and deposits are not included. Very small offers and offers far from the rest are ignored.</p><p class="fine"><b>Which offers are used.</b></p><div class="eras"><div class="era"><span class="ed">Bisq, Eigenwallet</span><span class="et">XMR/BTC, converted to dollars.</span></div><div class="era"><span class="ed">BasicSwap</span><span class="et">XMR/BTC, converted to dollars. Its USDT0 and USDC offers count too when there are enough of them, and its dollar price is the middle of those readings.</span></div><div class="era"><span class="ed">RetoSwap</span><span class="et">Dollar offers directly: USD, USDT, USDC and DAI. Its XMR/BTC offers set its price in the BTC view and help set the BTC/USD rate.</span></div><div class="era"><span class="ed">THORChain</span><span class="et">XMR/BTC from its pools, converted to dollars, once its XMR pool qualifies.</span></div></div><p class="fine"><b>Dollars.</b> Prices quoted in BTC are converted with a BTC/USD rate taken from RetoSwap's and Bisq's own offers, ignoring very small ones and any far from the rest. The two are averaged when within 5% of each other; further apart, the one closer to the last rate they agreed on is used. When only one is reporting, its rate alone affects every converted price. A rate older than 30 minutes is never used. Dollar stablecoins count as $1. The result can differ from exchange rates.</p><p class="fine"><b>BTC view.</b> The average of the sources' own BTC prices, with no conversion.</p><p class="fine">The <a href="https://github.com/chartxmr/chartxmr#how-the-reference-is-calculated" rel="noopener" target="_blank">exact rules</a> are published with the source code.</p></details>
 <details data-k="hist"><summary>Updates and chart history</summary><p class="fine"><b>Updates.</b> Each source is checked about once or twice a minute. A reading older than 10 minutes is not used.</p><p class="fine"><b>Status.</b> The share of minutes in the last 30 days in which this site had a current reading from a source. Time when a source itself was offline is left out: a trading halt its network reports, or a maker list that is down. Every other gap counts, whatever caused it. Days are in UTC.</p><div class="eras"><div class="era"><span class="ed">2016 to Nov 30, 2026</span><span class="et">Bisq's public trade history, bundled with the site and converted to USD.</span></div><div class="era"><span class="ed">Dec 1 to 2, 2026</span><span class="et">No bars. The sources and the method were still changing, so the readings from those days are not shown.</span></div><div class="era now"><span class="ed">Dec 3, 2026 onward</span><span class="et"><b>Recorded live, one day at a time.</b> This site knows of no public archive of these offers, so this history could not be rebuilt later.</span></div></div><p class="fine"><b>Details.</b></p><ul class="short"><li>Bisq history is smoothed, and days far out of line with their neighbours are left out, so it may not match other charts.</li><li>Live bars open at the previous close and follow the live price. A sudden jump of more than 20% counts only once it holds for several minutes. This is meant to keep brief bad readings off the chart. They use whichever sources were reporting at the time, so an outage can leave a gap or move a bar's high, low or close.</li><li>Days and weeks follow UTC. Weekly bars start on Monday.</li></ul></details>
 <details data-k="disc"><summary>Reference only: full notice</summary><p class="fine">Reference only. Do not trade from this price. It is an estimate from other people's open offers, may be wrong or delayed, and nobody has agreed to trade at it. A source may be excluded at any time, which changes the price and can affect the chart's bars. This is an independent service on limited infrastructure without redundancy, so delays, gaps, outages and errors can happen. This site is not an exchange or swap service: you can't trade here, and it does not buy, sell or hold anything or give financial advice. Always check the venue before trading.</p></details>
 </div>
@@ -1361,6 +1367,9 @@ setInterval(()=>{if(!document.hidden)srcAges()},1000);
 const SRC_SITE={BasicSwap:"https://basicswapdex.com/docs/user-guides",Bisq:"https://bisq.network/getting-started/",Eigenwallet:"https://docs.eigenwallet.org/getting_started/first_swap",Haveno:"https://retoswap.com/"};
 const SRC_OUT='<svg class="sgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Opens its site in a new tab"><path d="M8 7h9v9"/><path d="M17 7 7 17"/></svg>';
 const srcRow=(n,cls,attrs,inner)=>SRC_SITE[n]?`<a class="srow${cls}" href="${SRC_SITE[n]}" target="_blank" rel="noopener noreferrer"${attrs}>${inner}${SRC_OUT}</a>`:`<div class="srow${cls}"${attrs}>${inner}<i class="sgo"></i></div>`;
+// Under the sources: whose numbers these are, then Share, with the same icon as the chart's share button.
+const SRC_OWN=from=>`<p class="sown">Each price is calculated by ChartXMR from ${from}. Not affiliated with any source listed.</p><button type="button" id="srcShare" class="sshare" aria-label="Share the source prices as a picture"><span>Share</span>${($("shareBtn")?.querySelector("svg")||{}).outerHTML||""}</button>`;
+let SRC_PIC=null;
 // A refresh waits while a finger is on the menu, so the row being tapped isn't replaced under it.
 let srcHold=0,srcNext=null;
 $("srcMenu")?.addEventListener("pointerdown",()=>{srcHold=Date.now()+5000});
@@ -1391,10 +1400,16 @@ function renderSrcMenu(q){
   const tp=q&&q.thorchain_pool,tx=tp?Number(tp.xmr):NaN,full=v=>v>=10?Math.floor(v).toLocaleString("en-US"):v>=.1?(Math.floor(v*10)/10).toFixed(1):"<0.1";
   const thor=tx>=0?(tp.state==="filling"?full(tx)+" / "+Number(tp.min_xmr).toLocaleString("en-US")+" XMR":tp.state==="halted"?"Trading halted":tp.state==="closed"?"Not open yet":"Waiting"):((q&&q.quotes)||[]).some(x=>x&&x.provider==="THORChain")?"Waiting":"Coming soon";
   const soon=rows&&!order.includes("THORChain")?srcRow("THORChain"," out","",`<span>THORChain</span><span class="num st">${esc(thor)}</span>`):"";
+  const from=by.THORChain?"open offers and pools":"open offers";
   const old={},u=showBtc?"btc":"usd";if(m.dataset.unit===u)m.querySelectorAll(".srow[data-v]").forEach(r=>{old[r.dataset.src]=Number(r.dataset.v)});
-  const had=m.contains(document.activeElement)&&document.activeElement.getAttribute("href");
-  m.innerHTML=rows+soon+(rows?srcRow("Serai"," out","",`<span>Serai</span><span class="num st">Planned</span>`)+notes:"");m.dataset.unit=u;srcAges();
-  if(had){const a=m.querySelector(`a[href="${had}"]`);if(a)a.focus({preventScroll:true})}
+  const af=m.contains(document.activeElement)?document.activeElement:null,had=af&&(af.id==="srcShare"?"#srcShare":`a[href="${af.getAttribute("href")}"]`);
+  m.innerHTML=rows+soon+(rows?srcRow("Serai"," out","",`<span>Serai</span><span class="num st">Planned</span>`)+notes+SRC_OWN(from):"");m.dataset.unit=u;srcAges();
+  // What the Share row draws: the price and each source's own row, as listed above.
+  const main=showBtc?Number(b.price_btc):Number(b.price),share=$("srcShare");
+  SRC_PIC=main>0&&rows?{at:q.timestamp,from,price:showBtc?main.toFixed(6)+" BTC":fmt(main),used:[...m.querySelectorAll(".srow[data-v]")].length,
+    list:[...m.querySelectorAll(".srow")].filter(r=>order.some(n=>SRCN(n)===r.firstChild.firstChild.textContent)).map(r=>[r.firstChild.firstChild.textContent,r.querySelector(".num").textContent,!!r.dataset.v])}:null;
+  if(share)share.hidden=!SRC_PIC;
+  if(had){const a=m.querySelector(had);if(a)a.focus({preventScroll:true})}
   // A source whose price changed gets the same brief tint as the main price.
   if(!m.hidden&&!matchMedia("(prefers-reduced-motion:reduce)").matches)m.querySelectorAll(".srow[data-v]").forEach(r=>{const a=old[r.dataset.src],v=Number(r.dataset.v),el=r.querySelector(".num");if(!(a>0)||(showBtc?a.toFixed(6)===v.toFixed(6):a.toFixed(2)===v.toFixed(2)))return;
     el.style.transition="none";el.style.color=v>a?"#9be0bb":"#f0a8a8";void el.offsetWidth;el.style.transition="color 1.8s ease-out";el.style.color=""});
@@ -1743,7 +1758,26 @@ setInterval(pc,1500);
       logo.onload=function(){var h=84;x.drawImage(logo,W-P-h*logo.width/logo.height,74,h*logo.width/logo.height,h);fin()};logo.onerror=fin;logo.src='/logo-mark.png?v=12';
     }catch(e){}
   }
-  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.dshare'))shareOffers()});
+  // The price and each source's own row as a square picture, with the time (UTC).
+  function shareSources(){
+    try{
+      var d=SRC_PIC;if(!d)return;
+      var W=1080,H=1080,P=72,R=W-P,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),F='"Geist",system-ui,-apple-system,sans-serif';
+      var put=function(t,px,py,size,weight,color,al){x.font=weight+' '+size+'px '+F;x.fillStyle=color;x.textAlign=al||'left';x.fillText(t,px,py)};
+      x.fillStyle='#101011';x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
+      put('Monero price by source',P,112,46,600,'#f4f4f5');
+      var at=new Date(d.at);put(isNaN(at)?'':at.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})+', '+at.toISOString().slice(11,16)+' UTC',P,156,26,400,'#8a8a93');
+      put(d.used>1?'Average of '+d.used+' sources':'Price from 1 source',P,250,28,400,'#a1a1aa');put(d.price,P,344,92,600,'#f4f4f5');
+      x.fillStyle='#262629';x.fillRect(P,396,W-P*2,2);
+      var rh=Math.min(112,500/d.list.length),y0=398+(500-rh*d.list.length)/2;
+      d.list.forEach(function(v,i){var y=y0+rh*(i+.5)+14;put(v[0],P,y,38,400,'#c4c4cb');put(v[1],R,y,42,v[2]?600:400,v[2]?'#f4f4f5':'#8a8a93','right')});
+      x.fillStyle='#262629';x.fillRect(P,898,W-P*2,2);
+      put('Calculated by ChartXMR from '+d.from+'.',R,976,25,400,'#8a8a93','right');put('Not affiliated with any source listed.',R,1012,25,400,'#8a8a93','right');
+      var logo=new Image(),fin=function(){put('chartxmr.com',P,996,32,500,'#f4f4f5');c.toBlob(function(b){if(b)preview(b,'Share the source prices')},'image/png')};
+      logo.onload=function(){var h=84;x.drawImage(logo,R-h*logo.width/logo.height,74,h*logo.width/logo.height,h);fin()};logo.onerror=fin;logo.src='/logo-mark.png?v=12';
+    }catch(e){}
+  }
+  document.addEventListener('click',function(e){if(!e.target.closest)return;if(e.target.closest('.dshare'))shareOffers();else if(e.target.closest('#srcShare'))shareSources()});
   function shareChart(){
     try{
       if(typeof chart==='undefined'||!chart||!chart.takeScreenshot)return;
