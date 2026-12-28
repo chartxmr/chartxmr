@@ -1795,13 +1795,17 @@ setInterval(pc,1500);
       var tfb=document.querySelector('#timeframes button[data-tf].active'),tfl=tfb?tfb.textContent:'';
       x.textBaseline='alphabetic';x.fillStyle='#a1a1aa';x.font='500 '+Math.round(13*dpr)+'px '+F;
       x.fillText(pair+(tfl?'  ·  '+tfl:''),pad,Math.round(30*dpr));
-      x.fillStyle='#f4f4f5';x.font='700 '+Math.round(34*dpr)+'px '+F;x.fillText(price,pad,Math.round(70*dpr));
-      if(chg){var pw=x.measureText(price).width;x.font='600 '+Math.round(16*dpr)+'px '+F;x.fillStyle=/^-/.test(chg)?'#e0605e':'#3fae84';x.fillText(chg,pad+pw+Math.round(10*dpr),Math.round(70*dpr))}
+      // The logo is as tall as the two text lines; a long price gets smaller rather than run into it.
+      var lt=Math.round(21*dpr),lh=Math.round(49*dpr),size=34,cw=0,pw=0,wide=function(s,w){x.font=w+' '+Math.round(s*dpr)+'px '+F};
+      if(chg){wide(16,600);cw=x.measureText(chg).width+Math.round(10*dpr)}
+      for(;;size--){wide(size,700);pw=x.measureText(price).width;if(size<=20||pw+cw<=c.width-pad*2-lh-16*dpr)break}
+      x.fillStyle='#f4f4f5';x.fillText(price,pad,Math.round(70*dpr));
+      if(chg){wide(16,600);x.fillStyle=/^-/.test(chg)?'#e0605e':'#3fae84';x.fillText(chg,pad+pw+Math.round(10*dpr),Math.round(70*dpr))}
       if(key.length){var kx=pad;x.font='500 '+Math.round(12*dpr)+'px '+F;key.forEach(function(q){if(q[1]){var gr=x.createLinearGradient(kx,0,kx+Math.round(12*dpr),0);gr.addColorStop(0,q[1]);gr.addColorStop(1,q[2]);x.fillStyle=gr;x.fillRect(kx,head-Math.round(15*dpr),Math.round(12*dpr),Math.round(3*dpr));kx+=Math.round(17*dpr)}x.fillStyle='#a1a1aa';x.fillText(q[0],kx,head-Math.round(9*dpr));kx+=x.measureText(q[0]).width+Math.round(12*dpr)})}
       x.fillStyle='#71717a';x.font='500 '+Math.round(12*dpr)+'px '+F;
       var fy=c.height-Math.round(17*dpr);x.fillText('chartxmr.com',pad,fy);
       var note='Decentralized sources only';x.textAlign='right';x.fillText(note,c.width-pad,fy);x.textAlign='left';
-      var logo=new Image();logo.onload=function(){var h=Math.round(30*dpr),w=Math.round(h*logo.width/logo.height);x.drawImage(logo,c.width-pad-w,Math.round(26*dpr),w,h);done()};logo.onerror=done;logo.src='/logo-mark.png?v=12';
+      var logo=new Image();logo.onload=function(){var w=Math.round(lh*logo.width/logo.height);x.drawImage(logo,c.width-pad-w,lt,w,lh);done()};logo.onerror=done;logo.src='/logo-mark.png?v=12';
       function done(){c.toBlob(function(blob){if(blob)preview(blob)},'image/png')}
     }catch(e){}
   }
