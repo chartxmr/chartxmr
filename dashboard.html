@@ -1165,7 +1165,9 @@ function setupDrawing(box){
   const release=e=>{try{box.releasePointerCapture(e.pointerId)}catch(_){}setTimeout(()=>{swallow=false},0)};
   const clampPane=p=>({x:Math.max(0,Math.min(paneWidth()-1,p.x)),y:Math.max(0,Math.min(box.clientHeight-30,p.y))});
   for(const type of ['mousedown','mousemove','mouseup','touchstart','touchmove','touchend','click','dblclick'])box.addEventListener(type,e=>{if(swallow)block(e)},{capture:true,passive:false});
-  box.addEventListener('pointerdown',e=>{if(e.button>0||!e.isPrimary||(!mode&&e.target.closest&&e.target.closest('#maLabel')))return;ctrlHeld=!!(e.ctrlKey||e.metaKey);lastPtrType=e.pointerType||'mouse';const p=local(e),touch=lastPtrType!=='mouse';
+  // Whatever lies on top of the chart (the price menu, the buttons) gets its own presses, also with a drawing underneath.
+  const onMenu=e=>!!(e.target.closest&&e.target.closest('#srcMenu')),onButton=e=>!mode&&!!(e.target.closest&&e.target.closest('button,a'));
+  box.addEventListener('pointerdown',e=>{if(e.button>0||!e.isPrimary)return;if(onMenu(e)||onButton(e)){pendingSel=null;return}ctrlHeld=!!(e.ctrlKey||e.metaKey);lastPtrType=e.pointerType||'mouse';const p=local(e),touch=lastPtrType!=='mouse';
     if(mode){block(e);swallow=true;try{box.setPointerCapture(e.pointerId)}catch(_){}
       if(touch){if(!cur)cur=clampPane(p);touchNav={start:p,cur0:{...cur},t:Date.now(),moved:false}}
       else{cur=clampPane(p);touchNav={start:p,t:Date.now(),moved:false,mouse:true};placePoint()}
@@ -1185,7 +1187,7 @@ function setupDrawing(box){
       else if(touchNav){const dx=p.x-touchNav.start.x,dy=p.y-touchNav.start.y;if(Math.hypot(dx,dy)>6){touchNav.moved=true;aimed=true}cur=clampPane({x:touchNav.cur0.x+dx,y:touchNav.cur0.y+dy})}
       updateDraft();return}
     if(pendingSel&&Math.hypot(p.x-pendingSel.start.x,p.y-pendingSel.start.y)>8)pendingSel=null;
-    if(lastPtrType==='mouse'){const sel=drawings.find(d=>d.id===selId);const k=sel&&hitHandle(sel,p.x,p.y,8);
+    if(lastPtrType==='mouse'){if(onMenu(e)||onButton(e)){box.style.cursor='';return}const sel=drawings.find(d=>d.id===selId);const k=sel&&hitHandle(sel,p.x,p.y,8);
       box.style.cursor=k?({t:'ns-resize',b:'ns-resize',l:'ew-resize',r:'ew-resize',tl:'nwse-resize',br:'nwse-resize',tr:'nesw-resize',bl:'nesw-resize'}[k]):hitZone(p.x,p.y,3)?'move':''}},true);
   const end=e=>{if(drag){block(e);const d=drawings.find(x=>x.id===drag.id);if(d&&drag.moved){norm(d);saveDrawings()}drag=null;lockTip=null;release(e);syncDrawUi();markDirty();return}
     if(mode&&swallow){block(e);
