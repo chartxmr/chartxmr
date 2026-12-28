@@ -2488,7 +2488,7 @@ async def manifest():
  return Response(content="""{
   "name": "ChartXMR",
   "short_name": "ChartXMR",
-  "description": "Decentralized Monero price chart",
+  "description": "Monero price & chart from decentralized markets",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -2705,7 +2705,7 @@ def _render_lite(q,candles,unit,rng):
  return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
-<title>ChartXMR · Decentralized Monero price (No-JS)</title>
+<title>ChartXMR · Monero price &amp; chart from decentralized markets (No-JS)</title>
 <link rel="stylesheet" href="/pages.css?v=11">
 <style>
 .top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
