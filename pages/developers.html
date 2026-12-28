@@ -33,13 +33,13 @@
 <tr><td><code>updated_at</code></td><td>Time of the newest reading used in the price (UTC), or <code>null</code></td></tr>
 <tr><td><code>logo</code></td><td>Address of the ChartXMR logo (PNG, transparent background), for use with the credit</td></tr>
 </tbody></table>
-<p>A price always comes from at least two sources that agree within about 5%. Otherwise, or when the newest reading is more than 10 minutes old, it is <code>null</code>, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
+<p>A price is given only when at least two sources agree within about 5% and the newest reading is no more than 10 minutes old. Otherwise it is <code>null</code>, so handle that case. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
 <pre class="w" id="live" aria-live="polite" hidden><code></code></pre>
 
 <h3>How often it updates</h3>
 <ul>
 <li>Most sources are read at least every 30 seconds, and BasicSwap about once a minute.</li>
-<li>The API and the embedded chart refresh about every 30 seconds, so a price is usually less than a minute old.</li>
+<li>The API and the embedded chart refresh about every 30 seconds. Check <code>updated_at</code> for the age of a price.</li>
 <li>Fields may be added to version 1, so ignore any you do not recognize. A change that would break it is planned for a new address.</li>
 </ul>
 <h3>JavaScript</h3>
@@ -75,13 +75,13 @@ print(p["usd"], p["updated_at"])</code></pre>
 <h2>What the price is</h2>
 <ul>
 <li>An average of open offers on the decentralized markets listed in <code>sources</code>. Each one counts equally.</li>
-<li>A reference for people to read. It is often higher than exchange prices and isn't meant to match them.</li>
+<li>A reference for people to read. It can differ from prices elsewhere and isn't meant to match them.</li>
 </ul>
 
 <h2>What the price isn't</h2>
 <ul>
 <li>A price anyone has agreed to trade at. Your users may get a different one.</li>
-<li>Hard to move. These markets are small, and a few offers can change it. The fewer the <code>sources</code>, the less reliable it is.</li>
+<li>Hard to move. These markets can be small, and a few offers can change it. It can be less reliable with fewer <code>sources</code>.</li>
 <li>Guaranteed. It can be wrong or late, sources can drop out, and at times there may be no price.</li>
 </ul>
 

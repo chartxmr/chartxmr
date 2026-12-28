@@ -4,9 +4,9 @@ Live site: https://www.chartxmr.com
 
 > **Official site and code:** chartxmr.com and this repository are the only official ones. Copies run by others are not reviewed or endorsed, and may have been changed. ChartXMR has no app to install and never asks for a wallet seed, private key or password.
 
-One Monero price, in USD and BTC, averaged from as many decentralized markets as possible. Today those are **Bisq, RetoSwap (a Haveno network), Eigenwallet and BasicSwap**. THORChain joins once its XMR pool qualifies, Serai is planned, and [other markets are welcome](CONTRIBUTING.md#suggesting-a-source).
+One Monero price, in USD and BTC, averaged from decentralized markets. Today those are **Bisq, RetoSwap (a Haveno network), Eigenwallet and BasicSwap**. THORChain joins once its XMR pool qualifies, Serai is planned, and [other markets are welcome](CONTRIBUTING.md#suggesting-a-source).
 
-ChartXMR takes no prices directly from centralized exchanges. The offers it reads are not isolated from them, though (see [Common questions](#common-questions)). The price shows what decentralized markets are asking and bidding, so it is often higher than exchange prices and isn't meant to match them.
+ChartXMR takes no prices directly from centralized exchanges. The offers it reads are not isolated from them, though (see [Common questions](#common-questions)). The price is worked out from open offers on decentralized markets. It can differ from prices elsewhere and isn't meant to match them.
 
 No ads, no tracking, no accounts, and nothing loaded from other sites. [`/lite`](https://www.chartxmr.com/lite) works without JavaScript, for Tor Browser's Safest setting. The site is paid for by its maintainer and optional donations. No sponsorships, promotions or paid listings. Donations are the only money this site takes, and they never affect the price or which sources are included.
 
@@ -32,7 +32,7 @@ It is a reference price, not one anyone has agreed to trade at. Credit ChartXMR 
 This project is built with the help of AI coding tools. The maintainer directs the work and decides what is published, and the price rules are covered by automated tests.
 
 ## Scope
-Indicative reference only. The price is not executable. ChartXMR is not an exchange, broker, swap, trading, custody or trade-routing service and does not execute transactions. Sources are public, permissionless venues that need no account, invite or partnership. See the site's Terms and Privacy pages in `pages/`.
+Indicative reference only. The price is not executable. ChartXMR is not an exchange, broker, swap, trading, custody or trade-routing service and does not execute transactions. Sources are markets whose offers can be read without an invite or a partnership. See the site's Terms and Privacy pages in `pages/`.
 
 ## How it runs
 
@@ -88,19 +88,19 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 
 ## Common questions
 
-**Is this really independent of exchanges?** Not fully, and it doesn't claim to be. ChartXMR's own code never asks an exchange for a price. The offers it reads are posted by people and by automated sellers, and many follow exchange prices. Eigenwallet's maker software can take a market price from a feed such as Kraken's and add a markup. Bisq and Haveno let users price an offer as a percentage of a market rate, and the Bisq and Haveno software that ChartXMR's nodes run fetches that rate from those networks' own price servers, which draw on exchanges. Those offers are counted like any other. The chart shows what people are asking and bidding on decentralized markets. It doesn't claim that those prices form in isolation.
+**Is this really independent of exchanges?** Not fully, and it doesn't claim to be. ChartXMR's own code never asks an exchange for a price. The offers it reads are posted by people and by automated sellers, and their prices can follow exchange prices. Eigenwallet's maker software can take a market price from a feed such as Kraken's and add a markup. Bisq and Haveno let users price an offer as a percentage of a market rate, and the Bisq and Haveno software that ChartXMR's nodes run fetches that rate from those networks' own price servers, which draw on exchanges. Those offers are counted like any other. The chart shows what people are asking and bidding on decentralized markets. It doesn't claim that those prices form in isolation.
 
 **Is ChartXMR itself decentralized?** No. The markets it reads are. The site is one website run by one operator, so you are trusting its nodes and its code. The code is public so the method can be checked.
 
-**Why is the price different from an exchange?** Decentralized offers often carry a premium, one source is sell-only, books are thin, and dollar prices depend on a BTC/USD rate that also comes from decentralized offers.
+**Why is the price different from an exchange?** It is worked out from different offers. One source is sell-only, books can be thin, and dollar prices depend on a BTC/USD rate that also comes from decentralized offers.
 
-**How is Eigenwallet priced without buy offers?** The two lowest sell offers are averaged. Makers with nothing to sell, an incompatible version, a very small limit (when at least two larger makers exist) or a price more than 50% from the maker median are left out. Being sell-only, it tends to sit a little above a midpoint, which raises the average slightly.
+**How is Eigenwallet priced without buy offers?** The two lowest sell offers are averaged. Makers with nothing to sell, an incompatible version, a very small limit (when at least two larger makers exist) or a price more than 50% from the maker median are left out. Being sell-only, its price can sit above a midpoint, which can raise the average.
 
 **What is Market depth measured from?** The price, the same number as on the chart. The price averages the sources, so some offers to sell can be below it and some offers to buy above it; those are better than any price in the first row and are counted there. Buy offers are on the left and sell offers on the right, in rows of 0.5%, closest to the price at the top: the distance is in the middle, the same for both sides. Tapping a row shows its price range and each source's part. All bars share one scale. Eigenwallet lists XMR only for sale, and its sizes are maximums, not fixed offers. Once THORChain counts, its part is how much XMR its pool can buy or sell before the pool's own price has moved that far, before fees.
 
-**Is the Market depth total real liquidity?** It is what is listed, not a guarantee. Eigenwallet's part is each maker's largest single swap, the same XMR may be listed on more than one source or against more than one coin, and nobody verifies that an offer can be filled.
+**Is the Market depth total real liquidity?** It is what is listed, not a guarantee. Eigenwallet's part is each maker's largest single swap, the same XMR may be listed on more than one source or against more than one coin, and this site doesn't verify that an offer can be filled.
 
-**What if someone posts a fake offer?** Offers under 0.5 XMR and offers far from the rest are ignored when enough others remain, a tiny offer never counts beside a larger one, a book that is too wide or overlaps by more than 5% isn't used, and with three or more sources a source more than 5% from the median is left out. With fewer than three, a source must also be close to the last price that two sources agreed on. This limits manipulation of thin books. It doesn't make it impossible: these markets are small, and a few offers can still move the price by a few percent.
+**What if someone posts a fake offer?** Offers under 0.5 XMR and offers far from the rest are ignored when enough others remain, a tiny offer never counts beside a larger one, a book that is too wide or overlaps by more than 5% isn't used, and with three or more sources a source more than 5% from the median is left out. With fewer than three, a source must also be close to the last price that two sources agreed on. These rules are meant to limit manipulation. They can't rule it out: these markets can be small, and a few offers can still move the price.
 
 **How is a THORChain pool priced?** A pool has no offers. It holds two coins, and its price is the ratio between them, so ChartXMR divides RUNE per XMR by RUNE per BTC. A small pool can be moved by a small trade until traders correct it, which is why the pool must hold at least 100 XMR before it counts. The pool leaves the price when trading is halted, and the 5% check applies to it like any other source.
 

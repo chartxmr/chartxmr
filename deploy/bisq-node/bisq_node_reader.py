@@ -114,7 +114,7 @@ MIN_USD_OFFERS = 3
 
 def btc_usd_mid(book: dict[str, list[dict[str, float]]]) -> float | None:
     """Midpoint of the median buy and median sell, at least 3 offers each side
-    (Bisq's fiat book is often crossed, so its best buy and sell can't be used)."""
+    (Bisq's fiat book can be crossed, so its best buy and sell can't be used)."""
     buys, sells, _ = bp.without_far_offers([(x["price"], x["amount"]) for x in book["buys"]],
                                            [(x["price"], x["amount"]) for x in book["sells"]])
 

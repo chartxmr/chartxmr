@@ -1271,8 +1271,8 @@ def push_bisq_once(client: httpx.Client, endpoint: str) -> None:
 def bisq_btc_usd_mid(client: httpx.Client) -> float | None:
     """Midpoint of Bisq's public BTC/USD offer book, or None.
 
-    Bisq's fiat book is often crossed (some buyers pay large premiums for
-    particular payment methods), so best bid/ask is unreliable. Use the
+    Bisq's fiat book can be crossed (offers for different payment methods
+    sit side by side), so its best bid and ask can't be used. Use the
     midpoint of the MEDIAN buy and MEDIAN sell price, with at least 3 offers
     on each side."""
     url = BISQ_URL.split("?")[0]

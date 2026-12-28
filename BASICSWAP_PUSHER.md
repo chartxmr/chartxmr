@@ -96,9 +96,9 @@ The public registry at `https://api.eigenwallet.org/api/list` returns a JSON arr
 - Makers with `testnet: true` (or `network` of `testnet`/`stagenet`) are skipped.
 - Makers quoting `maxSwapAmount: 0` are skipped (no XMR available; Eigenwallet's app shows them as out of liquidity), and so are makers whose `version` is below 5.0.0 (the app treats those as incompatible). A missing field is not a reason to skip.
 - `price` is divided by `1e8` to get BTC per XMR; an explicit `price_btc_per_xmr` or `price_unit` of `BTC/XMR` is respected.
-- Makers more than 50% away from the maker median are ignored when at least three makers remain (protecting both the price and stated capacity from mistyped/spoofed outliers).
+- Makers more than 50% away from the maker median are ignored when at least three makers remain (meant to keep mistyped or spoofed entries out of the price and the stated capacity).
 - Makers with `maxSwapAmount < 500,000` sats (0.005 BTC) are ignored when at least two larger makers exist.
-- The venue quote is the **average of the two lowest asks**, matching where buyers actually get filled on a sell-only book.
+- The venue quote is the **average of the two lowest asks**, since the registry lists only sellers.
 
 ## How Haveno books are normalized
 Haveno is read exclusively from a local RetoSwap `haveno-daemon` over gRPC on `127.0.0.1` (`haveno_book.py`, `deploy/haveno/setup-haveno.sh`). The third-party `haveno.markets` ticker is not used. To run RetoSwap on its own machine, copy the existing `basicswap-pusher.service` to that machine's home folder and run `deploy/haveno/setup-sender.sh`: it installs a `haveno-pusher` service that sends Haveno only (`BASICSWAP_ENABLED=false`, `EIGENWALLET_ENABLED=false`).

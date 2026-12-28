@@ -1,14 +1,14 @@
 {
  "terms.html": {
   "effective": "December 27, 2026",
-  "sha256": "fe7ff67bea0cbc170998c2e3f863a6738266af4644cb38c17400ea8caebf8afa"
+  "sha256": "d7539e4fad4e6c316afc47ddb2dcccdc3c855bb6d414bee11eac9d1c8f6fd8d6"
  },
  "privacy.html": {
   "effective": "December 27, 2026",
-  "sha256": "b4f82a750164c24036f149b896eda69807226acaedd8a040846394c798139547"
+  "sha256": "63e803928d35e252ec42a5a8095a4b417fcfe819fc3439323eb69e001f6f4f5c"
  },
  "api-terms.html": {
-  "effective": "December 24, 2026",
-  "sha256": "ff86d34fc3a511b4be5662a1c2e96a74b87f487d5991e9f8d42a7f537202e8fb"
+  "effective": "December 27, 2026",
+  "sha256": "3a79e96c91293acb35ec199b7c77923b4d77ca971c455af8bd8ad6d0dba97528"
  }
 }
