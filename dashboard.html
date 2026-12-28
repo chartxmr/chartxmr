@@ -1166,7 +1166,7 @@ function setupDrawing(box){
   const clampPane=p=>({x:Math.max(0,Math.min(paneWidth()-1,p.x)),y:Math.max(0,Math.min(box.clientHeight-30,p.y))});
   for(const type of ['mousedown','mousemove','mouseup','touchstart','touchmove','touchend','click','dblclick'])box.addEventListener(type,e=>{if(swallow)block(e)},{capture:true,passive:false});
   // Whatever lies on top of the chart (the price menu, the buttons) gets its own presses, also with a drawing underneath.
-  const onMenu=e=>!!(e.target.closest&&e.target.closest('#srcMenu')),onButton=e=>!mode&&!!(e.target.closest&&e.target.closest('button,a'));
+  const onMenu=e=>!!(e.target.closest&&e.target.closest('#srcMenu')),onButton=e=>!mode&&!!(e.target.closest&&e.target.closest('button,a,#maLabel'));
   box.addEventListener('pointerdown',e=>{if(e.button>0||!e.isPrimary)return;if(onMenu(e)||onButton(e)){pendingSel=null;return}ctrlHeld=!!(e.ctrlKey||e.metaKey);lastPtrType=e.pointerType||'mouse';const p=local(e),touch=lastPtrType!=='mouse';
     if(mode){block(e);swallow=true;try{box.setPointerCapture(e.pointerId)}catch(_){}
       if(touch){if(!cur)cur=clampPane(p);touchNav={start:p,cur0:{...cur},t:Date.now(),moved:false}}
