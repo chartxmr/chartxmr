@@ -753,3 +753,45 @@ def test_overlapping_offer_keeps_its_real_place_in_the_pool():
     two = bp.merge_liquidity([bp.book_liquidity([("buy", 408.0, 1.0)], 400.0, "x")] * 2)
     assert sum(two["bid_over_buckets"]) == 2.0 and sum(two["bid_buckets"]) == 0
     assert "bid_over_buckets" not in bp.depth_buckets([("buy", 399.0, 1.0), ("sell", 401.0, 1.0)], 400.0)
+
+
+def test_a_rate_with_one_source_behind_it_needs_a_second_opinion():
+    ok = app.lone_rate_ok
+    assert ok(50000, 49000, 60, 48500) and ok(50000, 49000, 60) and ok(50000, None, None, 48500) and ok(50000)
+    assert not ok(60000, 50000, 60) and not ok(40000, 50000, 60)        # a sudden 20% change
+    assert not ok(60000, 50000, 7200) and not ok(60000, 50000, 80000)   # and it stays refused with nothing to confirm it
+    assert not ok(50000, 50000, 60, 43000)                              # a stuck rate while BasicSwap's offers moved on
+    assert not ok(60000, 50000, 60, 59500) and ok(60000, 50000, 4000, 59500)  # a real move, confirmed after an hour
+    assert ok(60000, 50000, 90000)                                      # nothing used for a day: no longer a guide
+
+
+def test_a_refused_rate_is_not_used_and_does_not_become_the_guide(monkeypatch):
+    now = __import__("time").time()
+
+    async def history():
+        return {"Haveno": [], "Bisq": [(now - 5, rate["v"])]}
+
+    async def bisq():
+        return rate["v"]
+
+    async def none():
+        return None
+
+    rate = {"v": 50000.0}
+    monkeypatch.setattr(app, "btc_usd_part_history", history); monkeypatch.setattr(app, "haveno_implied_btc_usd", none)
+    monkeypatch.setattr(app, "bisq_node_btc_usd", bisq); monkeypatch.setattr(app, "supabase_last_used_rate", none)
+    monkeypatch.setattr(app, "basicswap_implied_btc_usd", lambda: None)
+    monkeypatch.setattr(app, "BTCUSD_USED", {"rate": None, "at": 0.0, "read": 0.0})
+
+    def run():
+        monkeypatch.setattr(app, "P2P_BTCUSD", {"rate": None, "at": 0.0, "parts": {}, "basis": ""})
+        return asyncio.run(app.btc_usd_reference())
+
+    assert run() == 50000.0
+    rate["v"] = 60000.0
+    for _ in range(3):
+        with pytest.raises(RuntimeError, match="not confirmed"):
+            run()
+    assert app.BTCUSD_USED["rate"] == 50000.0
+    rate["v"] = 51000.0
+    assert run() == 51000.0
