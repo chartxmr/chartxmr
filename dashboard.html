@@ -714,8 +714,7 @@ html body #srcMenu .srow:not(#_):not(#__):not(#___):not(#____){align-items:cente
 #srcMenu .sgo{flex:none;width:15px;height:15px;margin-left:-18px;color:var(--t-3)}
 #srcMenu a.srow:active{opacity:.6}@media(hover:hover){html body #srcMenu a.srow:hover:not(#_):not(#__):not(#___):not(#____){color:var(--t-1)}#srcMenu a.srow:hover .sgo{color:var(--t-1)}}
 #srcMenu a.srow:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-radius:4px}
-#srcMenu .sown{width:0;min-width:100%;margin:6px 0 8px;font-size:12px;line-height:17px;color:var(--t-3)}
-html body #srcMenu .sshare:not(#_):not(#__):not(#___):not(#____){display:flex;align-items:center;justify-content:space-between;width:calc(100% + 28px);height:44px;margin:0 -14px -10px;padding:0 14px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--t-1);font:560 13px/1 "Geist",system-ui,sans-serif;text-align:left;cursor:pointer}
+html body #srcMenu .sshare:not(#_):not(#__):not(#___):not(#____){display:flex;align-items:center;justify-content:space-between;width:calc(100% + 28px);height:44px;margin:6px -14px -10px;padding:0 14px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--t-1);font:560 13px/1 "Geist",system-ui,sans-serif;text-align:left;cursor:pointer}
 html body #srcMenu .sshare[hidden]:not(#_):not(#__):not(#___):not(#____):not(#_____){display:none}
 #srcMenu .sshare svg{width:18px;height:18px;margin-right:-2px;overflow:visible}
 #srcMenu .sshare:active{opacity:.6}
@@ -1367,8 +1366,8 @@ setInterval(()=>{if(!document.hidden)srcAges()},1000);
 const SRC_SITE={BasicSwap:"https://basicswapdex.com/docs/user-guides",Bisq:"https://bisq.network/getting-started/",Eigenwallet:"https://docs.eigenwallet.org/getting_started/first_swap",Haveno:"https://retoswap.com/"};
 const SRC_OUT='<svg class="sgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Opens its site in a new tab"><path d="M8 7h9v9"/><path d="M17 7 7 17"/></svg>';
 const srcRow=(n,cls,attrs,inner)=>SRC_SITE[n]?`<a class="srow${cls}" href="${SRC_SITE[n]}" target="_blank" rel="noopener noreferrer"${attrs}>${inner}${SRC_OUT}</a>`:`<div class="srow${cls}"${attrs}>${inner}<i class="sgo"></i></div>`;
-// Under the sources: whose numbers these are, then Share, with the same icon as the chart's share button.
-const SRC_OWN=from=>`<p class="sown">Each price is calculated by ChartXMR from ${from}. Not affiliated with any source listed.</p><button type="button" id="srcShare" class="sshare" aria-label="Share the source prices as a picture"><span>Share</span>${($("shareBtn")?.querySelector("svg")||{}).outerHTML||""}</button>`;
+// Under the sources: Share, with the same icon as the chart's share button.
+const SRC_SHARE=`<button type="button" id="srcShare" class="sshare" aria-label="Share the source prices as a picture"><span>Share</span>${($("shareBtn")?.querySelector("svg")||{}).outerHTML||""}</button>`;
 let SRC_PIC=null;
 // A refresh waits while a finger is on the menu, so the row being tapped isn't replaced under it.
 let srcHold=0,srcNext=null;
@@ -1403,7 +1402,7 @@ function renderSrcMenu(q){
   const from=by.THORChain?"open offers and pools":"open offers";
   const old={},u=showBtc?"btc":"usd";if(m.dataset.unit===u)m.querySelectorAll(".srow[data-v]").forEach(r=>{old[r.dataset.src]=Number(r.dataset.v)});
   const af=m.contains(document.activeElement)?document.activeElement:null,had=af&&(af.id==="srcShare"?"#srcShare":`a[href="${af.getAttribute("href")}"]`);
-  m.innerHTML=rows+soon+(rows?srcRow("Serai"," out","",`<span>Serai</span><span class="num st">Planned</span>`)+notes+SRC_OWN(from):"");m.dataset.unit=u;srcAges();
+  m.innerHTML=rows+soon+(rows?srcRow("Serai"," out","",`<span>Serai</span><span class="num st">Planned</span>`)+notes+SRC_SHARE:"");m.dataset.unit=u;srcAges();
   // What the Share row draws: the price and each source's own row, as listed above.
   const main=showBtc?Number(b.price_btc):Number(b.price),share=$("srcShare");
   SRC_PIC=main>0&&rows?{at:q.timestamp,from,price:showBtc?main.toFixed(6)+" BTC":fmt(main),used:[...m.querySelectorAll(".srow[data-v]")].length,
