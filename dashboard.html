@@ -709,9 +709,10 @@ html body #price:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){
 html body #priceBtn .pchg:not(#_):not(#__):not(#___){font-size:12.5px}
 html body #srcMenu .srow .sage:not(#_):not(#__):not(#___):not(#____){margin-left:8px;font-size:12px;font-weight:450;color:#85858f;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* Each source opens its own site; the arrow column keeps the prices lined up. */
-html body #srcMenu .srow:not(#_):not(#__):not(#___):not(#____){align-items:center;padding:9px 0;color:var(--t-2);text-decoration:none}
+/* Rows are a whole number of pixels tall, so every arrow is drawn equally sharp. */
+html body #srcMenu .srow:not(#_):not(#__):not(#___):not(#____){align-items:center;height:36px;box-sizing:border-box;padding:0;border:0;margin:0;color:var(--t-2);text-decoration:none}
 #srcMenu .srow .num{margin-left:auto}
-#srcMenu .sgo{flex:none;width:15px;height:15px;margin-left:-18px;color:var(--t-3)}
+#srcMenu .sgo{flex:none;width:16px;height:16px;margin:0 -1px 0 -18px;color:var(--t-3)}
 #srcMenu a.srow:active{opacity:.6}@media(hover:hover){html body #srcMenu a.srow:hover:not(#_):not(#__):not(#___):not(#____){color:var(--t-1)}#srcMenu a.srow:hover .sgo{color:var(--t-1)}}
 #srcMenu a.srow:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-radius:4px}
 html body #srcMenu .sshare:not(#_):not(#__):not(#___):not(#____){display:flex;align-items:center;justify-content:space-between;width:calc(100% + 28px);height:44px;margin:6px -14px -10px;padding:0 14px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--t-1);font:560 13px/1 "Geist",system-ui,sans-serif;text-align:left;cursor:pointer}
@@ -1364,7 +1365,7 @@ function srcAges(){const t=window.__readAt||{},m=$("srcMenu");if(m)m.querySelect
 setInterval(()=>{if(!document.hidden)srcAges()},1000);
 // The sources' own sites.
 const SRC_SITE={BasicSwap:"https://basicswapdex.com/docs/user-guides",Bisq:"https://bisq.network/getting-started/",Eigenwallet:"https://docs.eigenwallet.org/getting_started/first_swap",Haveno:"https://retoswap.com/"};
-const SRC_OUT='<svg class="sgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Opens its site in a new tab"><path d="M8 7h9v9"/><path d="M17 7 7 17"/></svg>';
+const SRC_OUT='<svg class="sgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Opens its site in a new tab"><path d="M10.5 6.5h7v7"/><path d="M17.2 6.8 6.5 17.5"/></svg>';
 const srcRow=(n,cls,attrs,inner)=>SRC_SITE[n]?`<a class="srow${cls}" href="${SRC_SITE[n]}" target="_blank" rel="noopener noreferrer"${attrs}>${inner}${SRC_OUT}</a>`:`<div class="srow${cls}"${attrs}>${inner}<i class="sgo"></i></div>`;
 // Under the sources: Share, with the same icon as the chart's share button.
 const SRC_SHARE=`<button type="button" id="srcShare" class="sshare" aria-label="Share the source prices as a picture"><span>Share</span>${($("shareBtn")?.querySelector("svg")||{}).outerHTML||""}</button>`;
