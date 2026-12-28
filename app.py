@@ -334,6 +334,7 @@ async def supabase_store_eigenwallet(record):
 # rows while BTC-only pushes still survive without a USD rate. A reading counts as fresh for 600 s (10 min).
 BRIDGE_FRESHNESS_SECONDS=600
 QUOTES_MAX_AGE=15.0
+REFRESH_MAX_SECONDS=30.0
 # Another server may hold a newer reading, so one older than this is checked against the database.
 BRIDGE_MEMORY_TRUST_SECONDS=5.0
 AGG_WRITE_EVERY=30.0
@@ -378,7 +379,7 @@ async def supabase_latest_bridge(provider):
   q=_bridge_quote(provider,usd,btc,extra)
   return fresh_bridge_record({"received_at":received,"quote":q}) if q else None
  except Exception as e:
-  print("Supabase bridge recovery failure:",provider,exception_text(e)[:160]);return None
+  print("Supabase bridge recovery failure:",provider,exception_text(e)[:160]);raise  # a failed read is not the same as no reading
 async def supabase_latest_haveno():return await supabase_latest_bridge("Haveno")
 async def supabase_latest_bisq():return await supabase_latest_bridge("Bisq")
 async def supabase_store_bridge(provider,record):
@@ -1455,17 +1456,19 @@ class Aggregator:
   # run at all, so /quotes can never show a failed adapter row next to a live
   # Pi bridge row for the same provider.
   # Readings that need a second look are fetched from Supabase together, not one after another.
-  bridges={}
+  bridges={};unread=[]
   async def newest(provider,attr,loader):
-   record=fresh_bridge_record(getattr(self,attr))
+   record=fresh_bridge_record(getattr(self,attr));broken=False
    if record is None or record_age(record)>BRIDGE_MEMORY_TRUST_SECONDS:
     try:stored=await loader()
-    except Exception as e:print(provider+" Supabase recovery failure:",repr(e));stored=None
+    except Exception as e:print(provider+" Supabase recovery failure:",repr(e));stored=None;broken=True
     if stored and (record is None or record_age(stored)<record_age(record)):record=stored
     held=fresh_bridge_record(getattr(self,attr))  # one may have arrived meanwhile
     if held and (record is None or record_age(held)<record_age(record)):record=held
     if record:setattr(self,attr,record)
-   return provider,fresh_bridge_record(record)
+   record=fresh_bridge_record(record)
+   if broken and record is None:unread.append(provider)
+   return provider,record
   for provider,record in await asyncio.gather(
    newest("BasicSwap","pi_basicswap",supabase_latest_basic_swap),
    newest("Eigenwallet","pi_eigenwallet",supabase_latest_eigenwallet),
@@ -1475,6 +1478,8 @@ class Aggregator:
    # A Bisq record pushed from its frozen public feed is not current data.
    if record and provider=="Bisq" and (BISQ_PAUSED or not bisq_from_own_node(record)):record=None  # own node only
    if record:bridges[provider]=record
+  # A source whose saved reading could not be read may well be reporting, so this round has no price: the last one stays and the next round tries again.
+  if unread:raise RuntimeError("saved readings could not be read: "+", ".join(unread))
   async def guarded(adapter):
    if adapter.name in bridges:return []
    try:return await asyncio.wait_for(adapter.fetch(),timeout=20.0)
@@ -1504,6 +1509,8 @@ class Aggregator:
    except Exception as e:print("BTC/USD conversion reference failure:",repr(e))
   try:self.fx=await fx_rates()
   except Exception as e:print("Currency rate failure:",repr(e));self.fx={}
+  # The host can pause this server at any moment. A round that took this long mixes older and newer readings, so it is dropped and started again.
+  if (datetime.now(timezone.utc)-datetime.fromisoformat(now)).total_seconds()>REFRESH_MAX_SECONDS:raise RuntimeError("the server was paused during this round")
   qs=[requote_at(x,self.btcusd) for x in qs]
   for x in qs:
    if x["pair"]=="XMR/BTC" and midpoint(x) and self.btcusd:

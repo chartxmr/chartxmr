@@ -106,3 +106,110 @@ def test_the_price_is_complete_before_readings_are_saved():
     assert code.index("self.quotes=[") < code.index("await store(sum(values)/len(values),now,source=name)")
     published = code[code.index("kept,self.outliers=checked_sources"):code.index("self.last=now")]
     assert "await" not in published  # nothing else can run between the parts of one price
+
+
+def reading(provider, usd, btc, seconds_old=5):
+    at = (datetime.now(timezone.utc) - timedelta(seconds=seconds_old)).isoformat()
+    native = "XMR/USD" if provider == "Haveno" else "XMR/BTC"
+    extra = {"btc_per_xmr": btc, "native_pair": native, "persisted_by_ingest": True, "received_at": at, "feed": app.BISQ_NODE_FEED}
+    return {"received_at": at, "quote": app.quote(provider, "XMR/USD", last=usd, extra=extra)}
+
+
+class OneSourceAnswers:
+    """Eigenwallet is the only source the site can also read by itself."""
+    name = "Eigenwallet"
+
+    async def fetch(self):
+        return [app.quote("Eigenwallet", "XMR/BTC", last=0.0083, currency="BTC", extra={"btc_per_xmr": 0.0083})]
+
+
+def server(monkeypatch, loaders):
+    async def rate():
+        return 50000.0
+
+    async def nothing(*a, **k):
+        return None
+
+    async def no_agreed():
+        return {}
+
+    monkeypatch.setattr(app, "btc_usd_reference", rate)
+    monkeypatch.setattr(app, "store", nothing)
+    monkeypatch.setattr(app, "supabase_last_agreed", no_agreed)
+    monkeypatch.setattr(app.s, "supabase_url", "")
+    for name, load in loaders.items():
+        monkeypatch.setattr(app, "supabase_latest_" + name, load)
+    a = app.Aggregator()
+    a.adapters = [OneSourceAnswers()]
+    a.agreed = {"usd": (405.0, app.ts()), "btc": (0.0081, app.ts())}
+    return a
+
+
+def gives(record):
+    async def load():
+        return record
+    return load
+
+
+async def broken():
+    raise RuntimeError("no answer from the database")
+
+
+ALL = {"basic_swap": reading("BasicSwap", 400.0, 0.0080), "haveno": reading("Haveno", 404.0, 0.0081), "bisq": reading("Bisq", 410.0, 0.0082),
+       "eigenwallet": reading("Eigenwallet", 415.0, 0.0083)}
+
+
+def test_a_failed_read_of_the_saved_readings_never_becomes_a_price_from_the_sources_left(monkeypatch):
+    a = server(monkeypatch, {n: gives(r) for n, r in ALL.items()})
+    asyncio.run(a.refresh())
+    good, at = a.benchmark, a.last
+    assert len(a.contributors) == 4
+    for name in ("pi_basicswap", "pi_haveno", "pi_bisq", "pi_eigenwallet"):
+        setattr(a, name, None)
+    for name in ALL:
+        monkeypatch.setattr(app, "supabase_latest_" + name, broken)
+    with pytest.raises(RuntimeError):
+        asyncio.run(a.refresh())
+    assert (a.benchmark, a.last) == (good, at)  # the last full price stays, with its own time
+
+
+def test_one_failed_read_is_enough_to_wait(monkeypatch):
+    a = server(monkeypatch, {n: gives(r) for n, r in ALL.items()} | {"bisq": broken})
+    with pytest.raises(RuntimeError, match="Bisq"):
+        asyncio.run(a.refresh())
+    assert a.last is None
+
+
+def test_a_failed_read_does_not_matter_while_this_server_holds_a_current_reading(monkeypatch):
+    a = server(monkeypatch, {n: broken for n in ALL})
+    a.pi_basicswap, a.pi_haveno, a.pi_bisq, a.pi_eigenwallet = ALL["basic_swap"], ALL["haveno"], ALL["bisq"], ALL["eigenwallet"]
+    asyncio.run(a.refresh())
+    assert len(a.contributors) == 4
+
+
+def test_a_source_that_really_has_no_reading_still_leaves_the_others(monkeypatch):
+    a = server(monkeypatch, {n: gives(r) for n, r in ALL.items()} | {"haveno": gives(None)})
+    asyncio.run(a.refresh())
+    assert {c["provider"] for c in a.contributors} == {"BasicSwap", "Bisq", "Eigenwallet"}
+
+
+def test_a_round_the_host_paused_is_dropped(monkeypatch):
+    a = server(monkeypatch, {n: gives(r) for n, r in ALL.items()})
+    old = (datetime.now(timezone.utc) - timedelta(minutes=3)).isoformat()
+    monkeypatch.setattr(app, "ts", lambda: old)
+    with pytest.raises(RuntimeError, match="paused"):
+        asyncio.run(a.refresh())
+    assert a.last is None
+
+
+def test_a_failed_read_is_reported_as_failed_not_as_no_reading(monkeypatch):
+    class Down:
+        async def get(self, *a, **k):
+            raise RuntimeError("down")
+
+    monkeypatch.setattr(app, "C", Down())
+    monkeypatch.setattr(app.s, "supabase_url", "https://example.invalid")
+    monkeypatch.setattr(app.s, "supabase_service_role_key", "k")
+    for load in (app.supabase_latest_basic_swap, app.supabase_latest_eigenwallet, app.supabase_latest_haveno, app.supabase_latest_bisq):
+        with pytest.raises(RuntimeError):
+            asyncio.run(load())
