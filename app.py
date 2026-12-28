@@ -2071,6 +2071,7 @@ async def vendor_chart_library():
 # used for is in pages/developers.html and pages/api-terms.html.
 PRICE_FEED_PATH="/api/v1/price"
 PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. A few offers can move it. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
+PRICE_FEED_FOOTER={"notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
 def price_feed_body(a,now=None):
  now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"]
  try:at=datetime.fromisoformat(str(p.get("price_read_at")).replace("Z","+00:00"))
@@ -2088,7 +2089,7 @@ def price_feed_body(a,now=None):
  return {"asset":"XMR","usd":round(usd,2) if ok and usd else None,"btc":round(btc,8) if ok and btc else None,
   "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or [] if positive_number(c.get(key))) if ok else [],
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
-  "notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
+  **PRICE_FEED_FOOTER}
 PRICE_FEED_WAIT_SECONDS=8.0  # callers commonly give up after 10
 PRICE_FEED_HELD_WAIT_SECONDS=4.0  # with a current price already in hand
 def price_feed_cache(body,now=None,late=False):
@@ -2101,7 +2102,7 @@ def price_feed_cache(body,now=None,late=False):
  return "public, max-age=10, s-maxage=30, stale-while-revalidate=30"
 def price_feed_unavailable():
  # The price could not be worked out, which is not the same as "no price". The empty fields are there so simple callers read null.
- return JSONResponse({"error":"unavailable","usd":None,"btc":None,"sources":[],"updated_at":None},status_code=503,headers={"Cache-Control":"no-store","Retry-After":"30"})
+ return JSONResponse({"error":"unavailable","asset":"XMR","usd":None,"btc":None,"sources":[],"updated_at":None,**PRICE_FEED_FOOTER},status_code=503,headers={"Cache-Control":"no-store","Retry-After":"30"})
 @app.options(PRICE_FEED_PATH)
 async def price_feed_preflight():
  # Browsers ask first when a site adds a header such as Content-Type to its request.

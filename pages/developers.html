@@ -33,13 +33,13 @@
 <tr><td><code>updated_at</code></td><td>Time of the newest reading used in the price (UTC), or <code>null</code></td></tr>
 <tr><td><code>logo</code></td><td>Address of the ChartXMR logo (PNG, transparent background), for use with the credit</td></tr>
 </tbody></table>
-<p>A price is given only when at least two sources agree within about 5% and the newest reading is no more than 10 minutes old. Otherwise it is <code>null</code>, so handle that case. If a request fails, keep the last price until its <code>updated_at</code> is more than 10 minutes old. Use the address exactly as shown, with <code>www</code>. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
+<p>A price is given only when at least two sources agree within about 5% and the newest reading is no more than 10 minutes old. Otherwise it is <code>null</code>, so handle that case. Status 200 is an answer, which can still be <code>null</code>. Status 503 means the price could not be worked out at that moment, with the same fields set to <code>null</code>. Status 403 means <code>accept_terms=yes</code> is missing. If a request fails, keep the last price until its <code>updated_at</code> is more than 10 minutes old. Use the address exactly as shown, with <code>www</code>. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
 <pre class="w" id="live" aria-live="polite" hidden><code></code></pre>
 
 <h3>How often it updates</h3>
 <ul>
 <li>Most sources are read at least every 30 seconds, and BasicSwap about once a minute.</li>
-<li>The API and the embedded chart refresh about every 30 seconds. Check <code>updated_at</code> for the age of a price.</li>
+<li>The API and the embedded chart refresh about every 30 seconds. Check <code>updated_at</code> for the age of a price. Prices listed in bitcoin are converted with a BTC/USD rate that is usually current, but can be up to 30 minutes old.</li>
 <li>Fields may be added to version 1, so ignore any you do not recognize. A change that would break it is planned for a new address.</li>
 </ul>
 <h3>JavaScript</h3>

@@ -99,7 +99,9 @@ def served(monkeypatch, a, stale, refresh=None):
 def test_a_price_that_could_not_be_worked_out_is_an_error_and_never_kept(monkeypatch):
     r = served(monkeypatch, agg(3600, now=datetime.now(timezone.utc)), True)
     assert r.status_code == 503 and r.headers["cache-control"] == "no-store" and r.headers["access-control-allow-origin"] == "*"
-    assert r.json() == {"error": "unavailable", "usd": None, "btc": None, "sources": [], "updated_at": None}
+    b, ok = r.json(), app.price_feed_body(agg(5, now=datetime.now(timezone.utc)))
+    assert b.pop("error") == "unavailable" and set(b) == set(ok)  # the same fields as a normal answer
+    assert (b["usd"], b["btc"], b["sources"], b["updated_at"]) == (None, None, [], None) and b["credit"] == ok["credit"]
 
 
 def test_answers_that_may_soon_be_better_are_kept_only_briefly(monkeypatch):
