@@ -110,10 +110,17 @@ fi
 say "Creating API password"
 if ! sudo test -f "$SECRET_FILE"; then
   pw="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)"
+  sudo install -m 600 /dev/null "$SECRET_FILE"
   printf 'HAVENO_API_PASSWORD=%s\nHAVENO_GRPC=127.0.0.1:%s\n' "$pw" "$API_PORT" | sudo tee "$SECRET_FILE" >/dev/null
   sudo chown "root:$RUN_USER" "$SECRET_FILE"
   sudo chmod 640 "$SECRET_FILE"
 fi
+
+# The daemon reads the password from its own settings file, not from its command line, which every user on the machine can see.
+CONF="$HOME/.local/share/$APP_NAME/haveno.properties"
+mkdir -p "$(dirname "$CONF")"
+(umask 077; { grep -v '^apiPassword=' "$CONF" 2>/dev/null || true; sudo sed -n 's/^HAVENO_API_PASSWORD=/apiPassword=/p' "$SECRET_FILE"; } > "$CONF.tmp")
+mv "$CONF.tmp" "$CONF"
 
 say "Installing haveno-reference service"
 sudo tee /etc/systemd/system/haveno-reference.service >/dev/null <<UNIT
@@ -126,7 +133,6 @@ Wants=network-online.target
 Type=simple
 User=$RUN_USER
 WorkingDirectory=$HAVENO_DIR
-EnvironmentFile=$SECRET_FILE
 # Read-only use: the pusher only calls GetOffers. The API listens on 127.0.0.1
 # (Haveno's default bind address) and is never exposed to the network.
 ExecStart=$HAVENO_DIR/haveno-daemon \\
@@ -135,7 +141,6 @@ ExecStart=$HAVENO_DIR/haveno-daemon \\
   --useDevPrivilegeKeys=false \\
   --nodePort=$P2P_PORT \\
   --appName=$APP_NAME \\
-  --apiPassword=\${HAVENO_API_PASSWORD} \\
   --apiPort=$API_PORT \\
   --passwordRequired=false \\
   --useNativeXmrWallet=false \\
@@ -170,7 +175,8 @@ printf '[Service]\nEnvironmentFile=%s\n' "$SECRET_FILE" \
   | sudo tee /etc/systemd/system/basicswap-pusher.service.d/haveno.conf >/dev/null
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now haveno-reference
+sudo systemctl enable haveno-reference
+sudo systemctl restart haveno-reference
 # The sender may run on another machine, or as haveno-pusher (setup-sender.sh).
 if systemctl cat basicswap-pusher.service >/dev/null 2>&1; then
   sudo systemctl restart basicswap-pusher

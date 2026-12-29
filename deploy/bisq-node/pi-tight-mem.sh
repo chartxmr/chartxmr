@@ -6,7 +6,7 @@ systemctl stop bisq-statsnode || true
 echo "== why the last boot ended =="
 journalctl -b -1 --no-pager 2>/dev/null | grep -iE 'voltage|oom|out of memory|watchdog|thermal|killed process' | tail -4 | cut -c1-150 || true
 sed -i '/^OOMScoreAdjust/d; /^MemoryMax/d; /^MemoryHigh/d; /^MemorySwapMax/d' "$U"
-sed -i 's|^Environment=JAVA_OPTS=.*|Environment="JAVA_OPTS=-Xmx2200m -XX:+UseSerialGC -XX:MaxMetaspaceSize=256m -Xss512k"\nOOMScoreAdjust=900\nMemoryHigh=1900M\nMemoryMax=2300M|' "$U"
+sed -i 's|^Environment="\{0,1\}JAVA_OPTS=.*|Environment="JAVA_OPTS=-Xmx2200m -XX:+UseSerialGC -XX:MaxMetaspaceSize=256m -Xss512k"\nOOMScoreAdjust=900\nMemoryHigh=1900M\nMemoryMax=2300M|' "$U"
 sed -i 's/--maxMemory=[0-9]*/--maxMemory=2200/' "$U"
 FREE=$(df -m --output=avail / | tail -1)
 if [ ! -f /swap-bisq ] && [ "$FREE" -gt 6000 ]; then
