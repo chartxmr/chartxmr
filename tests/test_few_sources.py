@@ -23,7 +23,16 @@ def test_two_sources():
     assert kept({"Bisq": 380, "Eigenwallet": 395}, 200) == ["Bisq", "Eigenwallet"]  # 3.9% apart: both count
     assert kept({"Bisq": 384, "Eigenwallet": 230}, 385) == ["Bisq"]
     assert kept({"Bisq": 384, "Eigenwallet": 500}, 385) == ["Bisq"]
-    assert kept({"Bisq": 330, "Eigenwallet": 300}, 385) == ["Bisq"]  # a real fall: the closer one still gives a price
+    assert kept({"Bisq": 350, "Eigenwallet": 300}, 385) == ["Bisq"]  # 9.1% down: still inside the limit for one source
+
+
+def test_a_second_source_never_loosens_the_limit_for_one():
+    # Two that disagree leave one unconfirmed source, so it gets the same 10% limit as a source that is alone.
+    assert kept({"A": 450}, 400) == [] and kept({"A": 450, "B": 480}, 400) == []
+    assert kept({"A": 330, "B": 300}, 385) == []
+    assert [x["reason"] for x in C({"A": 450, "B": 480}, 400)[1]] == ["last_agreed"] * 2
+    assert kept({"A": 0.0095, "B": 0.0102}, 0.0082) == []  # the same in BTC
+    assert kept({"A": 450, "B": 455}, 400) == ["A", "B"]  # two that agree confirm a big move at once
 
 
 def test_one_source():

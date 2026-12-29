@@ -297,7 +297,7 @@ def test_btc_usd_counts_both_up_to_five_percent_apart():
 def test_btc_usd_further_apart_uses_the_one_closer_to_the_last_agreed_rate():
     assert app.combine_btc_usd([50000], [46000], [], [], 0, 46100)[:2] == (46000, "Bisq (closer to the last agreed rate)")
     assert app.combine_btc_usd([46000], [40000], [], [], 0, 46100)[0] == 46000
-    assert app.combine_btc_usd([90000], [96000], [], [], 0)[0] == 93000  # nothing on record: neither is preferred
+    assert app.combine_btc_usd([90000], [96000], [], [], 0)[0] is None  # nothing on record shows which one is off
 
 
 @pytest.fixture
@@ -307,6 +307,7 @@ def rates(monkeypatch):
     async def last(): return dict(saved)
     monkeypatch.setattr(app, "btc_usd_part_history", history); monkeypatch.setattr(app, "supabase_last_agreed", last)
     monkeypatch.setattr(app, "BTCUSD_AGREED", {"rate": None, "time": None, "read": 0.0})
+    monkeypatch.setattr(app, "BTCUSD_USED", {"rate": None, "at": 0.0, "read": 0.0})
 
     def read(haveno, bisq):
         async def h(): return haveno
@@ -328,6 +329,20 @@ def test_a_new_server_reads_the_saved_agreed_rate(rates):
     read, saved = rates
     saved["btcusd"] = (46100.0, "2026-12-23T20:00:00Z")
     assert read(50000, 46000) == 46000
+
+
+def test_a_rate_kept_from_two_that_disagree_needs_confirming(rates, monkeypatch):
+    read, _ = rates
+    async def nothing(): return None
+    monkeypatch.setattr(app, "supabase_last_used_rate", nothing); monkeypatch.setattr(app, "basicswap_implied_btc_usd", lambda: None)
+    assert read(50200, 50000) == 50100
+    assert read(54000, 60000) == 54000  # 8% from the last rate used
+    app.BTCUSD_USED.update(rate=50100, at=app.BTCUSD_USED["at"])
+    with pytest.raises(RuntimeError, match="not confirmed"):
+        read(56000, 60000)
+    app.BTCUSD_AGREED.update(rate=None, time=None)
+    with pytest.raises(RuntimeError, match="unavailable"):
+        read(50000, 60000)  # nothing on record shows which one is off
 
 
 def test_btc_usd_uses_whichever_part_reports():
