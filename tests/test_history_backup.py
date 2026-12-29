@@ -128,3 +128,39 @@ def test_the_key_comes_from_the_senders_file(monkeypatch, tmp_path):
     env.write_text("INGEST_URL=http://site.test/x\nBASICSWAP_INGEST_KEY=abc\n")
     with pytest.raises(RuntimeError):
         b.settings()
+
+
+def test_days_shown_leave_out_short_readings_and_keep_gaps():
+    rows = [{"day": "2026-12-14", "source": "Bisq", "total_xmr": 489.45, "hours": None, "basis": "total"},
+            {"day": "2026-12-16", "source": "Bisq", "total_xmr": 500.04, "hours": 24, "basis": "usd_btc"},
+            {"day": "2026-12-16", "source": "Haveno", "total_xmr": 900, "hours": 2, "basis": "usd_btc"}]
+    days = app.depth_days(rows)
+    assert [d["day"] for d in days] == ["2026-12-14", "2026-12-15", "2026-12-16"]
+    assert days[0]["xmr"] == {"Bisq": 489.4} or days[0]["xmr"] == {"Bisq": 489.5}
+    assert days[1]["xmr"] == {} and days[2]["xmr"] == {"Bisq": 500.0}  # two hours of RetoSwap are not a day
+    assert app.depth_days([]) == []
+
+
+def test_history_address(monkeypatch):
+    c = TestClient(app.app); monkeypatch.setattr(app, "DEPTH_HIST", {"at": 0.0, "days": None})
+    database(monkeypatch, lambda req: httpx.Response(500))
+    bad = c.get("/depth/history")
+    assert bad.status_code == 503 and bad.json()["days"] == [] and bad.headers["cache-control"] == "no-store"
+    database(monkeypatch, lambda req: httpx.Response(200, json=[{"day": "2026-12-16", "source": "Bisq", "total_xmr": 500, "hours": 24, "basis": "all"}]))
+    good = c.get("/depth/history")
+    assert good.json()["days"] == [{"day": "2026-12-16", "basis": "all", "xmr": {"Bisq": 500.0}}] and "s-maxage=600" in good.headers["cache-control"]
+    assert "access-control-allow-origin" not in good.headers
+
+
+def test_bars_by_day_week_and_month():
+    import re, subprocess
+    page = (Path(app.__file__).parent / "dashboard.html").read_text()
+    code = page[page.index("function depthGroups("):page.index("const depthDay=")]
+    script = code + """
+const day=(i)=>new Date(Date.UTC(2027,0,1+i)).toISOString().slice(0,10),mk=n=>Array.from({length:n},(_,i)=>({day:day(i),basis:'all',xmr:i%7===3?{A:100+i}:{A:100+i,B:50}}));
+const t=depthTotals([{xmr:{A:1}},{xmr:{A:1,B:2}},{xmr:{A:3}},{xmr:{}}]);
+console.log(JSON.stringify([45,46,315,316,900].map(n=>{const g=depthGroups(mk(n));return [g.length,g[0].from,g[g.length-1].to===day(n-1)]}).concat([depthGroups(mk(49))[0].xmr,t])))"""
+    out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+    assert [x[0] for x in out[:5]] == [45, 7, 45, 11, 30] and all(x[1] == "2027-01-01" and x[2] for x in out[:5])
+    assert out[5] == {"A": 103, "B": 50}  # the middle of the week's days
+    assert out[6] == [{"t": 1, "miss": []}, {"t": 3, "miss": []}, {"t": 3, "miss": ["B"]}, {"t": 0, "miss": ["A", "B"]}]

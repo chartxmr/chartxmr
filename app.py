@@ -1918,6 +1918,33 @@ async def depth_day_maintenance(now_utc=None):
  else:DEPTH_DAY_STATE["empty"].add(day)
  if len(missing)==1:DEPTH_DAY_STATE["done_day"]=today
  return len(got)
+DEPTH_DAY_MIN_HOURS=12  # a source in the price for fewer hours of a day than this shows no amount for it
+DEPTH_HIST={"at":0.0,"days":None}
+def depth_days(rows):
+ """[{day, basis, xmr: {source: total}}] oldest first, with every day in between, from the saved rows."""
+ by={}
+ for x in rows:
+  d=by.setdefault(str(x["day"]),{"basis":x.get("basis"),"xmr":{}});v=positive_number(x.get("total_xmr"))
+  if v and (x.get("hours") is None or int(x["hours"])>=DEPTH_DAY_MIN_HOURS):d["xmr"][x["source"]]=round(float(v),1)
+ if not by:return []
+ out=[];cur=datetime.fromisoformat(min(by)).date();end=datetime.fromisoformat(max(by)).date();basis=None
+ while cur<=end:
+  k=cur.isoformat();basis=by.get(k,{}).get("basis") or basis
+  out.append({"day":k,"basis":basis,"xmr":by.get(k,{}).get("xmr",{})});cur+=timedelta(days=1)
+ return out
+async def depth_history():
+ """The saved days, cached 10 minutes per server. None when they can't be read and none are held."""
+ import time as _t
+ if DEPTH_HIST["days"] is not None and _t.time()-DEPTH_HIST["at"]<600:return DEPTH_HIST["days"]
+ if not _sb_ready():return DEPTH_HIST["days"]
+ rows=[]
+ try:
+  for page in range(20):
+   r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+DEPTH_DAY_TABLE,headers=_sb_headers(),params={"select":"day,source,total_xmr,hours,basis","order":"day.asc,source.asc","limit":"1000","offset":str(page*1000)});r.raise_for_status();items=r.json();rows+=items
+   if len(items)<1000:break
+  DEPTH_HIST.update(at=_t.time(),days=depth_days(rows))
+ except Exception as e:print("Depth history read failure:",exception_text(e)[:160])
+ return DEPTH_HIST["days"]
 async def source_history(now=None):
  # Saved hours for Status, for the days it shows (and one more). Cached 10 minutes.
  import time as _t
@@ -3189,6 +3216,12 @@ async def thorchain_xmr_pool():
    rec["in_price"]=bool(rec.get("usable"));rec["checked_at"]=ts()
    THOR_POOL.update(at=time.time(),rec=rec)
   return JSONResponse(THOR_POOL["rec"])
+@app.get("/depth/history")
+async def depth_history_json():
+ # Market depth by day and source, for the site's own chart of it.
+ days=await depth_history()
+ if days is None:return JSONResponse({"notice":DATA_NOTICE,"days":[]},status_code=503,headers={"Cache-Control":"no-store"})
+ return JSONResponse({"notice":DATA_NOTICE,"days":days},headers={"Cache-Control":"public, max-age=300, s-maxage=600, stale-while-revalidate=600"})
 @app.get("/status.json")
 async def status_json():
  q,cov=await _status_data()
@@ -3202,7 +3235,7 @@ def _page(name):
  return HTMLResponse(html,headers={"Content-Security-Policy":csp,"Cache-Control":"public, max-age=300"+CDN_DAY})
 @app.get("/robots.txt",include_in_schema=False)
 async def robots():
- body="User-agent: *\nAllow: /\nDisallow: /quotes\nDisallow: /candles\nDisallow: /history\nDisallow: /sources/\nDisallow: /pool/\nDisallow: /api/\n"
+ body="User-agent: *\nAllow: /\nDisallow: /quotes\nDisallow: /candles\nDisallow: /history\nDisallow: /sources/\nDisallow: /pool/\nDisallow: /depth/\nDisallow: /api/\n"
  return Response(content=body,media_type="text/plain",headers={"Cache-Control":"public, max-age=86400"+CDN_DAY})
 @app.get("/methodology",response_class=HTMLResponse)
 @app.get("/about",response_class=HTMLResponse)
