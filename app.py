@@ -2573,14 +2573,18 @@ async def bisq_ingest(request:Request,x_api_key:str=Header(default="",alias="X-A
 # tables hold prices by source. Raw readings are not in it.
 BACKUP_TABLES={"xmr_daily_candles":("day",("day",)),"xmr_daily_candles_btc":("day",("day",)),"xmr_hourly_candles":("hour",("hour",)),"xmr_hourly_sources":("hour",("hour","source")),"xmr_daily_depth":("day",("day","source")),"xmr_source_outages":("started_at",("source","started_at")),"xmr_api_outages":("started_at",("started_at",)),"xmr_fx_rates":("day",("day",))}
 BACKUP_FIRST_MONTH="2026-12"
+def backup_authorized(request,given):
+ # Any sending machine can keep the copy, also one that holds only the Haveno key.
+ own=s.haveno_ingest_key;theirs=bool(own and given and secrets.compare_digest(given.strip().encode("utf-8","surrogateescape"),own.encode("utf-8")))
+ return ingest_authorized(request,given,own if theirs else None)
 @app.get("/api/backup")
 async def backup_tables(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
- if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
+ if not backup_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
  return JSONResponse({"first_month":BACKUP_FIRST_MONTH,"tables":{name:list(key) for name,(_,key) in BACKUP_TABLES.items()}},headers={"Cache-Control":"no-store"})
 @app.get("/api/backup/{table}/{month}")
 async def backup_month(table:str,month:str,request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
  # Every row of one table in one UTC month, as saved.
- if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
+ if not backup_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
  if table not in BACKUP_TABLES or not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])",month):raise HTTPException(status_code=404,detail="Not found")
  if not _sb_ready():raise HTTPException(status_code=503,detail="No database")
  at,key=BACKUP_TABLES[table];y,m=int(month[:4]),int(month[5:]);end=f"{y+m//12}-{m%12+1:02d}-01";rows=[]

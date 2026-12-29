@@ -82,6 +82,8 @@ def test_backup_address_needs_the_key_and_gives_whole_months(monkeypatch):
     r = c.get("/api/backup/xmr_daily_candles/2026-12", headers=key)
     assert r.status_code == 200 and len(r.json()["rows"]) == 1500 and r.headers["cache-control"] == "no-store"
     assert [v for k, v in asked[0].params.multi_items() if k == "day"] == ["gte.2026-12-01", "lt.2027-01-01"]
+    monkeypatch.setattr(app.s, "haveno_ingest_key", "second")
+    assert c.get("/api/backup", headers={"X-API-Key": "second"}).status_code == 200 and c.get("/api/backup", headers={"X-API-Key": "third"}).status_code == 401
     for path in ("/api/backup/xmr_quote_snapshots/2026-12", "/api/backup/xmr_daily_candles/2026-13", "/api/backup/users/2026-12"):
         assert c.get(path, headers=key).status_code == 404
     database(monkeypatch, lambda req: httpx.Response(500))
