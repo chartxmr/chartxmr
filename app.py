@@ -2608,9 +2608,13 @@ async def backup_month(table:str,month:str,request:Request,x_api_key:str=Header(
   else:raise RuntimeError("too many rows")
  except Exception as e:print("Backup read failure:",exception_text(e)[:160]);raise HTTPException(status_code=503,detail="Could not read the database")
  return JSONResponse({"table":table,"month":month,"key":list(key),"rows":rows},headers={"Cache-Control":"no-store"})
+HEALTH_MAX_AGE_SECONDS=300
 @app.get("/health")
 async def health():
  # For uptime monitors. 503 when no source has reported for 5 minutes (earlier than the 10-minute price cutoff), or when the price API has no dollar price.
+ # The price comes first: working it out can bring in newer readings than this server held while it was idle, and those are the ones to judge.
+ # A source can still be reporting while the price API has no dollar price, for example with one source left. That is a failure for whoever uses it.
+ feed=await price_feed_now();priced=bool(feed and feed["usd"])
  newest=None
  for attr in ("pi_basicswap","pi_eigenwallet","pi_haveno","pi_bisq"):
   rec=getattr(A,attr,None) if A else None
@@ -2618,7 +2622,7 @@ async def health():
    t=datetime.fromisoformat(str((rec or {}).get("received_at")).replace("Z","+00:00"))
    if newest is None or t>newest:newest=t
   except Exception:continue
- stale_here=newest is None or (datetime.now(timezone.utc)-newest).total_seconds()>BRIDGE_FRESHNESS_SECONDS
+ stale_here=newest is None or (datetime.now(timezone.utc)-newest).total_seconds()>HEALTH_MAX_AGE_SECONDS
  if stale_here and A is not None:
   recs=await asyncio.gather(*(l() for l in (supabase_latest_basic_swap,supabase_latest_eigenwallet,supabase_latest_bisq,supabase_latest_haveno)),return_exceptions=True)
   for rec in recs:
@@ -2628,9 +2632,7 @@ async def health():
      if newest is None or t>newest:newest=t
    except Exception:pass
  age=(datetime.now(timezone.utc)-newest).total_seconds() if newest else None
- stale=age is None or age>300
- # A source can still be reporting while the price API has no dollar price, for example with one source left. That is a failure for whoever uses it.
- feed=await price_feed_now();priced=bool(feed and feed["usd"])
+ stale=age is None or age>HEALTH_MAX_AGE_SECONDS
  body={"status":"stale" if stale else "ok" if priced else "no_price","price":priced,"sources":len(feed["sources"]) if priced else 0,"data_age_seconds":round(age) if age is not None else None,"last_poll":A.last if A else None,"chart_library_sha256":LWC_CACHE["sha256"]}
  return JSONResponse(body,status_code=200 if priced and not stale else 503)
 DATA_NOTICE="Runs this site's chart only. Not a data feed: use by other sites, apps or bots requires written permission. For the price feed and embeddable chart see https://www.chartxmr.com/developers. No rights are granted in the data, which comes from third-party sources. Indicative reference only, not an executable price. See https://www.chartxmr.com/terms"

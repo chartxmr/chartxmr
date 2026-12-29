@@ -100,6 +100,25 @@ def method_hash():
     return hashlib.sha256(("".join(inspect.getsource(f) for f in parts) + repr(limits)).encode()).hexdigest()[:16]
 
 
+def test_health_judges_the_readings_after_the_refresh_it_starts(monkeypatch):
+    # A server that was idle for a while still holds an old reading when the request comes in, and reads the newest one before it answers.
+    a = agg({"Bisq": 400, "Haveno": 402}, age=400); c = client(monkeypatch, a)
+
+    async def refresh(due, wait):
+        a.pi_basicswap["received_at"] = datetime.now(timezone.utc).isoformat()
+    monkeypatch.setattr(app, "refresh_if", refresh)
+    r = c.get("/health")
+    assert r.status_code == 200 and r.json()["status"] == "ok" and r.json()["data_age_seconds"] < 5
+
+
+def test_health_looks_for_a_newer_saved_reading_before_it_says_stale(monkeypatch):
+    async def saved(): return {"received_at": datetime.now(timezone.utc).isoformat()}
+    c = client(monkeypatch, agg({"Bisq": 400, "Haveno": 402}, age=400))
+    assert c.get("/health").status_code == 503
+    monkeypatch.setattr(app, "supabase_latest_bisq", saved)
+    assert c.get("/health").json()["status"] == "ok"
+
+
 def test_the_method_version_follows_the_price_rules():
     assert METHOD == {app.METHOD_VERSION: method_hash()}
 
