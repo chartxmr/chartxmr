@@ -41,15 +41,16 @@ def test_open_source_notices_stay():
     root = Path(__file__).resolve().parent.parent
     link = "https://github.com/chartxmr/chartxmr"
     assert "GNU AFFERO GENERAL PUBLIC LICENSE" in (root / "LICENSE").read_text()
-    for f in ("dashboard.html", "app.py", "pages/terms.html"):
+    for f in ("dashboard.html", "app.py", "pages/terms.html", "pages/embed.html"):
         assert link in (root / f).read_text(), f
-    assert "Lightweight Charts" in (root / "THIRD_PARTY_NOTICES.md").read_text()
+    notices = (root / "THIRD_PARTY_NOTICES.md").read_text()
+    assert "Lightweight Charts" in notices and "European Central Bank" in notices
 
 
 def test_agree_notice_shows_terms_date():
     import app
     html = (Path(__file__).resolve().parent.parent / "dashboard.html").read_text()
-    assert "updated __TERMS_DATE__." in html
+    assert "updated __TERMS_DATE__" in html and 'href="/privacy"' in html
     assert app.terms_date() == pl.read("terms.html")[0]
 
 
@@ -71,8 +72,10 @@ def test_use_rules_and_currency_line_match_on_both_pages():
     pages = Path(__file__).resolve().parent.parent / "pages"
     terms = (pages / "api-terms.html").read_text()
     dev = (pages / "developers.html").read_text()
-    for rule in ("any lawful website or application", "solely responsible for that use and its results", "use it to automatically execute, settle or liquidate trades, swaps, loans or bets", "use it to set the rates of an exchange or swap service, or of offers to buy or sell Monero, without written permission", "sell access to the price or chart, or build a stored history or competing data feed from it"):
+    for rule in ("any lawful website or application", "solely responsible for that use and its results", "use it to execute, settle or liquidate any trade, swap, loan, contract or bet, whether automatically or by hand", "use it to set the rates or quotes of any exchange, decentralized exchange, swap service or automated market-making bot", "sell access to the price or chart, or build a stored history or competing data feed from it"):
         assert rule in terms and rule in dev
+    assert "without written permission" not in terms
+    assert "sanctions" in terms and "sanctioned" in dev
     assert "checkout" not in terms + dev
     assert "does not hold, receive, send or convert money or Monero for anyone" in terms and "in good faith" in terms
     assert "converted at the European Central Bank's daily rates" in terms

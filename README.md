@@ -15,7 +15,7 @@ Free for any website, wallet or app, with no key and no sign-up. Full documentat
 
 Both need `accept_terms=yes`, which means you have read and agree to all of the [API Terms](https://www.chartxmr.com/api-terms).
 
-**Price API** (USD and BTC, the averaged price only):
+**Price API** (averaged USD and BTC price, plus 29 ECB-converted currencies):
 
 ```sh
 curl "https://www.chartxmr.com/api/v1/price?accept_terms=yes"

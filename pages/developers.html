@@ -79,7 +79,7 @@ print(p["usd"], p["updated_at"])</code></pre>
 <tr><td><code>method_version</code></td><td>Date of the last change to how the price is worked out</td></tr>
 <tr><td><code>outages</code></td><td>Times in the last 90 days without a dollar price, since <code>outages_from</code>, or <code>null</code> if they can't be read</td></tr>
 </tbody></table>
-<p>For an uptime monitor, use <code>https://www.chartxmr.com/health</code>. It answers 200 while there is a price and 503 when there is none.</p>
+<p>For an uptime monitor, use <code>https://www.chartxmr.com/health</code>. It answers 200 while the API has a dollar price and a reading under 5 minutes old, and 503 otherwise.</p>
 
 <h2>Embeddable chart</h2>
 <pre><code>&lt;iframe src="https://www.chartxmr.com/embed?accept_terms=yes"
@@ -120,11 +120,11 @@ print(p["usd"], p["updated_at"])</code></pre>
 <ul>
 <li>Credit "Price by ChartXMR" next to the price, linked to www.chartxmr.com. The embedded chart already includes this.</li>
 <li>The ChartXMR logo is optional. Don't alter it, and serve your own copy so your users' browsers do not request it from this site.</li>
-<li>Tell your users it is a reference price, not a quote.</li>
+<li>Disclose in your app or terms that it is a reference price, not a quote, with no warranty or liability from ChartXMR.</li>
 <li>Don't show it as current when <code>updated_at</code> is more than 10 minutes old.</li>
-<li>Use it in any lawful website or application. You decide how, and you're solely responsible for that use and its results.</li>
-<li>Don't use it to automatically execute, settle or liquidate trades, swaps, loans or bets.</li>
-<li>Don't use it to set the rates of an exchange or swap service, or of offers to buy or sell Monero, without written permission.</li>
+<li>Use it in any lawful website or application (not by or for sanctioned persons or jurisdictions). You decide how, and you're solely responsible for that use and its results.</li>
+<li>Don't use it to execute, settle or liquidate any trade, swap, loan, contract or bet, whether automatically or by hand.</li>
+<li>Don't use it to set the rates or quotes of any exchange, decentralized exchange, swap service or automated market-making bot.</li>
 <li>Don't present the price as official or guaranteed, or imply endorsement or partnership.</li>
 <li>Don't alter the price and credit it to ChartXMR. Rounding is fine, and so is converting it to another currency if you say so.</li>
 <li>Don't sell access to the price or chart, or build a stored history or competing data feed from it.</li>

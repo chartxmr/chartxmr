@@ -49,3 +49,7 @@ two lines of Bisq's source on the machine it runs on.
 `static/bisq-history.json` holds daily figures calculated from Bisq's public trade history.
 No ownership is claimed over the underlying trade data. The Monero symbol is used only to
 identify the asset.
+
+Foreign exchange reference rates for non-USD fiat currencies come from the
+European Central Bank (https://www.ecb.europa.eu/), converted from EUR-based
+rates to USD-based rates and published for information only.
