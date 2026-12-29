@@ -2126,7 +2126,7 @@ async def security_headers(request,call_next):
  elif path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
  elif resp.status_code==404 and request.method in ("GET","HEAD"):resp.headers["Cache-Control"]="public, max-age=60, s-maxage=3600"
  elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
- elif path=="/quotes":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=5"
+ elif path=="/quotes" and resp.status_code==200:resp.headers["Cache-Control"]="public, max-age=0, s-maxage=10, stale-while-revalidate=5"
  elif path=="/candles" and resp.headers.get("Cache-Control")!="no-store":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=120, stale-while-revalidate=600"
  if request.method=="HEAD":resp.headers["Vercel-CDN-Cache-Control"]="no-store"  # an answer without a page is never kept as the page
  return resp

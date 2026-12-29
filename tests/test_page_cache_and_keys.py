@@ -180,3 +180,12 @@ def test_small_fixed_files_are_kept_by_the_host():
         r = c.get(path)
         assert r.status_code == 200 and r.headers["content-type"].startswith(kind)
         assert "s-maxage=86400" in r.headers["cache-control"], path
+
+
+def test_a_not_ready_answer_from_quotes_is_never_kept(monkeypatch):
+    async def nothing(*a, **k):
+        return None
+    monkeypatch.setattr(app, "A", app.Aggregator())
+    monkeypatch.setattr(app, "refresh_if", nothing)
+    r = client.get("/quotes")
+    assert r.status_code == 503 and r.headers["cache-control"] == "no-store"
