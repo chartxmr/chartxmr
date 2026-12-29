@@ -148,9 +148,16 @@ def test_history_address(monkeypatch):
     database(monkeypatch, lambda req: httpx.Response(500))
     bad = c.get("/depth/history")
     assert bad.status_code == 503 and bad.json()["days"] == [] and bad.headers["cache-control"] == "no-store"
-    database(monkeypatch, lambda req: httpx.Response(200, json=[{"day": "2026-12-16", "source": "Bisq", "total_xmr": 500, "hours": 24, "basis": "all"}]))
-    good = c.get("/depth/history")
-    assert good.json()["days"] == [{"day": "2026-12-16", "basis": "all", "xmr": {"Bisq": 500.0}}] and "s-maxage=600" in good.headers["cache-control"]
+    asked = []
+    def saved(n):
+        rows = [{"day": f"2027-01-{i + 1:02d}", "source": "Bisq", "total_xmr": 500, "hours": 24, "basis": "all"} for i in range(n)]
+        monkeypatch.setattr(app, "DEPTH_HIST", {"at": 0.0, "days": None})
+        database(monkeypatch, lambda req: asked.append(str(req.url)) or httpx.Response(200, json=rows))
+        return c.get("/depth/history")
+    # Nothing is shown before there are 30 days that count offers in every currency.
+    assert saved(29).json()["days"] == [] and all("basis=eq.all" in u for u in asked)
+    good = saved(30)
+    assert len(good.json()["days"]) == 30 and good.json()["days"][0] == {"day": "2027-01-01", "basis": "all", "xmr": {"Bisq": 500.0}} and "s-maxage=600" in good.headers["cache-control"]
     assert "access-control-allow-origin" not in good.headers
 
 

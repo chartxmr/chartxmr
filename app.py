@@ -1919,6 +1919,8 @@ async def depth_day_maintenance(now_utc=None):
  if len(missing)==1:DEPTH_DAY_STATE["done_day"]=today
  return len(got)
 DEPTH_DAY_MIN_HOURS=12  # a source in the price for fewer hours of a day than this shows no amount for it
+# The view over time is offered once this many days are saved that count offers in every currency (basis "all"). Earlier days counted fewer and stay out of it.
+DEPTH_HIST_MIN_DAYS=30
 DEPTH_HIST={"at":0.0,"days":None}
 def depth_days(rows):
  """[{day, basis, xmr: {source: total}}] oldest first, with every day in between, from the saved rows."""
@@ -1940,7 +1942,7 @@ async def depth_history():
  rows=[]
  try:
   for page in range(20):
-   r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+DEPTH_DAY_TABLE,headers=_sb_headers(),params={"select":"day,source,total_xmr,hours,basis","order":"day.asc,source.asc","limit":"1000","offset":str(page*1000)});r.raise_for_status();items=r.json();rows+=items
+   r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+DEPTH_DAY_TABLE,headers=_sb_headers(),params={"select":"day,source,total_xmr,hours,basis","basis":"eq.all","order":"day.asc,source.asc","limit":"1000","offset":str(page*1000)});r.raise_for_status();items=r.json();rows+=items
    if len(items)<1000:break
   DEPTH_HIST.update(at=_t.time(),days=depth_days(rows))
  except Exception as e:print("Depth history read failure:",exception_text(e)[:160])
@@ -2170,7 +2172,7 @@ PRICE_FEED_PATH="/api/v1/price"
 API_STATUS_PATH="/api/v1/status"
 # The version of the price method, given in the API status. tests/test_api_status.py fails when a price rule changes and this doesn't.
 METHOD_VERSION="2026-12-28"
-PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. A few offers can move it. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
+PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. A few offers can move it. May be wrong, delayed or unavailable. Not for executing, settling or automatically pricing trades, loans or contracts. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
 PRICE_FEED_FOOTER={"notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
 def price_feed_body(a,now=None):
  now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"]
@@ -3225,6 +3227,7 @@ async def depth_history_json():
  # Market depth by day and source, for the site's own chart of it.
  days=await depth_history()
  if days is None:return JSONResponse({"notice":DATA_NOTICE,"days":[]},status_code=503,headers={"Cache-Control":"no-store"})
+ if sum(bool(x["xmr"]) for x in days)<DEPTH_HIST_MIN_DAYS:days=[]
  return JSONResponse({"notice":DATA_NOTICE,"days":days},headers={"Cache-Control":"public, max-age=300, s-maxage=600, stale-while-revalidate=600"})
 @app.get("/status.json")
 async def status_json():
