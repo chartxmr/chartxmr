@@ -1286,7 +1286,7 @@ function renderInfo(q){
 <ul class="short">
 <li>The price is the average of the sources that are reporting. Each source counts equally.</li>
 <li>A source may be excluded for a period, for example when this site loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price and the candles saved at that time then use the remaining sources.</li>
-<li>With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one can count. A source that counts on its own must be within 10% of that price. Otherwise no price is shown until a second source returns.</li>
+<li>With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one can count. A source that counts on its own, also when three or more are reporting, must be within 10% of that price. Otherwise no price is shown.</li>
 <li>Market depth shows the offers behind the price, by how far they are from it.</li>
 <li>Other decentralized markets are welcome. ${thor?"Serai is planned.":"THORChain joins once its pool qualifies, and Serai is planned."} Anyone can <a href="https://github.com/chartxmr/chartxmr/blob/main/CONTRIBUTING.md#suggesting-a-source" rel="noopener" target="_blank">suggest a source</a>. Its price data is checked before it is added.</li>
 </ul>

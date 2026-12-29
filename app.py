@@ -132,24 +132,25 @@ def split_outlier_venues(prices):
   else:dropped.append({"provider":name,"price":price,"median":med,"deviation_pct":round(100*deviation,2)})
  return kept,dropped
 # With fewer than three sources a median can't show which one is wrong, so the last price that two or more sources agreed on is the check. Two sources
-# up to 5% apart: both count. Further apart: only the one closer to the last agreed price can count. A source left on its own, either way, counts only within 10% of it.
-# Otherwise there is no price until a second returns. With no agreed price on record there is nothing to check them against, so none count. Checked
+# up to 5% apart: both count. Further apart: only the one closer to the last agreed price can count. A source left on its own, either way or
+# because three or more sources are all too far from each other, counts only within 10% of it. Otherwise there is no price. With no agreed price on record there is nothing to check them against, so none count. Checked
 # separately in USD and BTC.
 SINGLE_SOURCE_LIMIT=0.10
 LEFT_OUT_WHY={"last_agreed":"Too far from the last price two sources agreed on. Left out.","no_agreed":"No second source confirms it yet. Left out."}
 def two_agree(prices):
  vals=list(prices.values());return len(vals)==2 and max(vals)/min(vals)-1<=OUTLIER_MAX_DEVIATION
-def needs_agreed(prices):return len(prices)==1 or (len(prices)==2 and not two_agree(prices))
+def needs_agreed(prices):return len(split_outlier_venues(prices)[0])==1 or (len(prices)==2 and not two_agree(prices))
 def checked_sources(prices,agreed=None):
  """(kept, dropped) by the rule above. dropped rows carry reason 'last_agreed' when the last agreed price decided."""
  agreed=positive_number(agreed)
- if not needs_agreed(prices):return split_outlier_venues(prices)
- if not agreed:return {},[{"provider":n,"price":p,"median":None,"deviation_pct":None,"reason":"no_agreed"} for n,p in prices.items()]
- off={n:abs(p/agreed-1) for n,p in prices.items()}
+ left,dropped=split_outlier_venues(prices)
+ if not needs_agreed(prices):return left,dropped
+ if not agreed:return {},dropped+[{"provider":n,"price":p,"median":None,"deviation_pct":None,"reason":"no_agreed"} for n,p in left.items()]
+ off={n:abs(p/agreed-1) for n,p in left.items()}
  keep=min(off,key=off.get)
  if off[keep]>SINGLE_SOURCE_LIMIT:keep=None
- return ({n:p for n,p in prices.items() if n==keep},
-  [{"provider":n,"price":p,"median":agreed,"deviation_pct":round(100*off[n],2),"reason":"last_agreed"} for n,p in prices.items() if n!=keep])
+ return ({n:p for n,p in left.items() if n==keep},
+  dropped+[{"provider":n,"price":p,"median":agreed,"deviation_pct":round(100*off[n],2),"reason":"last_agreed"} for n,p in left.items() if n!=keep])
 def sources_agree(prices,kept):
  # Two or more sources confirm each other: only such a price may become the last agreed price.
  return len(kept)>=2 and (len(prices)>=3 or two_agree(prices))
@@ -1725,7 +1726,7 @@ class Aggregator:
    except Exception:continue
    if latest is None or stamp>latest:latest=stamp
   price_btc=self.benchmark_btc  # never converted from dollars
-  return {"timestamp":self.last,"thorchain_pool":next((a.pool for a in self.adapters if isinstance(a,ThorChain)),None),"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":self.fx,"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and on order books offers <0.5 XMR when >=2 larger remain, and offers <0.1 XMR when any larger remains on that side); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 5% of each other (otherwise the one closer to the last rate they agreed on); one alone, or kept when they disagree, is used only within 10% of the last rate used and of the rate in BasicSwap's own offers, when it has dollar offers; with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
+  return {"timestamp":self.last,"thorchain_pool":next((a.pool for a in self.adapters if isinstance(a,ThorChain)),None),"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":self.fx,"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and on order books offers <0.5 XMR when >=2 larger remain, and offers <0.1 XMR when any larger remains on that side); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 5% of each other (otherwise the one closer to the last rate they agreed on); one alone, or kept when they disagree, is used only within 10% of the last rate used and of the rate in BasicSwap's own offers, when it has dollar offers; with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. A source that would count on its own is used only within 10% of the last price that two or more agreed on. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
 async def backfill():
  # Fallback /history series from the Bisq trade-history candles (no exchange prices).
  try:
@@ -1749,7 +1750,7 @@ async def supabase_prune_snapshots():
  if not _sb_ready():return
  limit=datetime.now(timezone.utc)-timedelta(days=SUPABASE_RETENTION_DAYS)
  try:
-  # The rows holding the last agreed prices stay, however old: they are the check when fewer than three sources report.
+  # The rows holding the last agreed prices stay, however old: they are the check for a source that counts on its own.
   for _,at in (await supabase_last_agreed()).values():limit=min(limit,datetime.fromisoformat(at.replace("Z","+00:00")))
   cutoff=limit.isoformat().replace("+00:00","Z")
   r=await C.delete(s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots",headers=_sb_headers({"Prefer":"return=minimal"}),params={"observed_at":"lt."+cutoff,"source":"neq.pool day"})
@@ -2173,7 +2174,7 @@ async def vendor_chart_library():
 PRICE_FEED_PATH="/api/v1/price"
 API_STATUS_PATH="/api/v1/status"
 # The version of the price method, given in the API status. tests/test_api_status.py fails when a price rule changes and this doesn't.
-METHOD_VERSION="2026-12-28"
+METHOD_VERSION="2026-12-29"
 PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. A few offers can move it. May be wrong, delayed or unavailable. You are responsible for how you use it. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
 def page_date(name):
  """The "Effective" date printed on a page in pages/, or None."""
@@ -3010,7 +3011,7 @@ details.dsec .vtable td{{background:var(--s-high,#222225)}}
 {src_table}
 <div class="notice-box"><strong>Reference only. Do not trade from this price.</strong> Built only from decentralized sources ({src_list}), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a> (updated {terms_date()}).</div>
 <p class="muted">The price is the average of the sources that are reporting, and each source counts equally. A source may be excluded for a period, for example when this site loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price and the candles saved at that time then use the remaining sources.</p>
-<p class="muted">With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one can count. A source that counts on its own must be within 10% of that price. Otherwise no price is shown until a second source returns.</p>
+<p class="muted">With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one can count. A source that counts on its own, also when three or more are reporting, must be within 10% of that price. Otherwise no price is shown.</p>
 <p class="muted">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.{thor_note} This site takes no prices directly from centralized exchanges. People who post offers set their own prices, which can follow exchange prices. Bisq and RetoSwap offers can also be a percentage of a market price, which those networks' own software works out from outside data that includes exchanges.</p>
 <p class="muted">Other decentralized markets are welcome: {welcome}, and anyone can suggest a source.</p>
 <p class="muted">To learn how a source works, see its own site: <a href="https://basicswapdex.com/docs/user-guides" rel="noopener noreferrer" target="_blank">BasicSwap</a>, <a href="https://bisq.network/getting-started/" rel="noopener noreferrer" target="_blank">Bisq</a>, <a href="https://docs.eigenwallet.org/getting_started/first_swap" rel="noopener noreferrer" target="_blank">Eigenwallet</a>, <a href="https://retoswap.com/" rel="noopener noreferrer" target="_blank">RetoSwap</a>. These are outside sites that ChartXMR does not control, and any site can change without notice. Not affiliated with any source listed.</p>

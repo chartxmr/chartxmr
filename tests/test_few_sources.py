@@ -35,6 +35,17 @@ def test_a_second_source_never_loosens_the_limit_for_one():
     assert kept({"A": 450, "B": 455}, 400) == ["A", "B"]  # two that agree confirm a big move at once
 
 
+def test_one_left_of_three_or_more_gets_the_limit_for_one():
+    p = {"A": 90, "B": 100, "C": 110}  # nothing confirms the middle one
+    assert kept(p, 104) == ["B"] and kept(p, 60) == [] and kept(p) == []
+    why = {x["provider"]: x.get("reason") for x in C(p, 60)[1]}
+    assert why == {"A": None, "B": "last_agreed", "C": None}
+    assert {x["provider"]: x.get("reason") for x in C(p)[1]}["B"] == "no_agreed"
+    assert kept({"A": 0.007, "B": 0.008, "C": 0.009}, 0.0095) == []  # the same in BTC
+    assert kept({"A": 80, "B": 90, "C": 100, "D": 110, "E": 120}, 60) == []
+    assert kept({"A": 99, "B": 100, "C": 130}, 60) == ["A", "B"]  # two that agree still confirm a big move at once
+
+
 def test_one_source():
     assert kept({"Eigenwallet": 392}, 385) == ["Eigenwallet"]
     assert kept({"Eigenwallet": 230}, 385) == [] and kept({"Eigenwallet": 500}, 385) == []
@@ -98,6 +109,31 @@ def test_a_server_that_was_asleep_uses_the_saved_agreed_price(site):
     SAVED.update({"usd": (384.8, "2026-12-22T20:00:00+00:00"), "btc": (.00802, "2026-12-22T20:00:00+00:00")})
     assert price(a, Eigenwallet=.0048) == (None, None, [])
     assert a.agreed["usd"][0] == 384.8
+
+
+def test_every_view_treats_one_left_of_three_the_same_way(site):
+    a, price = site
+
+    def views():
+        q = a.payload(); b = q["benchmark"]; page = app._render_lite(q, [], "usd", "1y")
+        return b["price"], b["price_btc"], b["sources"], b["depth"], a.fresh_benchmark, app.price_feed_body(a)["usd"], page
+    # Far apart, the middle one is near the last agreed price: it counts alone on the site, and the price API gives none.
+    assert price(a, Bisq=.008, BasicSwap=.008)[0] == 384.0
+    assert price(a, Bisq=.008, BasicSwap=.0072, Eigenwallet=.0088) == (384.0, .008, ["Bisq"])
+    assert views()[2] == ["Bisq"] and views()[4] == 384.0 and views()[5] is None
+    # The middle one is far from it: no price anywhere, no bar is saved, no source is in Market depth, and the last agreed price stays.
+    assert price(a, Bisq=.0095, BasicSwap=.0085, Eigenwallet=.0105) == (None, None, [])
+    usd, btc, sources, depth, bar, feed, page = views()
+    assert usd is btc is bar is feed is None and sources == [] and not (depth or {}).get("venues")
+    assert "$456" not in page and "Price by source" not in page
+    assert {x["provider"]: x.get("reason") for x in a.outliers} == {"Bisq": "last_agreed", "BasicSwap": None, "Eigenwallet": None}
+    assert a.agreed["usd"][0] == 384.0
+
+
+def test_a_server_that_was_asleep_looks_up_the_agreed_price_for_one_left_of_three(site):
+    a, price = site
+    SAVED.update({"usd": (384.8, "2026-12-22T20:00:00+00:00"), "btc": (.00802, "2026-12-22T20:00:00+00:00")})
+    assert price(a, Bisq=.008, BasicSwap=.0072, Eigenwallet=.0088)[2] == ["Bisq"]
 
 
 def test_an_older_saved_price_never_replaces_a_newer_one(site):
