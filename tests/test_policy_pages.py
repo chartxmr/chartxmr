@@ -57,7 +57,7 @@ def test_use_rules_and_currency_line_match_on_both_pages():
     pages = Path(__file__).resolve().parent.parent / "pages"
     terms = (pages / "api-terms.html").read_text()
     dev = (pages / "developers.html").read_text()
-    for rule in ("any lawful website or application", "solely responsible for that use and its results", "use it to automatically execute, settle or liquidate trades, swaps, loans or bets", "sell access to the price or chart, or build a stored history or competing data feed from it"):
+    for rule in ("any lawful website or application", "solely responsible for that use and its results", "use it to automatically execute, settle or liquidate trades, swaps, loans or bets", "use it to set the rates of an exchange or swap service without written permission", "sell access to the price or chart, or build a stored history or competing data feed from it"):
         assert rule in terms and rule in dev
     assert "checkout" not in terms + dev
     assert "does not hold, receive, send or convert money or Monero for anyone" in terms and "in good faith" in terms
