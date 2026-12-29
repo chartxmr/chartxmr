@@ -1507,7 +1507,8 @@ class Aggregator:
   for a,r in zip(self.adapters,results):qs.extend([quote(a.name,"unknown",status="error",error=exception_text(r),extra={"excluded_from_average":True})] if isinstance(r,Exception) else r)
   # Drop any stale/error entry for a venue that has a fresh bridge quote.
   qs=[x for x in qs if x.get("provider") not in bridges]
-  for provider,record in bridges.items():qs.append(record["quote"])
+  # Copies, because the figures worked out below belong to this round only. A saved reading is used again until it is 10 minutes old.
+  for provider,record in bridges.items():qs.append(dict(record["quote"]))
   if "BasicSwap" not in bridges and not any(str(x.get("provider","")).lower()=="basicswap" for x in qs):
    qs.append(quote("BasicSwap","XMR/USD",status="waiting",extra={"note":"waiting for Pi push","excluded_from_average":True}))
   def midpoint(x):

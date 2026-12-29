@@ -111,3 +111,17 @@ def test_hourly_bars_follow_the_same_rule():
     rows = [(t, p, p / 46000) for t, p in day([380.0] * 1000 + [600.0] * 3 + [380.0] * 500 + [280.0] * 1377)]
     bars = app.build_hourly_bars_from_snapshots(rows, t0, t0 + timedelta(days=1))
     assert "600" not in str(bars) and "280" in str(bars[-1])
+
+
+def test_a_btc_reading_leaves_the_dollar_price_when_the_rate_goes(monkeypatch):
+    # The same saved readings are used round after round, so a dollar figure from a round with a rate must not stay on them.
+    q = {n: app.quote(n, "XMR/BTC", last=b, extra={"btc_per_xmr": b, "native_pair": "XMR/BTC", "persisted_by_ingest": True}) for n, b in BTC.items()}
+    a = aggregate(monkeypatch, 46000.0, q)
+    assert a.benchmark == pytest.approx((0.0083 + 0.0084) / 2 * 46000)
+
+    async def no_rate():
+        return None
+    monkeypatch.setattr(app, "btc_usd_reference", no_rate)
+    asyncio.run(a.refresh())
+    assert a.benchmark is None and a.benchmark_btc == pytest.approx((0.0083 + 0.0084) / 2)
+    assert "mid_usd" not in a.pi_bisq["quote"]
