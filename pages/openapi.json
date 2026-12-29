@@ -22,7 +22,7 @@
         }],
         "responses": {
           "200": {"description": "An answer. The prices in it can still be null.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Price"}}}},
-          "403": {"description": "accept_terms=yes is missing.", "content": {"application/json": {"schema": {"type": "object", "properties": {"error": {"type": "string"}, "message": {"type": "string"}, "terms": {"type": "string"}}}}}},
+          "403": {"description": "accept_terms=yes is missing.", "content": {"application/json": {"schema": {"type": "object", "properties": {"error": {"type": "string"}, "message": {"type": "string"}, "terms": {"type": "string"}, "terms_updated": {"type": "string", "format": "date"}}}}}},
           "503": {"description": "The price could not be worked out at that moment. The same fields, set to null.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Price"}}}}
         }
       }
@@ -40,7 +40,7 @@
       "Price": {
         "type": "object",
         "description": "Fields may be added, so ignore any you do not recognize.",
-        "required": ["asset", "usd", "btc", "sources", "converted", "updated_at", "notice", "credit", "logo", "terms"],
+        "required": ["asset", "usd", "btc", "sources", "converted", "updated_at", "notice", "credit", "logo", "terms", "terms_updated"],
         "properties": {
           "error": {"type": "string", "description": "Only with status 503"},
           "asset": {"type": "string", "const": "XMR"},
@@ -61,7 +61,8 @@
           "notice": {"type": "string"},
           "credit": {"type": "string"},
           "logo": {"type": "string", "format": "uri"},
-          "terms": {"type": "string", "format": "uri"}
+          "terms": {"type": "string", "format": "uri"},
+          "terms_updated": {"type": "string", "format": "date", "description": "The day the API Terms last changed"}
         }
       },
       "Status": {

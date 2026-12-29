@@ -29,7 +29,8 @@
   "notice": "…",
   "credit": "…",
   "logo": "https://www.chartxmr.com/logo-mark.png",
-  "terms": "…"
+  "terms": "…",
+  "terms_updated": "2026-12-29"
 }</code></pre>
 <table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
 <tr><td><code>usd</code></td><td>Average price of 1 XMR in US dollars, or <code>null</code></td></tr>
@@ -38,6 +39,7 @@
 <tr><td><code>converted</code></td><td>The dollar price in 29 other currencies, or <code>null</code>. See <a href="#currencies">Other currencies</a></td></tr>
 <tr><td><code>updated_at</code></td><td>Time of the newest reading used in the price (UTC), or <code>null</code></td></tr>
 <tr><td><code>logo</code></td><td>Address of the ChartXMR logo (PNG, transparent background), for use with the credit</td></tr>
+<tr><td><code>terms_updated</code></td><td>The day the <a href="/api-terms">API Terms</a> last changed</td></tr>
 </tbody></table>
 <p>A price is given only when at least two sources agree within about 5% and the newest reading is no more than 10 minutes old. Otherwise it is <code>null</code>, so handle that case. Status 200 is an answer, which can still be <code>null</code>. Status 503 means the price could not be worked out at that moment, with the same fields set to <code>null</code>. Status 403 means <code>accept_terms=yes</code> is missing. If a request fails, keep the last price until its <code>updated_at</code> is more than 10 minutes old. Use the address exactly as shown, with <code>www</code>. Requests from a browser are allowed from any site. Please send no more than one request every 30 seconds. <a href="/api/v1/price?accept_terms=yes" rel="nofollow" id="try">Agree and show the live response</a></p>
 <pre class="w" id="live" aria-live="polite" hidden><code></code></pre>

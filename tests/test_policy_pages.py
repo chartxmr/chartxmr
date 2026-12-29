@@ -53,6 +53,20 @@ def test_agree_notice_shows_terms_date():
     assert app.terms_date() == pl.read("terms.html")[0]
 
 
+def test_lite_page_and_price_api_show_when_the_terms_changed(monkeypatch):
+    import app
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(app, "A", app.Aggregator()); monkeypatch.setattr(app, "quotes_stale", lambda: False)
+    async def no_bars(unit): return [], False
+    monkeypatch.setattr(app, "_candles_for", no_bars)
+    c = TestClient(app.app)
+    assert f'<a href="/terms">Terms</a> (updated {pl.read("terms.html")[0]}).' in c.get("/lite").text
+    day = datetime.strptime(pl.read("api-terms.html")[0], "%B %d, %Y").strftime("%Y-%m-%d")
+    assert c.get("/api/v1/price").json()["terms_updated"] == day  # asks for agreement
+    assert app.PRICE_FEED_FOOTER["terms_updated"] == day  # in every price answer
+    assert json.loads(app.price_feed_unavailable().body)["terms_updated"] == day
+
+
 def test_use_rules_and_currency_line_match_on_both_pages():
     pages = Path(__file__).resolve().parent.parent / "pages"
     terms = (pages / "api-terms.html").read_text()

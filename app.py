@@ -2173,7 +2173,15 @@ API_STATUS_PATH="/api/v1/status"
 # The version of the price method, given in the API status. tests/test_api_status.py fails when a price rule changes and this doesn't.
 METHOD_VERSION="2026-12-28"
 PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. A few offers can move it. May be wrong, delayed or unavailable. You are responsible for how you use it. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
-PRICE_FEED_FOOTER={"notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
+def page_date(name):
+ """The "Effective" date printed on a page in pages/, or None."""
+ m=re.search(r"Effective ([A-Z][a-z]+ \d{1,2}, \d{4})",(Path(__file__).with_name("pages")/name).read_text())
+ return m.group(1) if m else None
+def api_terms_updated():
+ d=page_date("api-terms.html")
+ return datetime.strptime(d,"%B %d, %Y").strftime("%Y-%m-%d") if d else None
+API_TERMS_UPDATED=api_terms_updated()
+PRICE_FEED_FOOTER={"notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms","terms_updated":API_TERMS_UPDATED}
 def price_feed_body(a,now=None):
  now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"]
  try:at=datetime.fromisoformat(str(p.get("price_read_at")).replace("Z","+00:00"))
@@ -2281,7 +2289,7 @@ async def price_feed_preflight():
 async def price_feed(request:Request):
  # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
  if set(request.query_params.getlist("accept_terms"))!={"yes"}:
-  return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300, s-maxage=3600"})
+  return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms","terms_updated":API_TERMS_UPDATED},status_code=403,headers={"Cache-Control":"public, max-age=300, s-maxage=3600"})
  body=await price_feed_now()
  if body is None:return price_feed_unavailable()
  return JSONResponse(body,headers={"Cache-Control":price_feed_cache(body,late=quotes_stale())})
@@ -2723,8 +2731,7 @@ def policy_version():
  return _POLICY_VER
 def terms_date():
  """The "Effective" date printed on the Terms page, shown in the agree notice."""
- m=re.search(r"Effective ([A-Z][a-z]+ \d{1,2}, \d{4})",(Path(__file__).with_name("pages")/"terms.html").read_text())
- return m.group(1) if m else "recently"
+ return page_date("terms.html") or "recently"
 
 # Server-rendered no-JS view (/lite) for Tor Browser "Safest" mode and browsers
 # with JavaScript disabled. Uses fixed path segments (no query parameters) so
@@ -2997,7 +3004,7 @@ details.dsec .vtable td{{background:var(--s-high,#222225)}}
 {svg}
 {stats_line}
 {src_table}
-<div class="notice-box"><strong>Reference only. Do not trade from this price.</strong> Built only from decentralized sources ({src_list}), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a>.</div>
+<div class="notice-box"><strong>Reference only. Do not trade from this price.</strong> Built only from decentralized sources ({src_list}), so it can differ from exchange prices. A source may be excluded for a period, which changes the price and the chart. An independent service on limited infrastructure, so delays, gaps, outages and errors can happen. Not an exchange or swap service, not an executable price, and not financial advice. By using this site you agree to the <a href="/terms">Terms</a> (updated {terms_date()}).</div>
 <p class="muted">The price is the average of the sources that are reporting, and each source counts equally. A source may be excluded for a period, for example when this site loses its connection to it, or when at least three sources are reporting and its price is more than 5% from their median. The price and the candles saved at that time then use the remaining sources.</p>
 <p class="muted">With fewer than three sources, each one is compared with the last price that two or more agreed on. If two are more than 5% apart, only the closer one can count. A source that counts on its own must be within 10% of that price. Otherwise no price is shown until a second source returns.</p>
 <p class="muted">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.{thor_note} This site takes no prices directly from centralized exchanges. People who post offers set their own prices, which can follow exchange prices. Bisq and RetoSwap offers can also be a percentage of a market price, which those networks' own software works out from outside data that includes exchanges.</p>
