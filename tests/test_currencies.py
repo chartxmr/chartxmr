@@ -159,3 +159,11 @@ def test_the_chart_offers_the_same_currencies():
     assert set(re.findall(r"\b([A-Z]{3}):'", names.group(1))) == set(app.FX_CODES) and tuple(re.findall(r"'(\w+)'", names.group(2))) == app.FX_WHOLE
     order = re.findall(r":'([^']+)'", names.group(1))
     assert order == sorted(order)
+
+
+def test_a_moment_without_rates_keeps_the_chosen_currency():
+    page = (app.PAGES_DIR.parent / "dashboard.html").read_text()
+    # The rates already held stay, and dollars are only shown for now: the saved choice is not replaced.
+    assert "if((b.fx||{}).day||!FX.day)FX=b.fx||{};if(isFiat()&&!(fxNow()>0)){setUnit('usd',true);return}" in page
+    assert "if(!hold)try{localStorage.setItem('xmr_unit',unit)}catch(e){}" in page
+    assert "the currency you chose for the chart (<code>xmr_unit</code>)" in (app.PAGES_DIR / "privacy.html").read_text()
