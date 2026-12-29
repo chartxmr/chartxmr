@@ -31,3 +31,10 @@ const at=s=>new Date(T-60000+s*1000).toISOString(),q=(price,s)=>({timestamp:at(s
  page.candlesAt=0;answer=q(null,10);await go();out.push(tracked.splice(0));
  page.candlesAt=0;answer=q(401,20);await go();out.push(tracked.splice(0));
  console.log(JSON.stringify(out))})()""") == [[400], [], [401, 401]]
+
+
+def test_the_embedded_chart_opens_a_new_day_at_the_last_close():
+    days = re.search(r"days=raw\.slice\(\);(if\(live\)\{.*\})$", EMBED, re.M).group(1)
+    bar = lambda live: run(f"const live={live},NOW=()=>86400e3*2+5,raw=[{{t:86400,o:390,h:410,l:380,c:400}}],days=raw.slice();{days}console.log(JSON.stringify(days.pop()))")
+    assert bar(405) == {"t": 172800, "o": 400, "h": 405, "l": 400, "c": 405}
+    assert bar(395) == {"t": 172800, "o": 400, "h": 400, "l": 395, "c": 395}
