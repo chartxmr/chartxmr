@@ -5,9 +5,10 @@
 
 Binds strictly to 127.0.0.1:8088 behind Tor's HiddenServicePort 80.
 Security & DoS properties:
-  * GET and HEAD only (405 on everything else; /api/* is never reachable).
+  * GET and HEAD only (405 on everything else, except the OPTIONS question a browser asks
+    before it reads the public price API; no other /api/ path is reachable).
   * Strict exact path allowlist + canonicalized query parameters so random query
-    strings over Tor can never bust the cache (entire cache keyspace < 35 keys).
+    strings over Tor can never bust the cache (every possible copy fits in MAX_COPIES).
   * Single-flight lock per cache key + short in-memory TTLs so a Tor flood
     produces at most 1 upstream HTTPS request per TTL window.
   * Zero visitor access logs, zero cookies forwarded, zero secrets or local node
@@ -88,12 +89,28 @@ BASE_HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
     "X-Permitted-Cross-Domain-Policies": "none",
 }
+# As on the site itself: the embeddable chart may be framed by other sites and the public price API read by them. Nothing else may.
+OPEN_API_PATHS = ("/api/v1/price", "/api/v1/status", "/api/v1/openapi.json")
+PREFLIGHT = {"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS", "Access-Control-Allow-Headers": "*", "Access-Control-Max-Age": "86400"}
+
+
+def base_headers(path: str) -> dict[str, str]:
+    headers = dict(BASE_HEADERS)
+    if path == "/embed":
+        del headers["X-Frame-Options"]
+    if path in ("/embed", "/logo-mark.png", *OPEN_API_PATHS):
+        headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+    if path in OPEN_API_PATHS:
+        headers["Access-Control-Allow-Origin"] = "*"
+    return headers
+
 
 EMBED_OPTIONS = {'unit': ('usd', 'btc', 'eur', 'aud', 'brl', 'cad', 'chf', 'cny', 'czk', 'dkk', 'gbp', 'hkd', 'huf', 'idr', 'ils', 'inr', 'isk', 'jpy', 'krw', 'mxn',
                           'myr', 'nok', 'nzd', 'php', 'pln', 'ron', 'sek', 'sgd', 'thb', 'try', 'zar'),
                  'tf': ('1d', '1m', '1w', '1y', '3m'), 'style': ('bars', 'candles')}
 
 MAX_THREADS = 48
+MAX_COPIES = 128
 _CACHE: dict[str, tuple[float, int, dict[str, str], bytes]] = {}
 _CACHE_LOCK = threading.Lock()
 _KEY_LOCKS: dict[str, threading.Lock] = {}
@@ -115,9 +132,8 @@ def canonical_target(raw_target: str) -> tuple[str, float] | None:
         unit = unit if unit in EMBED_OPTIONS["unit"] else "usd"
         return f"/candles?limit=10000&unit={unit}", ttl
     if path in ("/api/v1/price", "/embed") and qs.get("accept_terms") == ["yes"]:
-        # The embed page's own options, in one fixed order, so there are few cache keys.
-        keep = [f"&{k}={qs[k][0].lower()}" for k in EMBED_OPTIONS if path == "/embed" and k in qs and qs[k][0].lower() in EMBED_OPTIONS[k]]
-        return f"{path}?accept_terms=yes" + "".join(keep), ttl
+        # The embed page is the same for every option: its script reads them from the visitor's own address. One copy serves them all.
+        return f"{path}?accept_terms=yes", ttl
     return path, ttl
 
 
@@ -185,7 +201,7 @@ def fetch_cached(key: str, ttl: float) -> tuple[int, dict[str, str], bytes]:
         body = resp.content
         if 200 <= status < 300 and "no-store" not in cc:
             with _CACHE_LOCK:
-                if len(_CACHE) > 64:
+                if len(_CACHE) >= MAX_COPIES:
                     _CACHE.clear()
                 _CACHE[key] = (time.monotonic() + ttl, status, headers, body)
         elif 200 <= status < 300:
@@ -222,7 +238,7 @@ class OnionGatewayHandler(BaseHTTPRequestHandler):
         key, ttl = resolved
         status, headers, body = fetch_cached(key, ttl)
         self.send_response(status)
-        for k, v in BASE_HEADERS.items():
+        for k, v in base_headers(key.partition("?")[0]).items():
             self.send_header(k, v)
         for k, v in headers.items():
             self.send_header(k, v)
@@ -240,7 +256,18 @@ class OnionGatewayHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         self._reject(405, b"Method not allowed (read-only mirror)\n")
 
-    do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_POST
+    do_PUT = do_DELETE = do_PATCH = do_POST
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        resolved = canonical_target(self.path)
+        path = resolved[0].partition("?")[0] if resolved else ""
+        if path not in OPEN_API_PATHS:
+            self._reject(405, b"Method not allowed (read-only mirror)\n")
+            return
+        self.send_response(204)
+        for k, v in {**base_headers(path), **PREFLIGHT}.items():
+            self.send_header(k, v)
+        self.end_headers()
 
 
 class BoundedServer(ThreadingHTTPServer):
@@ -267,6 +294,12 @@ class BoundedServer(ThreadingHTTPServer):
             super().process_request_thread(request, client_address)
         finally:
             self._slots.release()
+
+    def handle_error(self, request, client_address) -> None:
+        # A visitor who leaves mid-answer is not an error, and the default would write a line with the time for each one.
+        error = sys.exc_info()[1]
+        if not isinstance(error, (ConnectionError, TimeoutError)):
+            print(f"Request failed: {type(error).__name__}", file=sys.stderr, flush=True)
 
 
 def main() -> int:

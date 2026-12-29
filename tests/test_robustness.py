@@ -52,13 +52,13 @@ def test_wrong_keys_are_locked_out_and_the_right_key_works(monkeypatch):
     assert ask("k" * 40, "192.0.2.1") and ask("k" * 40, "192.0.2.2")
 
 
-def test_tor_gateway_keeps_the_embed_options_and_only_lists_pages_that_exist():
+def test_tor_gateway_knows_the_embed_options_and_only_lists_pages_that_exist():
     spec = importlib.util.spec_from_file_location("onion_proxy_options", ROOT / "deploy/onion/onion_proxy.py")
     proxy = importlib.util.module_from_spec(spec); spec.loader.exec_module(proxy)
     key = lambda t: proxy.canonical_target(t)[0]
-    assert key("/embed?style=candles&tf=1W&unit=btc&accept_terms=yes&x=1") == "/embed?accept_terms=yes&unit=btc&tf=1w&style=candles"
-    assert key("/embed?accept_terms=yes&unit=EUR") == "/embed?accept_terms=yes&unit=eur"
-    assert key("/embed?accept_terms=yes&unit=xyz") == "/embed?accept_terms=yes"
+    # The page itself reads its options from the visitor's address, so the gateway needs only one copy of it.
+    assert key("/embed?style=candles&tf=1W&unit=btc&accept_terms=yes&x=1") == key("/embed?accept_terms=yes") == "/embed?accept_terms=yes"
+    assert "location.search" in (ROOT / "pages/embed.html").read_text()
     assert key("/candles?unit=jpy") == "/candles?limit=10000&unit=jpy" and key("/candles?unit=xyz") == "/candles?limit=10000&unit=usd"
     assert {k: set(v) for k, v in proxy.EMBED_OPTIONS.items()} == {k: set(v) for k, v in app.EMBED_OPTIONS.items()}
     routes = {r.path for r in app.app.routes}

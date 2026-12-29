@@ -8,7 +8,7 @@
 #   * Opens ZERO inbound clearnet/router ports (Tor makes outbound rendezvous circuits).
 #   * Runs onion_proxy.py bound strictly to 127.0.0.1:8088 as an unprivileged
 #     DynamicUser with ProtectHome=true, ProtectSystem=strict, zero secrets,
-#     zero SD-card writes, and an exact read-only GET/HEAD allowlist (/api/* blocked).
+#     zero SD-card writes, and an exact read-only allowlist (of /api/, only the public price API).
 #   * Prints the v3 .onion address so you can set ONION_URL in Vercel to enable
 #     automatic Tor Browser `Onion-Location` discovery.
 set -euo pipefail
