@@ -2,8 +2,11 @@
 import asyncio
 import importlib.util
 import json
+import os
+import pwd
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -110,14 +113,14 @@ def test_a_copy_never_loses_rows(monkeypatch, tmp_path):
 
 
 def test_finished_months_are_read_once(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(b, "FOLDER", tmp_path); monkeypatch.setattr(b, "settings", lambda: ("https://x.test", "k"))
+    monkeypatch.setattr(b, "FOLDER", tmp_path); b_backup = lambda: b.backup("https://x.test", "k")
     asked = []
 
     def ask(site, key, path):
         asked.append(path)
         return {"first_month": "2026-10", "tables": {"t": ["day"]}} if path == "/api/backup" else {"rows": [{"day": path}]}
-    monkeypatch.setattr(b, "ask", ask); monkeypatch.setattr(b.os, "getuid", lambda: 1000)
-    b.backup(); first = len(asked); asked.clear(); b.backup()
+    monkeypatch.setattr(b, "ask", ask)
+    b_backup(); first = len(asked); asked.clear(); b_backup()
     assert first >= 4 and asked[0] == "/api/backup" and len(asked) == 3
     assert "k" not in capsys.readouterr().out.split()
     assert list(b.months("2026-11", datetime(2027, 2, 3, tzinfo=timezone.utc))) == ["2026-11", "2026-12", "2027-01", "2027-02"]
@@ -127,9 +130,49 @@ def test_the_key_comes_from_the_senders_file(monkeypatch, tmp_path):
     env = tmp_path / "a.env"; env.write_text("INGEST_URL=https://site.test/api/ingest/basicswap\nBASICSWAP_INGEST_KEY=abc=1\n")
     monkeypatch.setattr(b, "ENV_FILES", (str(tmp_path / "none"), str(env)))
     assert b.settings() == ("https://site.test", "abc=1")
+    env.write_text("INGEST_URL=https://site.test/api/ingest/haveno\nHAVENO_INGEST_KEY=only-haveno\n")
+    assert b.settings() == ("https://site.test", "only-haveno")
     env.write_text("INGEST_URL=http://site.test/x\nBASICSWAP_INGEST_KEY=abc\n")
     with pytest.raises(RuntimeError):
         b.settings()
+
+
+@pytest.mark.parametrize("about", [{"first_month": "2026-12", "tables": {"../../etc": ["day"]}}, {"first_month": "2026-12/../x", "tables": {"t": ["day"]}}])
+def test_names_from_the_site_never_leave_the_folder(monkeypatch, tmp_path, about):
+    monkeypatch.setattr(b, "FOLDER", tmp_path / "copy")
+    monkeypatch.setattr(b, "ask", lambda *a: about)
+    with pytest.raises(RuntimeError):
+        b.backup("https://x.test", "k")
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.skipif(os.getuid() != 0, reason="needs root to give it up")
+def test_files_are_written_without_root(monkeypatch, tmp_path, capfd):
+    monkeypatch.setattr(b, "HOME_USER", "nobody")
+    root_only = tmp_path / "root-only"; root_only.write_text("same"); root_only.chmod(0o600)
+
+    def overwrite():
+        assert os.getuid() == os.geteuid() == pwd.getpwnam("nobody").pw_uid and 0 not in os.getgroups()
+        root_only.write_text("changed")
+    assert b.as_home_user(overwrite) is False
+    assert root_only.read_text() == "same" and "NOT saved" in capfd.readouterr().err
+    assert b.as_home_user(lambda: None) is True and os.getuid() == 0
+
+
+def test_the_daily_copy_runs_from_a_file_only_root_can_change(monkeypatch, tmp_path):
+    saved = []
+
+    def crontab(args, input=None, **k):
+        saved.append(input)
+        return SimpleNamespace(returncode=0, stdout=f"1 1 * * * mine\n2 2 * * * old {b.MARK}\n", stderr="")
+    monkeypatch.setattr(b.subprocess, "run", crontab)
+    monkeypatch.setattr(b, "INSTALLED", tmp_path / "opt" / "backup-history.py")
+    b.cron(True)
+    mine, line = saved[-1].splitlines()
+    assert mine == "1 1 * * * mine" and f"-I {b.INSTALLED} >> /var/log/" in line and str(Path(b.__file__).parent) not in line
+    assert b.INSTALLED.read_bytes() == Path(b.__file__).read_bytes() and b.INSTALLED.stat().st_mode & 0o777 == 0o644
+    b.cron(False)
+    assert saved[-1] == "1 1 * * * mine\n"
 
 
 def test_days_shown_leave_out_short_readings_and_keep_gaps():

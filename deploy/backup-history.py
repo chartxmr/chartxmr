@@ -4,17 +4,23 @@
 """Keep a copy of the site's permanent history on this machine.
 
   sudo python3 backup-history.py            save a copy now
-  sudo python3 backup-history.py --install  save now, then every day at 20:40 (adds one cron line)
+  sudo python3 backup-history.py --install  save now, then every day at 20:40 (run it again after an update)
   sudo python3 backup-history.py --remove   stop the daily copy (saved files stay)
 
 Copies the tables that exist nowhere else: daily and hourly bars, hourly prices by source, daily
 Market depth and the outage records. Uses the key this machine already sends prices with. Files go to
 chartxmr-backup in the home folder, one per table and month. A new copy replaces an old one only when
 it still has every row of it. SUPABASE_SETUP.md says how to load the files back.
+
+Root is used only to read the key and to set up the daily copy, which runs from its own copy of this
+script in /opt/chartxmr and logs to /var/log/chartxmr-backup.log. Reading the site and writing the
+files is done as the user whose home folder it is.
 """
 import json
 import os
 import pwd
+import re
+import shlex
 import subprocess
 import sys
 import time
@@ -27,6 +33,8 @@ ENV_FILES = ("/etc/haveno-pusher.env", "/etc/chartxmr-bisq.env")
 HOME_USER = os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name
 FOLDER = Path(os.environ.get("HISTORY_BACKUPS") or Path(pwd.getpwnam(HOME_USER).pw_dir) / "chartxmr-backup")
 MARK = "# chartxmr-history-backup"
+INSTALLED = Path("/opt/chartxmr/backup-history.py")
+LOG = "/var/log/chartxmr-backup.log"
 
 
 def settings():
@@ -36,7 +44,8 @@ def settings():
         except FileNotFoundError:
             continue
         got = dict(line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#"))
-        url, key = urlsplit(got.get("INGEST_URL", "").strip("\"' ")), got.get("BASICSWAP_INGEST_KEY", "").strip("\"' ")
+        read = lambda k: got.get(k, "").strip("\"' ")
+        url, key = urlsplit(read("INGEST_URL")), read("BASICSWAP_INGEST_KEY") or read("HAVENO_INGEST_KEY")
         if url.scheme == "https" and url.netloc and key:
             return f"https://{url.netloc}", key
     raise RuntimeError("no saved site address and key found in " + " or ".join(ENV_FILES))
@@ -80,10 +89,12 @@ def keep(path, new, key):
     return len(new["rows"])
 
 
-def backup():
-    site, key = settings()
+def backup(site, key):
     now = datetime.now(timezone.utc)
     about = ask(site, key, "/api/backup")
+    # These become folder and file names.
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", about["first_month"]) or not all(re.fullmatch(r"[a-z0-9_]+", t) for t in about["tables"]):
+        raise RuntimeError("the site's list of tables is not in the expected form")
     every = list(months(about["first_month"], now))
     rows, problems = 0, []
     for table, ids in about["tables"].items():
@@ -95,13 +106,44 @@ def backup():
                 rows += keep(path, ask(site, key, f"/api/backup/{table}/{month}"), ids)
             except Exception as e:
                 problems.append(str(e))
-    if FOLDER.exists() and os.getuid() == 0:
-        who = pwd.getpwnam(HOME_USER)
-        for f in (FOLDER, *FOLDER.rglob("*")):
-            os.chown(f, who.pw_uid, who.pw_gid, follow_symlinks=False)
     if problems:
         raise RuntimeError("; ".join(problems[:3]))
     print(f"{now:%Y-%m-%d %H:%M} UTC saved {rows} rows from {len(about['tables'])} tables to {FOLDER}")
+
+
+def as_home_user(work):
+    """Run the work in a separate process that has given up root for good. True when it succeeded."""
+    who = pwd.getpwnam(HOME_USER)
+    sys.stdout.flush()
+    pid = os.fork()
+    if pid:
+        return os.waitpid(pid, 0)[1] == 0
+    code = 1
+    try:
+        os.initgroups(who.pw_name, who.pw_gid)
+        os.setgid(who.pw_gid)
+        os.setuid(who.pw_uid)
+        os.umask(0o077)
+        work()
+        code = 0
+    except Exception as e:
+        print(f"{datetime.now():%Y-%m-%d %H:%M} NOT saved: {e}", file=sys.stderr)
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)
+
+
+def install_copy():
+    """The daily copy runs as root, so it must not run a file that another user can change."""
+    INSTALLED.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    if Path(__file__).resolve() == INSTALLED:
+        return
+    tmp = INSTALLED.with_suffix(".tmp")
+    tmp.unlink(missing_ok=True)
+    tmp.write_bytes(Path(__file__).read_bytes())
+    tmp.chmod(0o644)
+    tmp.replace(INSTALLED)
 
 
 def cron(add):
@@ -110,7 +152,8 @@ def cron(add):
         raise RuntimeError("could not read the current cron jobs: " + now.stderr.strip())
     lines = [x for x in now.stdout.splitlines() if MARK not in x]
     if add:
-        lines.append(f'40 20 * * * SUDO_USER={HOME_USER} /usr/bin/python3 "{Path(__file__).resolve()}" >> "{FOLDER}/log.txt" 2>&1 {MARK}')
+        install_copy()
+        lines.append(f"40 20 * * * SUDO_USER={shlex.quote(HOME_USER)} /usr/bin/python3 -I {INSTALLED} >> {LOG} 2>&1 {MARK}")
     subprocess.run(["crontab", "-"], input="".join(x + "\n" for x in lines), text=True, check=True)
     print("Daily copy is on (20:40)." if add else "Daily copy is off. Saved files are still there.")
 
@@ -122,7 +165,9 @@ if __name__ == "__main__":
         if "--remove" in sys.argv:
             cron(False)
         else:
-            backup()
+            site, key = settings()
+            if not as_home_user(lambda: backup(site, key)):
+                sys.exit(1)
             if "--install" in sys.argv:
                 cron(True)
     except Exception as e:
