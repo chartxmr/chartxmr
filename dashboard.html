@@ -1443,7 +1443,7 @@ function renderSrcMenu(q){
   // A source with no current reading stays listed with its state where the price goes (shown only once some source has reported). "Outlier" = reporting
   // but more than 5% from the median, so left out of the average.
   const by={};(b.venue_contributors||[]).forEach(v=>{by[name(v.provider)]=v});
-  const left=new Set((showBtc&&unit==="btc"?(b.outliers_excluded_btc||[]):(b.outliers_excluded||[])).map(o=>name(o&&o.provider!=null?o.provider:o)));
+  const left=new Set((showBtc?(b.outliers_excluded_btc||[]):(b.outliers_excluded||[])).map(o=>name(o&&o.provider!=null?o.provider:o)));
   const anyIn=!!(q&&(Object.keys(by).length||left.size));
   // THORChain is listed only once its pool qualifies (10+ XMR), never as "waiting".
   const order=order0.concat(["THORChain","Morphit"].filter(n=>by[n]||left.has(n))).sort((a,b)=>SRCN(a).toLowerCase().localeCompare(SRCN(b).toLowerCase()));
@@ -1464,7 +1464,7 @@ function renderSrcMenu(q){
   m.innerHTML=rows+soon+(rows?srcRow("Serai"," out","",`<span>Serai</span><span class="num st">Planned</span>`)+notes+SRC_SHARE:"");m.dataset.unit=u;srcAges();
   // What the Share row draws: the price and each source's own row, as listed above.
   const main=showBtc?Number(b.price_btc):Number(b.price),share=$("srcShare");
-  SRC_PIC=main>0&&rows?{at:q.timestamp,from,price:showBtc?main.toFixed(6)+" BTC":fmt(main),used:[...m.querySelectorAll(".srow[data-v]")].length,
+  SRC_PIC=main>0&&rows?{at:q.timestamp,from,fx:isFiat()&&!showBtc,price:showBtc?main.toFixed(6)+" BTC":fmt(main),used:[...m.querySelectorAll(".srow[data-v]")].length,
     list:[...m.querySelectorAll(".srow")].filter(r=>order.some(n=>SRCN(n)===r.firstChild.firstChild.textContent)).map(r=>[r.firstChild.firstChild.textContent,r.querySelector(".num").textContent,!!r.dataset.v])}:null;
   if(share)share.hidden=!SRC_PIC;
   if(had){const a=m.querySelector(had);if(a)a.focus({preventScroll:true})}
@@ -1828,7 +1828,7 @@ setInterval(pc,1500);
       names.forEach(function(n,i){var lx=P+col*i;
         put(SRCN(n),lx,1150,26,400,'#a1a1aa');put(xmrAmt(amt[i])||'0',lx,1198,34,500,'#f4f4f5')});
       x.fillStyle='#262629';x.fillRect(P,1238,W-P*2,2);
-      put('Reference only · Decentralized markets',W-P,1296,26,400,'#8a8a93','right');
+      put('Reference only · Decentralized markets'+(isFiat()?' · ECB FX':''),W-P,1296,26,400,'#8a8a93','right');
       var logo=new Image(),fin=function(){put('chartxmr.com',P,1296,30,500,'#f4f4f5');c.toBlob(function(b){if(b)preview(b,'Share the market depth')},'image/png')};
       logo.onload=function(){var h=84;x.drawImage(logo,W-P-h*logo.width/logo.height,74,h*logo.width/logo.height,h);fin()};logo.onerror=fin;logo.src='/logo-mark.png?v=12';
     }catch(e){}
@@ -1847,7 +1847,7 @@ setInterval(pc,1500);
       var rh=Math.min(112,500/d.list.length),y0=398+(500-rh*d.list.length)/2;
       d.list.forEach(function(v,i){var y=y0+rh*(i+.5)+14;put(v[0],P,y,38,400,'#c4c4cb');put(v[1],R,y,42,v[2]?600:400,v[2]?'#f4f4f5':'#8a8a93','right')});
       x.fillStyle='#262629';x.fillRect(P,898,W-P*2,2);
-      put('Calculated by ChartXMR from '+d.from+'.',R,976,25,400,'#8a8a93','right');put('Reference only. Not affiliated with any source listed.',R,1012,25,400,'#8a8a93','right');
+      put('Calculated by ChartXMR from '+d.from+(d.fx?', with ECB rates.':'.'),R,976,25,400,'#8a8a93','right');put('Reference only. Not affiliated with any source listed.',R,1012,25,400,'#8a8a93','right');
       var logo=new Image(),fin=function(){put('chartxmr.com',P,996,32,500,'#f4f4f5');c.toBlob(function(b){if(b)preview(b,'Share the source prices')},'image/png')};
       logo.onload=function(){var h=84;x.drawImage(logo,R-h*logo.width/logo.height,74,h*logo.width/logo.height,h);fin()};logo.onerror=fin;logo.src='/logo-mark.png?v=12';
     }catch(e){}

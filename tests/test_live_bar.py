@@ -38,3 +38,27 @@ def test_the_embedded_chart_opens_a_new_day_at_the_last_close():
     bar = lambda live: run(f"const live={live},NOW=()=>86400e3*2+5,raw=[{{t:86400,o:390,h:410,l:380,c:400}}],days=raw.slice();{days}console.log(JSON.stringify(days.pop()))")
     assert bar(405) == {"t": 172800, "o": 400, "h": 405, "l": 400, "c": 405}
     assert bar(395) == {"t": 172800, "o": 400, "h": 400, "l": 395, "c": 395}
+
+
+CANVAS = """
+const said=[],x=new Proxy({},{get:(t,k)=>k==='fillText'?s=>said.push(s):k==='measureText'?()=>({width:10}):k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true}});
+const document={createElement:()=>({getContext:()=>x,toBlob(){}}),querySelector:s=>({textContent:s})};class Image{set src(v){this.onerror()}}
+const isFiat=()=>unit==='eur',SRCN=n=>n,xmrAmt=String,depthAmt=String,DU={btc:false},DEPTH_ORDER=['Bisq'],depthSums=()=>({buy:1,sell:1,rows:[],peak:0});
+const DEPTH_ST={hl:new Set(),q:{timestamp:'2026-12-03T00:00:00Z',benchmark:{depth:{venues:{Bisq:{bid:[1],ask:[1]}},max_pct:5,row_pct:.5}}}};
+"""
+
+
+def test_a_shared_picture_in_another_currency_names_the_source_of_its_rates():
+    draws = "\n".join(re.search(rf"^  function {n}\(\).*?^  \}}$", PAGE, re.M | re.S).group(0) for n in ("shareOffers", "shareSources"))
+    pic = "const SRC_PIC={at:0,from:'open offers',price:'1',used:1,list:[['Bisq','1',true]],fx:unit==='eur'};"
+    said = lambda unit, name: " ".join(run(f"const unit='{unit}';{CANVAS}{pic}{draws}\n{name}();console.log(JSON.stringify(said))"))
+    for name in ("shareOffers", "shareSources"):
+        assert "chartxmr.com" in said("eur", name) and "ECB" in said("eur", name) and "ECB" not in said("usd", name)
+    assert "fx:isFiat()&&!showBtc" in PAGE
+
+
+def test_the_source_list_in_btc_uses_the_btc_check():
+    line = re.search(r"^  const left=new Set\(.*$", PAGE, re.M).group(0)
+    left = lambda show, unit: run(f"const b={{outliers_excluded:[{{provider:'Bisq'}}],outliers_excluded_btc:[{{provider:'Haveno'}}]}},name=p=>p,showBtc={show},unit='{unit}';{line}console.log(JSON.stringify([...left]))")
+    # Without a dollar price the list shows BTC prices, whatever currency is chosen.
+    assert left("true", "usd") == left("true", "btc") == ["Haveno"] and left("false", "usd") == ["Bisq"]
