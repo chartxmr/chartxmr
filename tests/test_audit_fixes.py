@@ -93,3 +93,23 @@ def test_lite_shows_how_full_the_thorchain_pool_is():
     assert "Its pool holds 4.2 of the 10 XMR needed to count." in app._render_lite(q, [], "usd", "1y")
     q["thorchain_pool"]["state"] = "halted"
     assert "Trading halted." in app._render_lite(q, [], "usd", "1y")
+
+
+def test_a_failed_maker_list_read_is_not_described_in_the_answer(monkeypatch):
+    async def saved(name):
+        return {"age": app.SUPABASE_CACHE_SERVE_SECONDS + 5, "quote": app.quote("Eigenwallet", "XMR/BTC", last=0.0055, extra={})}
+
+    async def fails(self, failures):
+        failures.append("ConnectError: internal-address.example")
+
+    monkeypatch.setattr(app, "supabase_latest_venue_quote", saved)
+    monkeypatch.setattr(app.Eigenwallet, "fetch_live", fails)
+    q = asyncio.run(app.Eigenwallet().fetch())[0]
+    assert q["extra"]["cached_fallback"] is True
+    assert "internal-address" not in json.dumps(app.public_quote(q))
+
+
+def test_lite_in_btc_counts_the_sources_with_a_btc_price():
+    q = _quotes()  # BasicSwap has a BTC price, RetoSwap only a dollar price
+    assert "2 of 4 sources" in app._render_lite(q, [], "usd", "1y")
+    assert "1 of 4 sources" in app._render_lite(q, [], "btc", "1y")

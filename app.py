@@ -1383,7 +1383,8 @@ class Eigenwallet(Adapter):
   # The site reads the list itself only after the node has sent nothing for 10 minutes. When neither can read it because it is down, the outage is theirs.
   if self.list_down:await note_source_outage(self.name,"unavailable")
   if cached and cached["age"]<=SUPABASE_CACHE_FALLBACK_SECONDS:
-   q=cached["quote"];q["extra"]={**q["extra"],"cached_fallback":True,"cache_age_seconds":int(cached["age"]),"status_note":"Using last-known-good Supabase quote ("+str(int(cached["age"]))+"s old); latest request failed: "+(" | ".join(failures)[:200])}
+   q=cached["quote"];q["extra"]={**q["extra"],"cached_fallback":True,"cache_age_seconds":int(cached["age"]),"status_note":"Using last-known-good Supabase quote ("+str(int(cached["age"]))+"s old); latest request failed"}
+   print("Eigenwallet maker list failure:"," | ".join(failures)[:200])
    return [q]
   return [quote(self.name,"XMR/BTC",currency="BTC",status="error",error="Eigenwallet maker registry unavailable: "+(" | ".join(failures)[:500] or "no valid price"),extra={"excluded_from_average":True})]
  async def fetch_live(self,failures):
@@ -2822,7 +2823,6 @@ def _render_lite(q,candles,unit,rng):
   ago=f"{age}s" if age<120 else f"{age//60} min" if age<7200 else f"{age//3600} h"
   delayed=age>BRIDGE_FRESHNESS_SECONDS
   status_txt=(f"Live · Updated {ago} ago") if not delayed else (f"Feed delayed · last update {ago} ago")
- n_src=len(b.get("sources") or [])
  thor_on=any(isinstance(x,dict) and x.get("provider")=="THORChain" for x in quotes)  # only once its pool qualifies
  thor_pool=(q or {}).get("thorchain_pool")  # its size while it does not count yet
  morph_on=any(isinstance(x,dict) and x.get("provider")=="Morphit" for x in quotes)
@@ -2831,10 +2831,11 @@ def _render_lite(q,candles,unit,rng):
  n_all=4+(1 if thor_on else 0)+(1 if morph_on else 0)
  thor_note=" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 10 XMR." if thor_on else ""
  if morph_on:thor_note+=" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3."
- src_warn=f' <span class="warn-pill">{n_src} of {n_all} sources</span>' if 0<n_src<n_all else ""
  order=["BasicSwap","Bisq","Eigenwallet","Morphit","Haveno","THORChain"]
  all_contrib=sorted((b.get("venue_contributors") or []),key=lambda x:order.index(x.get("provider")) if x.get("provider") in order else 99)
  contrib=[v for v in all_contrib if positive_number(v.get("price_btc"))] if show_btc else [v for v in all_contrib if positive_number(v.get("price"))]
+ n_src=len(contrib)
+ src_warn=f' <span class="warn-pill">{n_src} of {n_all} sources</span>' if 0<n_src<n_all else ""
  usd_only={v.get("provider"):v for v in all_contrib if not positive_number(v.get("price_btc"))}
  voted={x.get("provider") for x in contrib}
  q_by={str(x.get("provider")):x for x in quotes if isinstance(x,dict)}
