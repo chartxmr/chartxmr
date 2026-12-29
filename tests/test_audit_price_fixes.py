@@ -18,11 +18,7 @@ def aggregate(monkeypatch, rate, quotes, agreed=(385.0, 0.0084)):
             raise RuntimeError("no rate")
         return rate
 
-    async def fx():
-        return {}
-
     monkeypatch.setattr(app, "btc_usd_reference", btcusd)
-    monkeypatch.setattr(app, "fx_rates", fx)
     monkeypatch.setattr(app, "store", none)
     for n in ("basic_swap", "eigenwallet", "haveno", "bisq"):
         monkeypatch.setattr(app, f"supabase_latest_{n}", none)

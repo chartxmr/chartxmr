@@ -56,6 +56,7 @@ ALLOWED_PATHS: dict[str, float] = {
     "/embed": PAGE_TTL,
     "/api/v1/price": 15.0,
     "/api/v1/status": 15.0,
+    "/api/v1/openapi.json": STATIC_TTL,
     "/privacy": PAGE_TTL,
     "/pages.css": STATIC_TTL,
     "/robots.txt": STATIC_TTL,
@@ -87,7 +88,9 @@ BASE_HEADERS = {
     "X-Permitted-Cross-Domain-Policies": "none",
 }
 
-EMBED_OPTIONS = {'unit': ('btc', 'usd'), 'tf': ('1d', '1m', '1w', '1y', '3m'), 'style': ('bars', 'candles')}
+EMBED_OPTIONS = {'unit': ('usd', 'btc', 'eur', 'aud', 'brl', 'cad', 'chf', 'cny', 'czk', 'dkk', 'gbp', 'hkd', 'huf', 'idr', 'ils', 'inr', 'isk', 'jpy', 'krw', 'mxn',
+                          'myr', 'nok', 'nzd', 'php', 'pln', 'ron', 'sek', 'sgd', 'thb', 'try', 'zar'),
+                 'tf': ('1d', '1m', '1w', '1y', '3m'), 'style': ('bars', 'candles')}
 
 MAX_THREADS = 48
 _CACHE: dict[str, tuple[float, int, dict[str, str], bytes]] = {}
@@ -108,7 +111,7 @@ def canonical_target(raw_target: str) -> tuple[str, float] | None:
     qs = parse_qs(parts.query, keep_blank_values=False)
     if path == "/candles":
         unit = (qs.get("unit") or ["usd"])[0].lower()
-        unit = unit if unit in ("usd", "btc") else "usd"
+        unit = unit if unit in EMBED_OPTIONS["unit"] else "usd"
         return f"/candles?limit=10000&unit={unit}", ttl
     if path in ("/api/v1/price", "/embed") and qs.get("accept_terms") == ["yes"]:
         # The embed page's own options, in one fixed order, so there are few cache keys.

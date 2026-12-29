@@ -22,12 +22,6 @@ def test_number_readers_refuse_huge_whole_numbers_and_booleans(read):
     assert read("1.5") == 1.5 and read(2) == 2.0
 
 
-def test_no_other_currency_means_no_database_read(monkeypatch):
-    async def read(): raise AssertionError("nothing should be read")
-    monkeypatch.setattr(app, "fx_history", read)
-    assert asyncio.run(app.fx_rates()) == {}
-
-
 def test_a_failed_local_write_does_not_reject_a_reading(monkeypatch, tmp_path):
     monkeypatch.setattr(app.s, "database_path", str(tmp_path / "missing" / "x.db"))
     asyncio.run(app.store(380.0, app.ts(), "BasicSwap"))
@@ -63,7 +57,9 @@ def test_tor_gateway_keeps_the_embed_options_and_only_lists_pages_that_exist():
     proxy = importlib.util.module_from_spec(spec); spec.loader.exec_module(proxy)
     key = lambda t: proxy.canonical_target(t)[0]
     assert key("/embed?style=candles&tf=1W&unit=btc&accept_terms=yes&x=1") == "/embed?accept_terms=yes&unit=btc&tf=1w&style=candles"
-    assert key("/embed?accept_terms=yes&unit=eur") == "/embed?accept_terms=yes"
+    assert key("/embed?accept_terms=yes&unit=EUR") == "/embed?accept_terms=yes&unit=eur"
+    assert key("/embed?accept_terms=yes&unit=xyz") == "/embed?accept_terms=yes"
+    assert key("/candles?unit=jpy") == "/candles?limit=10000&unit=jpy" and key("/candles?unit=xyz") == "/candles?limit=10000&unit=usd"
     assert {k: set(v) for k, v in proxy.EMBED_OPTIONS.items()} == {k: set(v) for k, v in app.EMBED_OPTIONS.items()}
     routes = {r.path for r in app.app.routes}
     missing = [p for p in proxy.ALLOWED_PATHS if p not in routes and not p.startswith("/lite/")]

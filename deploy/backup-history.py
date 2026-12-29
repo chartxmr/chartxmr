@@ -24,8 +24,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ENV_FILES = ("/etc/haveno-pusher.env", "/etc/chartxmr-bisq.env")
-OWNER = os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name
-FOLDER = Path(os.environ.get("HISTORY_BACKUPS") or Path(pwd.getpwnam(OWNER).pw_dir) / "chartxmr-backup")
+HOME_USER = os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name
+FOLDER = Path(os.environ.get("HISTORY_BACKUPS") or Path(pwd.getpwnam(HOME_USER).pw_dir) / "chartxmr-backup")
 MARK = "# chartxmr-history-backup"
 
 
@@ -96,7 +96,7 @@ def backup():
             except Exception as e:
                 problems.append(str(e))
     if FOLDER.exists() and os.getuid() == 0:
-        who = pwd.getpwnam(OWNER)
+        who = pwd.getpwnam(HOME_USER)
         for f in (FOLDER, *FOLDER.rglob("*")):
             os.chown(f, who.pw_uid, who.pw_gid, follow_symlinks=False)
     if problems:
@@ -110,7 +110,7 @@ def cron(add):
         raise RuntimeError("could not read the current cron jobs: " + now.stderr.strip())
     lines = [x for x in now.stdout.splitlines() if MARK not in x]
     if add:
-        lines.append(f'40 20 * * * SUDO_USER={OWNER} /usr/bin/python3 "{Path(__file__).resolve()}" >> "{FOLDER}/log.txt" 2>&1 {MARK}')
+        lines.append(f'40 20 * * * SUDO_USER={HOME_USER} /usr/bin/python3 "{Path(__file__).resolve()}" >> "{FOLDER}/log.txt" 2>&1 {MARK}')
     subprocess.run(["crontab", "-"], input="".join(x + "\n" for x in lines), text=True, check=True)
     print("Daily copy is on (20:40)." if add else "Daily copy is off. Saved files are still there.")
 

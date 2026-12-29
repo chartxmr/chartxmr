@@ -369,12 +369,6 @@ def test_fiat_mid_sent_only_for_tight_two_sided_books(monkeypatch):
     assert bp.fiat_mids(books) == {"fiat_EUR": pytest.approx(344.5)}
 
 
-def test_other_currencies_are_off():
-    # USD and BTC only; any currency rate a pusher sends is ignored.
-    assert app.FX_CODES == ()
-    assert app.clean_fx({"EUR": "0.98", "usd": 1, "XYZ": 2, "GBP": -1}) == {}
-
-
 # ---------- per-source hourly archive and spread history ----------
 
 def test_source_hours_use_median_per_hour_and_skip_public_bisq():

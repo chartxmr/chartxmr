@@ -1,0 +1,85 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ChartXMR price API",
+    "version": "1",
+    "description": "A Monero reference price averaged from open offers on decentralized markets. For reference only. Using the price address means agreeing to the API Terms.",
+    "termsOfService": "https://www.chartxmr.com/api-terms",
+    "license": {"name": "API Terms", "url": "https://www.chartxmr.com/api-terms"}
+  },
+  "externalDocs": {"url": "https://www.chartxmr.com/developers"},
+  "servers": [{"url": "https://www.chartxmr.com"}],
+  "paths": {
+    "/api/v1/price": {
+      "get": {
+        "operationId": "getPrice",
+        "summary": "The current reference price",
+        "description": "Please send no more than one request every 30 seconds.",
+        "parameters": [{
+          "name": "accept_terms", "in": "query", "required": true,
+          "description": "yes means you agree to all of the API Terms at https://www.chartxmr.com/api-terms",
+          "schema": {"type": "string", "enum": ["yes"]}
+        }],
+        "responses": {
+          "200": {"description": "An answer. The prices in it can still be null.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Price"}}}},
+          "403": {"description": "accept_terms=yes is missing.", "content": {"application/json": {"schema": {"type": "object", "properties": {"error": {"type": "string"}, "message": {"type": "string"}, "terms": {"type": "string"}}}}}},
+          "503": {"description": "The price could not be worked out at that moment. The same fields, set to null.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Price"}}}}
+        }
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "Whether the price API has a price right now. Shows no price.",
+        "responses": {"200": {"description": "The status.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Status"}}}}}
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Price": {
+        "type": "object",
+        "description": "Fields may be added, so ignore any you do not recognize.",
+        "required": ["asset", "usd", "btc", "sources", "converted", "updated_at", "notice", "credit", "logo", "terms"],
+        "properties": {
+          "error": {"type": "string", "description": "Only with status 503"},
+          "asset": {"type": "string", "const": "XMR"},
+          "usd": {"type": ["number", "null"], "description": "Average price of 1 XMR in US dollars"},
+          "btc": {"type": ["number", "null"], "description": "Average price of 1 XMR in bitcoin"},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Markets in the current dollar average (in the bitcoin average when usd is null)"},
+          "converted": {
+            "type": ["object", "null"],
+            "description": "The dollar price in other currencies, at the European Central Bank's reference rates",
+            "required": ["prices", "rates_date", "rates_source"],
+            "properties": {
+              "prices": {"type": "object", "additionalProperties": {"type": "number"}, "description": "Currency code to the price of 1 XMR. A currency the bank has no rate for is left out."},
+              "rates_date": {"type": "string", "format": "date", "description": "The day of the rates. The bank sets them once per working day."},
+              "rates_source": {"type": "string"}
+            }
+          },
+          "updated_at": {"type": ["string", "null"], "format": "date-time", "description": "Time of the newest reading used in the price (UTC)"},
+          "notice": {"type": "string"},
+          "credit": {"type": "string"},
+          "logo": {"type": "string", "format": "uri"},
+          "terms": {"type": "string", "format": "uri"}
+        }
+      },
+      "Status": {
+        "type": "object",
+        "required": ["status", "price_available", "sources", "updated_at", "age_seconds", "max_age_seconds", "method_version", "outages_from", "outages", "documentation"],
+        "properties": {
+          "status": {"type": "string", "enum": ["ok", "no_price"]},
+          "price_available": {"type": "object", "required": ["usd", "btc"], "properties": {"usd": {"type": "boolean"}, "btc": {"type": "boolean"}}},
+          "sources": {"type": "object", "required": ["in_price", "total"], "properties": {"in_price": {"type": "integer"}, "total": {"type": "integer"}}},
+          "updated_at": {"type": ["string", "null"], "format": "date-time"},
+          "age_seconds": {"type": ["integer", "null"], "description": "Age of the newest reading in the price"},
+          "max_age_seconds": {"type": "integer", "description": "The API gives no price older than this"},
+          "method_version": {"type": "string", "description": "Date of the last change to how the price is worked out"},
+          "outages_from": {"type": "string", "format": "date"},
+          "outages": {"type": ["array", "null"], "description": "Times in the last 90 days without a dollar price", "items": {"type": "object", "properties": {"from": {"type": "string", "format": "date-time"}, "to": {"type": "string", "format": "date-time"}, "minutes": {"type": "integer"}}}},
+          "documentation": {"type": "string", "format": "uri"}
+        }
+      }
+    }
+  }
+}

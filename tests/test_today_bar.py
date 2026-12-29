@@ -47,7 +47,7 @@ def test_an_idle_server_gets_the_current_price_first(site, monkeypatch):
     async def refresh():
         a.fresh_benchmark = 386.5; a.last = a.price_read_at = app.ts()
     monkeypatch.setattr(a, "refresh", refresh)
-    data, _ = asyncio.run(app._candles_for("usd", None))
+    data, _ = asyncio.run(app._candles_for("usd"))
     assert data[-1]["close"] == 386.5 and data[-1]["high"] == 386.5
 
 
@@ -57,7 +57,7 @@ def test_a_failed_refresh_leaves_the_newest_saved_price(site, monkeypatch):
     async def refresh():
         raise RuntimeError("down")
     monkeypatch.setattr(a, "refresh", refresh)
-    data, _ = asyncio.run(app._candles_for("usd", None))
+    data, _ = asyncio.run(app._candles_for("usd"))
     assert data[-1]["close"] == 384
 
 

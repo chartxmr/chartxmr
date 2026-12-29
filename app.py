@@ -376,7 +376,7 @@ async def supabase_latest_bridge(provider):
   native=meta.get("native_pair") or ("XMR/USD" if (provider=="Haveno" and usd) else "XMR/BTC")
   extra={"source":"Pi bridge (Supabase)","persisted_by_ingest":True,"received_at":received,"native_pair":native,"matched_offers":row.get("matched_offers",0),"parsed_price_count":row.get("parsed_price_count",0)}
   if btc:extra["btc_per_xmr"]=float(btc)
-  for key in ("basis","endpoint","bid","ask","bid_btc_per_xmr","ask_btc_per_xmr","bid_offer_count","ask_offer_count","maker_count","market_details","p2p_btc_usd","p2p_fx","feed"): 
+  for key in ("basis","endpoint","bid","ask","bid_btc_per_xmr","ask_btc_per_xmr","bid_offer_count","ask_offer_count","maker_count","market_details","p2p_btc_usd","feed"): 
    if meta.get(key) is not None:extra[key]=meta[key]
   liq=clean_liquidity(meta.get("liquidity"))
   if liq:extra["liquidity"]=liq
@@ -660,58 +660,106 @@ async def btc_usd_reference():
  BTCUSD_USED.update(rate=rate,at=now)
  P2P_BTCUSD.update(rate=rate,at=now,parts=parts,basis=basis)
  return rate
-# Other currencies are off: only USD and BTC are offered, whatever a pusher sends. The code below works out a currency's rate per USD from Haveno's own
-# books (its XMR/<currency> midpoint divided by its XMR/USD price from the same push), smoothed like BTC/USD. Stored rates are not used.
-FX_CODES=()
-FX_SHOW_FROM="2026-12-09"  # first UTC day with stored currency rates
-FX_HIST={"at":0.0,"data":[]};FX_CACHE={"at":0.0,"rates":{}}
-def clean_fx(v):
- if not isinstance(v,dict):return {}
- out={}
- for k,x in v.items():
-  k=str(k).upper();r=positive_number(x)
-  if k in FX_CODES and r and 0.001<r<1000000:out[k]=float(r)
+# Other currencies. There is one price, in US dollars. The others are that price times the European Central Bank's reference rate, which the bank sets once
+# per working day (about 16:00 in Frankfurt). Only currencies the bank lists are offered. No exchange data, and nothing here feeds the price.
+FX_CODES=("EUR","AUD","BRL","CAD","CHF","CNY","CZK","DKK","GBP","HKD","HUF","IDR","ILS","INR","ISK","JPY","KRW","MXN","MYR","NOK","NZD","PHP","PLN","RON","SEK","SGD","THB","TRY","ZAR")
+FX_WHOLE=("HUF","IDR","ISK","JPY","KRW")  # shown and given as whole numbers
+FX_TABLE="xmr_fx_rates";FX_SOURCE="European Central Bank";FX_FROM="2016-07-01"
+FX_DAILY_URL="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";FX_HISTORY_URL="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip"
+FX_MAX_AGE_DAYS=10  # weekends and holidays have no new rate; older than this, the other currencies are left out
+FX_NOW={"at":0.0,"day":None,"rates":{}};FX_JOB={"retry_at":0.0,"seeded":False};FX_DAYS={}
+def fx_row(day,per_eur,today=None):
+ """One day of the bank's rates (units per euro), checked. None when anything about it looks wrong."""
+ try:
+  d=datetime.strptime(day,"%Y-%m-%d").date();out={c:float(v) for c,v in per_eur.items() if (c=="USD" or c in FX_CODES) and positive_number(v)}
+ except (ValueError,TypeError):return None
+ if d>(today or datetime.now(timezone.utc).date()) or not 0.5<out.get("USD",0)<2.5 or len(out)<15:return None
+ return {"day":day,"rates":out,"updated_at":ts()}
+def parse_ecb_daily(text):
+ day=re.search(r"time=['\"](\d{4}-\d\d-\d\d)['\"]",text)
+ return fx_row(day.group(1),dict(re.findall(r"currency=['\"]([A-Z]{3})['\"]\s+rate=['\"]([0-9.]+)['\"]",text))) if day else None
+def parse_ecb_history(blob):
+ # A zip with one table: Date,USD,JPY,... and N/A where the bank had no rate.
+ import csv,io,zipfile
+ with zipfile.ZipFile(io.BytesIO(blob)) as z:
+  name=z.namelist()[0]
+  if z.getinfo(name).file_size>30_000_000:raise ValueError("history file too large")
+  rows=csv.DictReader(io.StringIO(z.read(name).decode("utf-8-sig")))
+  got=[fx_row(str(x.get("Date") or "").strip(),{str(k or "").strip():v for k,v in x.items() if isinstance(v,str)}) for x in rows if str(x.get("Date") or "")>=FX_FROM]
+ return sorted((x for x in got if x),key=lambda x:x["day"])
+def fx_per_usd(per_eur):
+ usd=positive_number((per_eur or {}).get("USD"))
+ return {c:(1/usd if c=="EUR" else float(per_eur[c])/usd) for c in FX_CODES if c=="EUR" or positive_number(per_eur.get(c))} if usd else {}
+def fx_round(code,value):return round(value) if code in FX_WHOLE else round(value,2)
+async def fx_latest():
+ """{"day", "rates": {code: units per US dollar}} from the newest saved day. Rates are {} when there is none from the last FX_MAX_AGE_DAYS days."""
+ import time
+ if not FX_NOW["at"] or time.time()-FX_NOW["at"]>600:
+  if _sb_ready():
+   try:
+    r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+FX_TABLE,headers=_sb_headers(),params={"select":"day,rates","order":"day.desc","limit":"1"});r.raise_for_status();rows=r.json()
+    if rows:FX_NOW.update(day=rows[0]["day"],rates=fx_per_usd(rows[0]["rates"]))
+    FX_NOW["at"]=time.time()
+   except Exception as e:print("Currency rate read failure:",exception_text(e)[:160]);FX_NOW["at"]=time.time()-540  # the last ones stay; asked again in a minute
+ day=FX_NOW["day"]
+ if not day or (datetime.now(timezone.utc).date()-datetime.strptime(day,"%Y-%m-%d").date()).days>FX_MAX_AGE_DAYS:return {"day":None,"rates":{}}
+ return {"day":day,"rates":FX_NOW["rates"]}
+def fx_expected(now):
+ # The last working day whose rates should be out by now (the bank's own holidays aside).
+ d=now.date() if now.hour>=14 else now.date()-timedelta(days=1)
+ while d.weekday()>4:d-=timedelta(days=1)
+ return d.strftime("%Y-%m-%d")
+async def fx_save(rows,keep_old):
+ for i in range(0,len(rows),500):
+  r=await C.post(s.supabase_url.rstrip("/")+"/rest/v1/"+FX_TABLE+"?on_conflict=day",json=rows[i:i+500],headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution="+("ignore" if keep_old else "merge")+"-duplicates,return=minimal"}))
+  if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
+async def fx_maintenance(now_utc=None):
+ """Saves the bank's newest rates once they are out, and the past once. Looks at most every 20 minutes per server."""
+ import time as _t
+ if not _sb_ready() or _t.time()<FX_JOB["retry_at"]:return 0
+ FX_JOB["retry_at"]=_t.time()+1200;now=now_utc or datetime.now(timezone.utc);url=s.supabase_url.rstrip("/")+"/rest/v1/"+FX_TABLE
+ async def edge(order):
+  r=await C.get(url,headers=_sb_headers(),params={"select":"day","order":"day."+order,"limit":"1"});r.raise_for_status();x=r.json();return x[0]["day"] if x else None
+ newest=await edge("desc");saved=0
+ if not newest or newest<fx_expected(now):
+  r=await C.get(FX_DAILY_URL,timeout=5);r.raise_for_status();row=parse_ecb_daily(r.text)
+  if not row:raise RuntimeError("the bank's daily file could not be read")
+  if not newest or row["day"]>newest:await fx_save([row],False);FX_NOW["at"]=0.0;FX_DAYS.clear();saved=1
+ if not FX_JOB["seeded"]:
+  oldest=await edge("asc")
+  if not oldest or oldest>"2016-07-15":
+   r=await C.get(FX_HISTORY_URL,timeout=6);r.raise_for_status();rows=parse_ecb_history(r.content)
+   if len(rows)<2000:raise RuntimeError("the bank's history file is shorter than expected")
+   # Newest first, so a run that is cut short leaves the oldest day missing and the next one starts again. Saved days stay as they are.
+   await fx_save(rows[::-1],True);FX_DAYS.clear();saved+=len(rows)
+  FX_JOB["seeded"]=True
+ return saved
+async def fx_history(code):
+ """[(day, units per US dollar)] oldest first, for one currency. Cached an hour per server."""
+ import time as _t
+ hit=FX_DAYS.get(code)
+ if hit and _t.time()-hit[0]<3600 and hit[1][-1][0]>=(FX_NOW["day"] or ""):return hit[1]
+ out=[]
+ for page in range(10):
+  r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+FX_TABLE,headers=_sb_headers(),params={"select":"day,usd:rates->USD"+("" if code=="EUR" else ",x:rates->"+code),"order":"day.asc","limit":"1000","offset":str(page*1000)});r.raise_for_status();items=r.json()
+  for x in items:
+   usd,v=positive_number(x.get("usd")),1.0 if code=="EUR" else positive_number(x.get("x"))
+   if usd and v:out.append((x["day"],v/usd))
+  if len(items)<1000:break
+ if out:FX_DAYS[code]=(_t.time(),out)
  return out
-async def fx_history():
- # [(epoch, {code: rate})] from Haveno pushes over the last 30 minutes, newest first.
- import time
- if time.time()-FX_HIST["at"]<=60:return FX_HIST["data"]
- data=[]
- if _sb_ready():
-  try:
-   since=(datetime.now(timezone.utc)-timedelta(minutes=RATE_MAX_AGE_MINUTES)).isoformat()
-   url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
-   params={"select":"observed_at,fx:metadata->p2p_fx","source":"eq.Haveno","observed_at":"gte."+since,"order":"observed_at.desc","limit":"1000"}
-   r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status()
-   for row in r.json():
-    fx=clean_fx(row.get("fx"))
-    if not fx:continue
-    try:t=datetime.fromisoformat(str(row.get("observed_at")).replace("Z","+00:00")).timestamp()
-    except Exception:continue
-    data.append((t,fx))
-  except Exception as e:print("Currency rate history read failure:",exception_text(e)[:160])
- FX_HIST.update(at=time.time(),data=data)
- return data
-async def fx_rates():
- # {code: units of that currency per USD}; a currency with no reading in 30 min is left out.
- import time
- now=time.time()
- if not FX_CODES:return {}  # no other currency is offered, so nothing to read
- if now-FX_CACHE["at"]<=60:return FX_CACHE["rates"]
- hist=[]
- try:hist=await fx_history()
- except Exception as e:print("Currency rate history failure:",exception_text(e)[:120])
- rec=fresh_bridge_record(A.pi_haveno if A is not None else None)
- cur=clean_fx(((rec.get("quote") or {}).get("extra") or {}).get("p2p_fx")) if rec else {}
- rates={}
- for code in FX_CODES:
-  recent=[fx[code] for t,fx in hist if code in fx and now-t<=BTCUSD_SMOOTH_MINUTES*60]+([cur[code]] if code in cur else [])
-  if recent:rates[code]=statistics.median(recent)
-  else:
-   older=[fx[code] for t,fx in hist if code in fx and now-t<=RATE_MAX_AGE_MINUTES*60]
-   if older:rates[code]=older[0]
- FX_CACHE.update(at=now,rates=rates)
- return rates
+def convert_bars(bars,rates):
+ # Each dollar bar times that day's rate, or the last working day's before it. A bar opens where the one before it closed, as in dollars. Bars from before
+ # the bank's first rate for the currency are left out.
+ days=[d for d,_ in rates];out=[];prev=None
+ for x in bars:
+  i=bisect_right(days,str(x["ts"])[:10])-1
+  if i<0:continue
+  o,h,l,c=(x[k]*rates[i][1] for k in ("open","high","low","close"))
+  if prev is not None:o=prev
+  o,h,l,c=(round(v,4) for v in (o,max(h,o),min(l,o),c))
+  out.append({**x,"open":o,"high":h,"low":l,"close":c});prev=c
+ return out
 async def store(price,time,source="aggregate"):
  # A local copy only. If this disk write fails, the reading is still saved in Supabase and still used.
  try:
@@ -1088,77 +1136,6 @@ async def daily_candles_btc(limit=10000):
   opening=opening or prices[0][1]
   rows.append({"ts":day_key,"open":opening,"high":max([opening]+[p for _,p in prices]),"low":min([opening]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live decentralized aggregate (BTC)"})
  return rows[-limit:]
-# Daily bars in another currency: each stored combined price (USD) x the currency rate saved with it. They start on FX_SHOW_FROM; earlier days have no
-# rate for that currency.
-FX_DAY_TABLE="xmr_daily_candles_fx";FX_DAYS_CACHE={};FX_BUILT={};FX_TABLE_OK={"ok":False}
-async def fx_aggregate_between(start_iso,end_iso,code):
- out=[];url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
- for page in range(30):
-  params=[("select","price_usd_per_xmr,fx:metadata->fx,observed_at"),("source","eq.aggregate"),("observed_at","gte."+start_iso),("observed_at","lt."+end_iso),("order","observed_at.asc"),("limit","1000"),("offset",str(page*1000))]
-  r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
-  for it in items:
-   u=positive_number(it.get("price_usd_per_xmr"));rate=clean_fx(it.get("fx")).get(code)
-   try:stamp=datetime.fromisoformat(str(it.get("observed_at")).replace("Z","+00:00")).astimezone(timezone.utc)
-   except Exception:continue
-   if u and rate:out.append((stamp,u*rate))
-  if len(items)<1000:break
- return out
-async def fx_days_load(code,day_key):
- # Saved closed days for one currency (cached 5 min). An absent table is fine:
- # closed days are then rebuilt from the raw readings (kept 14 days).
- now=datetime.now(timezone.utc);c=FX_DAYS_CACHE.get(code)
- if c and c["day"]==day_key and (now-c["at"]).total_seconds()<300:return c["rows"]
- rows={}
- try:
-  url=s.supabase_url.rstrip("/")+"/rest/v1/"+FX_DAY_TABLE
-  params={"select":"day,open,high,low,close,updated_at,source","currency":"eq."+code,"day":"lt."+day_key,"order":"day.asc","limit":"5000"}
-  r=await C.get(url,headers=_sb_headers(),params=params);r.raise_for_status()
-  for it in r.json():rows[it["day"]]=it
-  FX_TABLE_OK["ok"]=True
- except Exception as e:
-  FX_TABLE_OK["ok"]=False
-  if c:return c["rows"]
-  print("Supabase daily currency read failure:",exception_text(e)[:160])
- FX_DAYS_CACHE[code]={"at":now,"day":day_key,"rows":rows}
- return rows
-async def fx_day_upsert(code,day_key,bar,first_at,last_at,count,hours):
- url=s.supabase_url.rstrip("/")+"/rest/v1/"+FX_DAY_TABLE+"?on_conflict=currency,day"
- payload={"currency":code,"day":day_key,"open":bar["open"],"high":bar["high"],"low":bar["low"],"close":bar["close"],"first_at":first_at.isoformat(),"last_at":last_at.isoformat(),"snapshot_count":count,"source":"p2p h="+str(int(hours)),"updated_at":ts()}
- r=await C.post(url,json=payload,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}))
- if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:200])
-async def daily_candles_fx(code,limit=10000):
- now=datetime.now(timezone.utc);day_start=now.replace(hour=0,minute=0,second=0,microsecond=0);day_key=day_start.strftime("%Y-%m-%d")
- rows=[];opening=None
- if _sb_ready():
-  saved=await fx_days_load(code,day_key)
-  d=datetime.fromisoformat(FX_SHOW_FROM+"T00:00:00+00:00")
-  while d<day_start:
-   dk=d.strftime("%Y-%m-%d");end=d+timedelta(days=1);row=saved.get(dk);bar=None
-   try:final=bool(row) and datetime.fromisoformat(str(row.get("updated_at")).replace("Z","+00:00"))>=end
-   except Exception:final=False
-   if final:bar={"open":float(row["open"]),"high":float(row["high"]),"low":float(row["low"]),"close":float(row["close"])}
-   elif (code,dk) in FX_BUILT:bar=FX_BUILT[(code,dk)]
-   else:
-    try:raw=await fx_aggregate_between(d.isoformat().replace("+00:00","Z"),end.isoformat().replace("+00:00","Z"),code)
-    except Exception as e:print("Supabase currency day read failure:",exception_text(e)[:120]);CANDLES_DEGRADED.set(True);break
-    built=bar_from_prices(raw,opening) if raw else None
-    if built:
-     bar,first,last,n,h=built;FX_BUILT[(code,dk)]=bar
-     if FX_TABLE_OK["ok"]:
-      try:await fx_day_upsert(code,dk,bar,first,last,n,h)
-      except Exception as e:print("Supabase daily currency write failure:",exception_text(e)[:160])
-   if bar:rows.append({"ts":dk,**bar,"volume":0.0,"source":"live decentralized aggregate ("+code+")"});opening=bar["close"]
-   d=end
-  try:raw=await fx_aggregate_between(day_start.isoformat().replace("+00:00","Z"),(day_start+timedelta(days=1)).isoformat().replace("+00:00","Z"),code)
-  except Exception as e:print("Supabase currency candle read failure:",exception_text(e)[:160]);CANDLES_DEGRADED.set(True);raw=[]
- else:raw=[]
- live=None
- if A is not None and positive_number(A.fresh_benchmark) and positive_number((A.fx or {}).get(code)):live=A.fresh_benchmark*A.fx[code]
- prices=steady_readings(raw+live_point(live,now,day_start))
- if prices:
-  prices.sort(key=lambda x:x[0]);o=opening or prices[0][1]
-  rows.append({"ts":day_key,"open":o,"high":max([o]+[p for _,p in prices]),"low":min([o]+[p for _,p in prices]),"close":prices[-1][1],"volume":0.0,"source":"live decentralized aggregate ("+code+")"})
- return rows[-limit:]
 async def daily_candles(limit=10000):
  # History loads from the bundled Bisq archive at startup; only /candles waits
  # for it if still running, and retries at most once a minute on failure.
@@ -1483,7 +1460,7 @@ def requote_at(x,rate):
  if usd:return {**x,"last":float(usd),"extra":{**ex,"btc_usd_conversion":rate}}
  return {**x,"pair":"XMR/BTC","last":b,"currency":"BTC","extra":{**ex,"btc_usd_conversion":None}}
 class Aggregator:
- def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.price_read_at=None;self.agreed={};self.agreed_read=0.0;self.usd_seen=None;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
+ def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.price_read_at=None;self.agreed={};self.agreed_read=0.0;self.usd_seen=None;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={"day":None,"rates":{}}
  async def refresh(self):
   now=ts()
   # Pi bridges first. A fresh bridge snapshot (in memory after an ingest, or
@@ -1549,8 +1526,8 @@ class Aggregator:
   if not self.btcusd:
    try:self.btcusd=await btc_usd_reference()
    except Exception as e:print("BTC/USD conversion reference failure:",repr(e))
-  try:self.fx=await fx_rates()
-  except Exception as e:print("Currency rate failure:",repr(e));self.fx={}
+  try:self.fx=await asyncio.wait_for(fx_latest(),4)
+  except asyncio.TimeoutError:pass  # the last rates stay
   # The host can pause this server at any moment. A round that took this long mixes older and newer readings, so it is dropped and started again.
   if (datetime.now(timezone.utc)-datetime.fromisoformat(now)).total_seconds()>REFRESH_MAX_SECONDS:raise RuntimeError("the server was paused during this round")
   qs=[requote_at(x,self.btcusd) for x in qs]
@@ -1664,7 +1641,6 @@ class Aggregator:
      if self.btcusd:payload.update(btc_usd=self.btcusd)
      meta={"agreed_"+unit:v for unit,v in confirmed.items()}
      if self.btcusd and P2P_BTCUSD.get("basis")==RATE_BOTH:meta["agreed_btcusd"]=self.btcusd
-     if self.fresh_benchmark and self.fx:meta["fx"]=self.fx
      listed=depth_totals(depth_view(self.contributors,self.quotes,self.benchmark)) if self.fresh_benchmark else None
      if listed:meta["depth"]=listed
      if meta:payload.update(metadata=meta)
@@ -1747,7 +1723,7 @@ class Aggregator:
    except Exception:continue
    if latest is None or stamp>latest:latest=stamp
   price_btc=self.benchmark_btc  # never converted from dollars
-  return {"timestamp":self.last,"thorchain_pool":next((a.pool for a in self.adapters if isinstance(a,ThorChain)),None),"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":({c:{"price":self.benchmark*r,"rate":r} for c,r in (self.fx or {}).items()} if positive_number(self.benchmark) else {}),"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and on order books offers <0.5 XMR when >=2 larger remain, and offers <0.1 XMR when any larger remains on that side); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 5% of each other (otherwise the one closer to the last rate they agreed on); one alone, or kept when they disagree, is used only within 10% of the last rate used and of the rate in BasicSwap's own offers, when it has dollar offers; with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
+  return {"timestamp":self.last,"thorchain_pool":next((a.pool for a in self.adapters if isinstance(a,ThorChain)),None),"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":self.fx,"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and on order books offers <0.5 XMR when >=2 larger remain, and offers <0.1 XMR when any larger remains on that side); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 5% of each other (otherwise the one closer to the last rate they agreed on); one alone, or kept when they disagree, is used only within 10% of the last rate used and of the rate in BasicSwap's own offers, when it has dollar offers; with neither, the latest reading within 30 minutes, never older. The reference is the plain equal-weight average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. The BTC price is the average of the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
 async def backfill():
  # Fallback /history series from the Bisq trade-history candles (no exchange prices).
  try:
@@ -1969,7 +1945,7 @@ async def refresh_after_ingest():
  except Exception as e:print("Post-ingest refresh failed:",exception_text(e))
  # The sender gives up after 10 seconds. No new job starts once 7 have passed; the next push carries on.
  now=datetime.now(timezone.utc);day_start=now.replace(hour=0,minute=0,second=0,microsecond=0)
- for name,job,limit in (("hourly rollup",lambda:p2p_hourly_maintenance(now),6),("daily rebuild",lambda:p2p_daily_maintenance(day_start,day_start.strftime("%Y-%m-%d"),from_ingest=True),8),("source hourly rollup",lambda:source_hourly_maintenance(now),6),("daily depth",lambda:depth_day_maintenance(now),6)):
+ for name,job,limit in (("hourly rollup",lambda:p2p_hourly_maintenance(now),6),("daily rebuild",lambda:p2p_daily_maintenance(day_start,day_start.strftime("%Y-%m-%d"),from_ingest=True),8),("source hourly rollup",lambda:source_hourly_maintenance(now),6),("daily depth",lambda:depth_day_maintenance(now),6),("currency rates",lambda:fx_maintenance(now),7)):
   if _t.monotonic()-began>7:break
   try:await asyncio.wait_for(job(),limit)
   except Exception as e:print("Post-ingest "+name+" skipped:",exception_text(e)[:160])
@@ -2065,16 +2041,19 @@ async def old_host_redirect(request,call_next):
  return await call_next(request)
 # One address per page. Anything extra after "?" would skip the CDN's saved copy and make the server build and send the page again. Such a request is
 # sent to the plain address, which the CDN already holds.
-OPEN_API_PATHS=("/api/v1/price","/api/v1/status")  # readable from any site
-CANDLES_QUERIES={"limit=10000","limit=10000&unit=usd","limit=10000&unit=btc","unit=usd","unit=btc"}
-EMBED_OPTIONS={"unit":("usd","btc"),"tf":("1d","1w","1m","3m","1y"),"style":("bars","candles")}
+OPENAPI_PATH="/api/v1/openapi.json"
+OPEN_API_PATHS=("/api/v1/price","/api/v1/status",OPENAPI_PATH)  # readable from any site
+CHART_UNITS=("usd","btc")+tuple(c.lower() for c in FX_CODES)
+CANDLES_QUERIES={"limit=10000"}|{pre+"unit="+u for pre in ("","limit=10000&") for u in CHART_UNITS}
+EMBED_OPTIONS={"unit":CHART_UNITS,"tf":("1d","1w","1m","3m","1y"),"style":("bars","candles")}
 STATIC_SUFFIXES=(".png",".ico",".css",".js",".woff2",".svg",".webmanifest")
 def clean_query(path,query):
  """The query this path should have. The same string comes back when nothing needs to change."""
  if not query or path==PRICE_FEED_PATH:return query  # the price answer is tiny and comes from memory
  if path=="/candles":
   if query in CANDLES_QUERIES:return query
-  return "limit=10000"+("&unit=btc" if any(k=="unit" and v.lower()=="btc" for k,v in parse_qsl(query)) else "")
+  unit=next((v.lower() for k,v in parse_qsl(query) if k=="unit" and v.lower() in CHART_UNITS[1:]),None)
+  return "limit=10000"+("&unit="+unit if unit else "")
  if path=="/embed":
   given=parse_qsl(query,keep_blank_values=True);keep=[]
   for k,v in given:
@@ -2113,7 +2092,7 @@ async def security_headers(request,call_next):
  elif path==PRICE_FEED_PATH:resp.headers["Access-Control-Allow-Origin"]="*"
  elif path in OPEN_API_PATHS:
   resp.headers["Access-Control-Allow-Origin"]="*"
-  if request.method!="OPTIONS":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15, stale-while-revalidate=15" if resp.status_code==200 else "no-store"
+  if request.method!="OPTIONS":resp.headers["Cache-Control"]=PAGE_CACHE if path==OPENAPI_PATH else "public, max-age=0, s-maxage=15, stale-while-revalidate=15" if resp.status_code==200 else "no-store"
  elif path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
  elif resp.status_code==404 and request.method in ("GET","HEAD"):resp.headers["Cache-Control"]="public, max-age=60, s-maxage=3600"
  elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
@@ -2182,8 +2161,13 @@ def price_feed_body(a,now=None):
  key="price" if usd else "price_btc"
  return {"asset":"XMR","usd":round(usd,2) if ok and usd else None,"btc":round(btc,8) if ok and btc else None,
   "sources":sorted(src_name(c.get("provider")) for c in b.get("venue_contributors") or [] if positive_number(c.get(key))) if ok else [],
+  "converted":converted_prices(usd,b.get("fx")) if ok else None,
   "updated_at":at.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z") if ok else None,
   **PRICE_FEED_FOOTER}
+def converted_prices(usd,fx):
+ """The dollar price in the bank's other currencies, or None without a dollar price or a rate from the last FX_MAX_AGE_DAYS days."""
+ rates=(fx or {}).get("rates")
+ return {"prices":{c:fx_round(c,usd*rates[c]) for c in FX_CODES if c in rates},"rates_date":fx["day"],"rates_source":FX_SOURCE} if usd and rates else None
 PRICE_FEED_WAIT_SECONDS=8.0  # callers commonly give up after 10
 PRICE_FEED_HELD_WAIT_SECONDS=4.0  # with a current price already in hand
 def price_feed_cache(body,now=None,late=False):
@@ -2196,7 +2180,7 @@ def price_feed_cache(body,now=None,late=False):
  return "public, max-age=10, s-maxage=30, stale-while-revalidate=30"
 def price_feed_unavailable():
  # The price could not be worked out, which is not the same as "no price". The empty fields are there so simple callers read null.
- return JSONResponse({"error":"unavailable","asset":"XMR","usd":None,"btc":None,"sources":[],"updated_at":None,**PRICE_FEED_FOOTER},status_code=503,headers={"Cache-Control":"no-store","Retry-After":"30"})
+ return JSONResponse({"error":"unavailable","asset":"XMR","usd":None,"btc":None,"sources":[],"converted":None,"updated_at":None,**PRICE_FEED_FOOTER},status_code=503,headers={"Cache-Control":"no-store","Retry-After":"30"})
 async def price_feed_now():
  """The price API's answer right now, after a refresh if one is due. None when it could not be worked out."""
  try:now_held=price_feed_body(A);held=bool(now_held["updated_at"]) and price_feed_cache(now_held)!="no-store"
@@ -2256,6 +2240,9 @@ async def api_status():
  # Whether the price API has a price and how fresh it is, for whoever builds on it. No price in it, so nothing to agree to first.
  feed,outages=await asyncio.gather(price_feed_now(),api_outages())
  return JSONResponse(api_status_body(feed,outages,sources_total()))
+@app.get(OPENAPI_PATH)
+async def openapi_file():return Response((PAGES_DIR/"openapi.json").read_text(),media_type="application/json")
+@app.options(OPENAPI_PATH)
 @app.options(API_STATUS_PATH)
 @app.options(PRICE_FEED_PATH)
 async def price_feed_preflight():
@@ -2489,17 +2476,6 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
     import time
     P2P_HAVENO_RATE.update(rate=implied,at=time.time());P2P_BTCUSD["at"]=0.0
    else:implied=None
-  # Currency rates per USD from the same push (the Pi sends fiat_<CODE> only
-  # for currencies whose Haveno book passes the 2-per-side / 5% rule).
-  fx_now={}
-  if usd_mid:
-   for i in items:
-    if not (isinstance(i,dict) and isinstance(i.get("details"),dict)):continue
-    for k,v in i["details"].items():
-     if isinstance(k,str) and re.fullmatch(r"fiat_[A-Z]{3}",k) and k[5:] in FX_CODES and positive_number(v):
-      r=positive_number(v)/usd_mid
-      if 0.001<r<1000000:fx_now[k[5:]]=r
-  if fx_now:FX_CACHE["at"]=0.0
  for item in items:
   if not isinstance(item,dict):raise HTTPException(status_code=400,detail="Each snapshot must be an object")
   pair=str(item.get("pair") or "XMR/BTC").upper().replace("-","/")
@@ -2535,7 +2511,6 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
  # Prefer the USD observation for the live vote; a BTC-only push is still usable.
  primary=next((r for r in accepted if r["pair"]=="XMR/USD"),accepted[-1])
  if implied:primary["details"]={**(primary.get("details") or {}),"p2p_btc_usd":implied}
- if provider=="Haveno" and fx_now:primary["details"]={**(primary.get("details") or {}),"p2p_fx":fx_now}
  # Haveno's BTC value is only ever its own XMR/BTC book; without one it has no
  # BTC value (never USD / BTC-USD), so the BTC price stays conversion-free.
  if provider=="Haveno":primary["btc_per_xmr"]=btc_mid if btc_mid and 0<btc_mid<1 else (primary["btc_per_xmr"] if primary["pair"]=="XMR/BTC" else None)
@@ -2548,7 +2523,6 @@ async def ingest_bridge_snapshots(request,x_api_key,provider,pi_attr):
  except Exception as e:failed=exception_text(e)[:200]
  extra={"btc_per_xmr":primary["btc_per_xmr"],"native_pair":primary["pair"],"btc_usd_conversion":btcusd,"source":"Pi bridge","persisted_by_ingest":True,"received_at":primary["received_at"],"matched_offers":primary["matched_offers"],"parsed_price_count":primary["parsed_price_count"]}
  for key,value in (primary.get("details") or {}).items():
-  if key=="p2p_fx":extra[key]=clean_fx(value);continue
   if key not in ("market_details",) and not key.startswith("fiat_") and isinstance(value,(str,int,float,bool)):
    if primary["pair"]=="XMR/BTC" and key in ("bid","ask"):
     if btcusd and positive_number(value):extra[key]=float(value)*btcusd
@@ -2570,7 +2544,7 @@ async def bisq_ingest(request:Request,x_api_key:str=Header(default="",alias="X-A
  return await ingest_bridge_snapshots(request,x_api_key,"Bisq","pi_bisq")
 # The history that exists nowhere else, for a copy kept off the database (deploy/backup-history.py). It needs the senders' key, because some of these
 # tables hold prices by source. Raw readings are not in it.
-BACKUP_TABLES={"xmr_daily_candles":("day",("day",)),"xmr_daily_candles_btc":("day",("day",)),"xmr_hourly_candles":("hour",("hour",)),"xmr_hourly_sources":("hour",("hour","source")),"xmr_daily_depth":("day",("day","source")),"xmr_source_outages":("started_at",("source","started_at")),"xmr_api_outages":("started_at",("started_at",))}
+BACKUP_TABLES={"xmr_daily_candles":("day",("day",)),"xmr_daily_candles_btc":("day",("day",)),"xmr_hourly_candles":("hour",("hour",)),"xmr_hourly_sources":("hour",("hour","source")),"xmr_daily_depth":("day",("day","source")),"xmr_source_outages":("started_at",("source","started_at")),"xmr_api_outages":("started_at",("started_at",)),"xmr_fx_rates":("day",("day",))}
 BACKUP_FIRST_MONTH="2026-12"
 @app.get("/api/backup")
 async def backup_tables(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
@@ -2626,7 +2600,7 @@ async def current_price_first():
  # Before today's bar is built, get the current price if this server's own is old (it may have been idle) or
  # from before midnight UTC. If that fails, the bar uses the newest saved prices.
  await refresh_if(lambda:quotes_stale() or A.last[:10]!=ts()[:10],8)
-async def _candles_for(unit,code):
+async def _candles_for(unit):
  import time as _t
  hit=CANDLES_MEMO.get(unit)
  if hit and _t.monotonic()-hit[0]<=CANDLES_MEMO_TTL:return hit[1],False
@@ -2635,8 +2609,8 @@ async def _candles_for(unit,code):
   if hit and _t.monotonic()-hit[0]<=CANDLES_MEMO_TTL:return hit[1],False
   await current_price_first()
   CANDLES_DEGRADED.set(False)
-  data=await (daily_candles_fx(code,10000) if code else daily_candles_btc(10000) if unit=="btc" else daily_candles(10000))
-  degraded=CANDLES_DEGRADED.get() or (not data if code else len(data)<100)
+  data=await (daily_candles_btc(10000) if unit=="btc" else daily_candles(10000))
+  degraded=CANDLES_DEGRADED.get() or len(data)<100
   if degraded:CANDLES_MEMO.pop(unit,None)
   else:CANDLES_MEMO[unit]=(_t.monotonic(),data)
   return data,degraded
@@ -2645,11 +2619,13 @@ async def candles_endpoint(limit:int=Query(10000,ge=1,le=10000),unit:str=Query("
  u=unit.upper()
  unit=u.lower() if u in FX_CODES else ("btc" if u=="BTC" else "usd")
  if u in FX_CODES:
-  data,degraded=await _candles_for(unit,u);data=data[-limit:]
+  usd,degraded=await _candles_for("usd")
+  try:rates=await fx_history(u) if _sb_ready() else []
+  except Exception as e:print("Currency history read failure:",exception_text(e)[:160]);rates=[]
+  data=convert_bars(usd,rates)[-limit:]
   body={"notice":DATA_NOTICE,"timeframe":"1D","unit":unit,"count":len(data),"candles":data}
-  if degraded or not data:return JSONResponse(body,headers={"Cache-Control":"no-store"})
-  return body
- full,degraded=await _candles_for(unit,None);data=full[-limit:]
+  return JSONResponse(body,headers={"Cache-Control":"no-store"} if degraded or not data else None)
+ full,degraded=await _candles_for(unit);data=full[-limit:]
  CANDLES_DEGRADED.set(degraded)
  body={"notice":DATA_NOTICE,"timeframe":"1D","unit":unit,"count":len(data),"candles":data}
  # A response without the 2016+ history (failed download) must not be cached.
@@ -3007,7 +2983,7 @@ async def _serve_lite(request:Request,unit:str,rng:str):
  if request.url.query:return RedirectResponse(_lite_path(unit,rng),status_code=308)
  await refresh_if(quotes_stale,12)
  q=A.payload()
- candles,degraded=await _candles_for(unit,None)
+ candles,degraded=await _candles_for(unit)
  degraded=degraded or not positive_number((q.get("benchmark") or {}).get("price_btc" if unit=="btc" else "price"))
  cache="no-store" if degraded else "public, max-age=0, s-maxage=15, stale-while-revalidate=30"
  return safe_html(_render_lite(q,candles,unit,rng),cache=cache)
