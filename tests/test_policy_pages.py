@@ -53,11 +53,12 @@ def test_agree_notice_shows_terms_date():
     assert app.terms_date() == pl.read("terms.html")[0]
 
 
-def test_shop_rule_and_currency_line_match_on_both_pages():
+def test_use_rules_and_currency_line_match_on_both_pages():
     pages = Path(__file__).resolve().parent.parent / "pages"
     terms = (pages / "api-terms.html").read_text()
     dev = (pages / "developers.html").read_text()
-    rule = "convert the price of goods or services to Monero, if the buyer sees and confirms the final amount before paying"
-    assert rule.replace("convert", "Convert", 1) in terms and rule in dev and "checkout" not in terms + dev
+    for rule in ("any lawful website or application", "solely responsible for that use and its results", "sell access to the price or chart, or build a stored history or competing data feed from it"):
+        assert rule in terms and rule in dev
+    assert "checkout" not in terms + dev
     assert "does not hold, receive, send or convert money or Monero for anyone" in terms and "in good faith" in terms
     assert "converted at the European Central Bank's daily rates" in terms
