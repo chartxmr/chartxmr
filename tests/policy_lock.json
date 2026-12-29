@@ -1,7 +1,7 @@
 {
  "terms.html": {
   "effective": "December 29, 2026",
-  "sha256": "c17335b7ff602e0743c6ee5b3edb4abc9f945de1f9e86db6fc232c01e731d38c"
+  "sha256": "d73bf76b433be13761c4d5c66b94a2fe187953dae8643ef1232d2f17d164fa18"
  },
  "privacy.html": {
   "effective": "December 29, 2026",
@@ -9,6 +9,6 @@
  },
  "api-terms.html": {
   "effective": "December 29, 2026",
-  "sha256": "da5234888e3447911bf4f3ccd84215c04892974e0623fe6cb7bcc71b4b2a2aac"
+  "sha256": "36a187f8ab154e40cb2113e719191d9e991d15cd4026c5f9e73fd76fe8532e65"
  }
 }
