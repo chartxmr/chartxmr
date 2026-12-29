@@ -27,7 +27,7 @@ curl "https://www.chartxmr.com/api/v1/price?accept_terms=yes"
 <iframe src="https://www.chartxmr.com/embed?accept_terms=yes" title="Monero price chart by ChartXMR" width="100%" height="420" style="border:0" loading="lazy"></iframe>
 ```
 
-It is a reference price, not one anyone has agreed to trade at. Credit ChartXMR with a link, and don't settle trades, swaps, loans or payments on it. ChartXMR is not liable for how it is used.
+It is a reference price, not one anyone has agreed to trade at. Credit ChartXMR with a link. Whoever uses it is responsible for that use, and ChartXMR is not liable for it.
 
 This project is built with the help of AI coding tools. The maintainer directs the work and decides what is published, and the price rules are covered by automated tests.
 

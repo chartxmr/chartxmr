@@ -2172,7 +2172,7 @@ PRICE_FEED_PATH="/api/v1/price"
 API_STATUS_PATH="/api/v1/status"
 # The version of the price method, given in the API status. tests/test_api_status.py fails when a price rule changes and this doesn't.
 METHOD_VERSION="2026-12-28"
-PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. A few offers can move it. May be wrong, delayed or unavailable. Not for executing, settling or automatically pricing trades, loans or contracts. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
+PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. A few offers can move it. May be wrong, delayed or unavailable. You are responsible for how you use it. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
 PRICE_FEED_FOOTER={"notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
 def price_feed_body(a,now=None):
  now=now or datetime.now(timezone.utc);p=a.payload();b=p["benchmark"]
