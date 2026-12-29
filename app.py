@@ -106,6 +106,9 @@ def depth_view(contributors,quotes,reference):
   la=positive_number(liq.get("largest_ask_xmr"))
   if la:venues[name]["largest_ask"]=round(la,4)
  return {"row_pct":DEPTH_ROW_PCT,"max_pct":DEPTH_MAX_PCT,"reference":round(float(reference),4),"centre":round(centre,4),"centre_basis":"price","venues":venues,"best_bid":best_bid,"best_ask":best_ask}
+def depth_totals(view):
+ # One [buy, sell] pair of XMR per source, the same rows the Market depth adds up.
+ return {name:[round(sum(v["bid"]),2),round(sum(v["ask"]),2)] for name,v in ((view or {}).get("venues") or {}).items()}
 def exception_text(exc):
  detail=str(exc).strip()
  return type(exc).__name__+((": "+detail) if detail else "")
@@ -1662,6 +1665,8 @@ class Aggregator:
      meta={"agreed_"+unit:v for unit,v in confirmed.items()}
      if self.btcusd and P2P_BTCUSD.get("basis")==RATE_BOTH:meta["agreed_btcusd"]=self.btcusd
      if self.fresh_benchmark and self.fx:meta["fx"]=self.fx
+     listed=depth_totals(depth_view(self.contributors,self.quotes,self.benchmark)) if self.fresh_benchmark else None
+     if listed:meta["depth"]=listed
      if meta:payload.update(metadata=meta)
      response=await C.post(url,json=payload,headers=headers)
      if response.status_code>=400:raise RuntimeError("HTTP "+str(response.status_code)+" "+response.text[:200])
@@ -1761,8 +1766,8 @@ PRUNE_EVERY_SECONDS=3600.0
 _last_prune=0.0
 SUPABASE_RETENTION_DAYS=14
 async def supabase_prune_snapshots():
- # Once a day, delete raw readings older than 14 days. Daily candles live in xmr_daily_candles and are never touched here. Rows named "pool day" (saved
- # depth totals) are kept.
+ # Once a day, delete raw readings older than 14 days. Daily candles and daily depth live in their own tables and are never touched here. Rows
+ # named "pool day" (early depth totals) are kept.
  if not _sb_ready():return
  limit=datetime.now(timezone.utc)-timedelta(days=SUPABASE_RETENTION_DAYS)
  try:
@@ -1891,6 +1896,52 @@ async def source_hourly_maintenance(now_utc=None):
  if len(missing)<=len(batch):SRC_STATE["done_hour"]=hour_key
  else:SRC_STATE["retry_at"]=_t.time()+20
  return n_rows
+# Market depth by day and source, kept permanently in xmr_daily_depth: the middle (median) of the day's readings, and in how many hours of the day the
+# source was in the price. A source that was never read that day has no row. Days before DEPTH_DAYS_FROM were filled in once from the saved readings.
+DEPTH_DAY_TABLE="xmr_daily_depth";DEPTH_DAYS_FROM="2026-12-29"
+DEPTH_DAY_STATE={"done_day":None,"retry_at":0.0,"empty":set()}
+def build_depth_day(rows):
+ # rows: (time, {source: [buy, sell]}) for one UTC day
+ by={}
+ for at,listed in rows:
+  for name,pair in (listed or {}).items():
+   try:b,a=float(pair[0]),float(pair[1])
+   except Exception:continue
+   if math.isfinite(b) and math.isfinite(a) and b>=0 and a>=0:by.setdefault(str(name)[:40],[]).append((at,b,a))
+ return [{"source":name,"bid_xmr":round(statistics.median(b for _,b,_ in v),4),"ask_xmr":round(statistics.median(a for _,_,a in v),4),"total_xmr":round(statistics.median(b+a for _,b,a in v),4),"readings":len(v),"hours":hours_covered([(t,1) for t,_,_ in v])} for name,v in sorted(by.items())]
+async def depth_day_maintenance(now_utc=None):
+ # Saves closed days that have no row yet, oldest first, one per run. The readings are kept 14 days, so a missed day is still filled in later.
+ # A saved day is never written again.
+ import time as _t
+ if not _sb_ready():return 0
+ now_utc=now_utc or datetime.now(timezone.utc);today=now_utc.strftime("%Y-%m-%d")
+ if DEPTH_DAY_STATE["done_day"]==today or _t.time()<DEPTH_DAY_STATE["retry_at"]:return 0
+ DEPTH_DAY_STATE["retry_at"]=_t.time()+60
+ day_start=now_utc.replace(hour=0,minute=0,second=0,microsecond=0)
+ floor=max(datetime.fromisoformat(DEPTH_DAYS_FROM+"T00:00:00+00:00"),day_start-timedelta(days=SUPABASE_RETENTION_DAYS-1))
+ base=s.supabase_url.rstrip("/")+"/rest/v1/"
+ r=await C.get(base+DEPTH_DAY_TABLE,headers=_sb_headers(),params={"select":"day","day":"gte."+floor.strftime("%Y-%m-%d"),"limit":"1000"});r.raise_for_status()
+ saved={str(x.get("day")) for x in r.json()}|DEPTH_DAY_STATE["empty"]
+ missing=[];cur=floor
+ while cur<day_start:
+  if cur.strftime("%Y-%m-%d") not in saved:missing.append(cur)
+  cur+=timedelta(days=1)
+ if not missing:DEPTH_DAY_STATE["done_day"]=today;return 0
+ a=missing[0];day=a.strftime("%Y-%m-%d");rows=[]
+ for page in range(30):
+  params=[("select","observed_at,depth:metadata->depth"),("source","eq.aggregate"),("metadata->depth","not.is.null"),("observed_at","gte."+_hour_iso(a)),("observed_at","lt."+_hour_iso(a+timedelta(days=1))),("order","observed_at.asc"),("limit","1000"),("offset",str(page*1000))]
+  r=await C.get(base+"xmr_quote_snapshots",headers=_sb_headers(),params=params);r.raise_for_status();items=r.json()
+  for x in items:
+   try:rows.append((datetime.fromisoformat(str(x.get("observed_at")).replace("Z","+00:00")).astimezone(timezone.utc),x.get("depth") if isinstance(x.get("depth"),dict) else {}))
+   except Exception:continue
+  if len(items)<1000:break
+ got=[dict(x,day=day,basis="all",updated_at=ts()) for x in build_depth_day(rows)]
+ if got:
+  up=await C.post(base+DEPTH_DAY_TABLE+"?on_conflict=day,source",json=got,headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=ignore-duplicates,return=minimal"}))
+  if up.status_code>=400:raise RuntimeError("HTTP "+str(up.status_code)+" "+up.text[:200])
+ else:DEPTH_DAY_STATE["empty"].add(day)
+ if len(missing)==1:DEPTH_DAY_STATE["done_day"]=today
+ return len(got)
 async def source_history(now=None):
  # Saved hours for Status, for the days it shows (and one more). Cached 10 minutes.
  import time as _t
@@ -1918,7 +1969,7 @@ async def refresh_after_ingest():
  except Exception as e:print("Post-ingest refresh failed:",exception_text(e))
  # The sender gives up after 10 seconds. No new job starts once 7 have passed; the next push carries on.
  now=datetime.now(timezone.utc);day_start=now.replace(hour=0,minute=0,second=0,microsecond=0)
- for name,job,limit in (("hourly rollup",lambda:p2p_hourly_maintenance(now),6),("daily rebuild",lambda:p2p_daily_maintenance(day_start,day_start.strftime("%Y-%m-%d"),from_ingest=True),8),("source hourly rollup",lambda:source_hourly_maintenance(now),6)):
+ for name,job,limit in (("hourly rollup",lambda:p2p_hourly_maintenance(now),6),("daily rebuild",lambda:p2p_daily_maintenance(day_start,day_start.strftime("%Y-%m-%d"),from_ingest=True),8),("source hourly rollup",lambda:source_hourly_maintenance(now),6),("daily depth",lambda:depth_day_maintenance(now),6)):
   if _t.monotonic()-began>7:break
   try:await asyncio.wait_for(job(),limit)
   except Exception as e:print("Post-ingest "+name+" skipped:",exception_text(e)[:160])
@@ -2517,6 +2568,29 @@ async def haveno_ingest(request:Request,x_api_key:str=Header(default="",alias="X
 @app.post("/api/bisq/ingest")
 async def bisq_ingest(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
  return await ingest_bridge_snapshots(request,x_api_key,"Bisq","pi_bisq")
+# The history that exists nowhere else, for a copy kept off the database (deploy/backup-history.py). It needs the senders' key, because some of these
+# tables hold prices by source. Raw readings are not in it.
+BACKUP_TABLES={"xmr_daily_candles":("day",("day",)),"xmr_daily_candles_btc":("day",("day",)),"xmr_hourly_candles":("hour",("hour",)),"xmr_hourly_sources":("hour",("hour","source")),"xmr_daily_depth":("day",("day","source")),"xmr_source_outages":("started_at",("source","started_at")),"xmr_api_outages":("started_at",("started_at",))}
+BACKUP_FIRST_MONTH="2026-12"
+@app.get("/api/backup")
+async def backup_tables(request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
+ if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
+ return JSONResponse({"first_month":BACKUP_FIRST_MONTH,"tables":{name:list(key) for name,(_,key) in BACKUP_TABLES.items()}},headers={"Cache-Control":"no-store"})
+@app.get("/api/backup/{table}/{month}")
+async def backup_month(table:str,month:str,request:Request,x_api_key:str=Header(default="",alias="X-API-Key")):
+ # Every row of one table in one UTC month, as saved.
+ if not ingest_authorized(request,x_api_key):raise HTTPException(status_code=401,detail="Unauthorized")
+ if table not in BACKUP_TABLES or not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])",month):raise HTTPException(status_code=404,detail="Not found")
+ if not _sb_ready():raise HTTPException(status_code=503,detail="No database")
+ at,key=BACKUP_TABLES[table];y,m=int(month[:4]),int(month[5:]);end=f"{y+m//12}-{m%12+1:02d}-01";rows=[]
+ try:
+  for page in range(40):
+   r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+table,headers=_sb_headers(),params=[("select","*"),(at,"gte."+month+"-01"),(at,"lt."+end),("order",",".join(k+".asc" for k in key)),("limit","1000"),("offset",str(page*1000))]);r.raise_for_status()
+   items=r.json();rows+=items
+   if len(items)<1000:break
+  else:raise RuntimeError("too many rows")
+ except Exception as e:print("Backup read failure:",exception_text(e)[:160]);raise HTTPException(status_code=503,detail="Could not read the database")
+ return JSONResponse({"table":table,"month":month,"key":list(key),"rows":rows},headers={"Cache-Control":"no-store"})
 @app.get("/health")
 async def health():
  # For uptime monitors. 503 when no source has reported for 5 minutes (earlier than the 10-minute price cutoff), or when the price API has no dollar price.

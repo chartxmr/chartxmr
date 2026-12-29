@@ -121,7 +121,8 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `deploy/`: Pi setup scripts and systemd units (BasicSwap check, Haveno, Bisq node, Tor outbound proxy, and read-only Tor v3 `.onion` Hidden Service in `deploy/onion/`).
 - `static/`: icons, bundled TradingView Lightweight Charts (SHA-256 verified), and bundled pre-launch Bisq daily history (`bisq-history.json`).
 - `deploy/backup-candles.py`: saves a daily copy of the site's own candles from the public `/candles` address (no key needed; `--install` runs it every day).
-- `supabase/`: SQL for source outages (`source-outages.sql`), times without a price (`api-outages.sql`), the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
+- `deploy/backup-history.py`: saves a daily copy of every permanent table (bars, hourly prices by source, daily Market depth, outage records) on a machine that already sends prices, with the key it already has (`sudo`, `--install` runs it every day). A copy with fewer rows never replaces a fuller one.
+- `supabase/`: SQL for source outages (`source-outages.sql`), times without a price (`api-outages.sql`), daily Market depth by source (`daily-depth.sql`), the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
 - `vercel.json`, `api/index.py`: Vercel entry point and the edge rule that refuses break-in probes.
 - `.github/workflows/price-alarm.yml`: checks `/health` about every 10 minutes and fails when there is no price, which GitHub reports to the repository's owner.
 - `tests/`: price-math tests. Run `python3 -m pytest -q` (after `pip install -r requirements.txt pytest`) before changing any price rule.
@@ -138,6 +139,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/embed` (`?unit=usd|btc&tf=1d|1w|1m|3m|1y&style=bars|candles`): chart that other sites may embed
 - `/developers`: how to use either one, and what the price is and isn't
 - `/terms`, `/privacy`
+- `/api/backup`, `/api/backup/{table}/{month}`: the permanent tables, for the backup script only (needs the ingest key)
 - `POST /api/ingest/{basicswap,eigenwallet,haveno,bisq}`: authenticated Pi ingest (aliases `/api/<venue>/ingest`)
 
 `/api/v1/price` and `/embed` are open to other sites and apps under the API Terms, and `/api/v1/status` to anyone. The other read endpoints exist to run this site's chart and are not offered as a public data feed.
