@@ -50,6 +50,20 @@ const { usd, updated_at } = await r.json();</code></pre>
 p = requests.get("https://www.chartxmr.com/api/v1/price?accept_terms=yes", timeout=10).json()
 print(p["usd"], p["updated_at"])</code></pre>
 
+<h2>API status</h2>
+<pre class="w"><code>GET https://www.chartxmr.com/api/v1/status</code></pre>
+<p>Says whether the price API has a price right now. It shows no price, so it needs no <code>accept_terms</code>. <a href="/api/v1/status" rel="nofollow" id="tryStatus">Show the live status</a></p>
+<pre class="w" id="liveStatus" aria-live="polite" hidden><code></code></pre>
+<table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>status</code></td><td><code>ok</code>, or <code>no_price</code> while there is no dollar price</td></tr>
+<tr><td><code>price_available</code></td><td>Whether there is a dollar price and a bitcoin price</td></tr>
+<tr><td><code>sources</code></td><td>How many sources are in the price, out of how many</td></tr>
+<tr><td><code>age_seconds</code></td><td>Age of the newest reading in the price. The API gives no price past <code>max_age_seconds</code></td></tr>
+<tr><td><code>method_version</code></td><td>Date of the last change to how the price is worked out</td></tr>
+<tr><td><code>outages</code></td><td>Times in the last 90 days without a dollar price, since <code>outages_from</code>, or <code>null</code> if they can't be read</td></tr>
+</tbody></table>
+<p>For an uptime monitor, use <code>https://www.chartxmr.com/health</code>. It answers 200 while there is a price and 503 when there is none.</p>
+
 <h2>Embeddable chart</h2>
 <pre><code>&lt;iframe src="https://www.chartxmr.com/embed?accept_terms=yes"
   title="Monero price chart by ChartXMR"
@@ -103,6 +117,8 @@ print(p["usd"], p["updated_at"])</code></pre>
 </main>
 <script>
 // Shows the live response here instead of leaving the page. Without JavaScript the link opens it as usual.
-document.getElementById('try').addEventListener('click',async e=>{e.preventDefault();const a=e.currentTarget,p=document.getElementById('live'),c=p.firstElementChild;p.hidden=false;c.textContent='Loading…';
-  try{const r=await fetch(a.href,{cache:'no-store'});c.textContent=JSON.stringify(await r.json(),null,2);a.textContent='Agree and refresh the live response'}catch(x){c.textContent='The live response is not available right now.'}});
+const live=(id,out,again,failed)=>document.getElementById(id).addEventListener('click',async e=>{e.preventDefault();const a=e.currentTarget,p=document.getElementById(out),c=p.firstElementChild;p.hidden=false;c.textContent='Loading…';
+  try{const r=await fetch(a.href,{cache:'no-store'});c.textContent=JSON.stringify(await r.json(),null,2);a.textContent=again}catch(x){c.textContent=failed}});
+live('try','live','Agree and refresh the live response','The live response is not available right now.');
+live('tryStatus','liveStatus','Refresh the live status','The status is not available right now.');
 </script></body></html>

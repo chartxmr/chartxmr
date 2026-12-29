@@ -1,0 +1,40 @@
+# Checks the site's /health address and fails when the price API has no dollar price or the site doesn't answer.
+# GitHub emails the repository's owner about a failed scheduled run, so no address or key is needed here.
+# While the problem lasts it fails again at most every 6 hours. Scheduled runs can start late.
+name: price alarm
+on:
+  schedule:
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Fail on purpose, to check that the email arrives
+        type: boolean
+        default: false
+permissions:
+  actions: read
+concurrency:
+  group: price-alarm
+jobs:
+  check:
+    if: github.repository == 'chartxmr/chartxmr'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Is there a price?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST: ${{ inputs.test }}
+        run: |
+          if [ "$TEST" = "true" ]; then echo "::error title=Test::This is a test of the price alarm. Nothing is wrong."; exit 1; fi
+          for try in 1 2 3 4; do
+            code=$(curl -sS -m 25 -o answer.json -w '%{http_code}' https://www.chartxmr.com/health || true)
+            if [ "$code" = "200" ]; then echo "There is a price."; exit 0; fi
+            echo "Try $try: answer $code $(head -c 300 answer.json 2>/dev/null || true)"
+            [ "$try" = 4 ] || sleep 45
+          done
+          since=$(date -u -d '6 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/price-alarm.yml/runs?event=schedule&status=failure&created=%3E%3D$since&per_page=1" --jq .total_count || echo 0)
+          if [ "$told" != "0" ]; then echo "Still no price. Already reported in the last 6 hours."; exit 0; fi
+          echo "::error title=No price::The price API has no dollar price, or the site does not answer. See https://www.chartxmr.com/api/v1/status"
+          exit 1

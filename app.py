@@ -1480,7 +1480,7 @@ def requote_at(x,rate):
  if usd:return {**x,"last":float(usd),"extra":{**ex,"btc_usd_conversion":rate}}
  return {**x,"pair":"XMR/BTC","last":b,"currency":"BTC","extra":{**ex,"btc_usd_conversion":None}}
 class Aggregator:
- def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.price_read_at=None;self.agreed={};self.agreed_read=0.0;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
+ def __init__(self):self.adapters=[];self.quotes=[];self.last=None;self.benchmark=None;self.fresh_benchmark=None;self.benchmark_btc=None;self.fresh_benchmark_btc=None;self.price_read_at=None;self.agreed={};self.agreed_read=0.0;self.usd_seen=None;self.last_agg_write=0.0;self.btcusd=None;self.contributors=[];self.outliers=[];self.outliers_btc=[];self.pi_basicswap=None;self.pi_eigenwallet=None;self.pi_haveno=None;self.pi_bisq=None;self.fx={}
  async def refresh(self):
   now=ts()
   # Pi bridges first. A fresh bridge snapshot (in memory after an ingest, or
@@ -1650,6 +1650,9 @@ class Aggregator:
    # Persist only the fresh-live aggregate separately for durable UTC-day OHLC
    # assembly; cached fallbacks are excluded so they cannot create wicks.
    if s.supabase_url and s.supabase_service_role_key:
+    if "usd" in confirmed:
+     try:await asyncio.wait_for(note_price_back(self.usd_seen,now),4);self.usd_seen=datetime.fromisoformat(now).timestamp()
+     except Exception as e:print("API outage save failure:",exception_text(e)[:160])
     try:
      url=s.supabase_url.rstrip("/")+"/rest/v1/xmr_quote_snapshots"
      headers={"apikey":s.supabase_service_role_key,"Authorization":"Bearer "+s.supabase_service_role_key,"Content-Type":"application/json","Prefer":"return=minimal"}
@@ -2005,12 +2008,13 @@ async def old_host_redirect(request,call_next):
  # The deployment's *.vercel.app address stays attached so the pushers can post to /api/ingest. Anyone opening it in a browser is sent to the public
  # domain.
  host=(request.headers.get("host") or "").split(":")[0].lower()
- if host.endswith(".vercel.app") and not PREVIEW_DEPLOY and request.method in ("GET","HEAD") and (not request.url.path.startswith("/api/") or request.url.path==PRICE_FEED_PATH):
+ if host.endswith(".vercel.app") and not PREVIEW_DEPLOY and request.method in ("GET","HEAD") and (not request.url.path.startswith("/api/") or request.url.path in OPEN_API_PATHS):
   q=("?"+request.url.query) if request.url.query else ""
   return RedirectResponse("https://www.chartxmr.com"+request.url.path+q,status_code=308)
  return await call_next(request)
 # One address per page. Anything extra after "?" would skip the CDN's saved copy and make the server build and send the page again. Such a request is
 # sent to the plain address, which the CDN already holds.
+OPEN_API_PATHS=("/api/v1/price","/api/v1/status")  # readable from any site
 CANDLES_QUERIES={"limit=10000","limit=10000&unit=usd","limit=10000&unit=btc","unit=usd","unit=btc"}
 EMBED_OPTIONS={"unit":("usd","btc"),"tf":("1d","1w","1m","3m","1y"),"style":("bars","candles")}
 STATIC_SUFFIXES=(".png",".ico",".css",".js",".woff2",".svg",".webmanifest")
@@ -2045,7 +2049,7 @@ async def security_headers(request,call_next):
   if is_onion and k=="Strict-Transport-Security":continue
   # The embeddable chart may be framed by other sites, and the price feed read by them. Nothing else may.
   if request.url.path=="/embed" and k=="X-Frame-Options":continue
-  if request.url.path in ("/embed",PRICE_FEED_PATH,"/logo-mark.png") and k=="Cross-Origin-Resource-Policy":resp.headers[k]="cross-origin";continue
+  if request.url.path in ("/embed","/logo-mark.png",*OPEN_API_PATHS) and k=="Cross-Origin-Resource-Policy":resp.headers[k]="cross-origin";continue
   if k not in resp.headers:resp.headers[k]=v
  path=request.url.path
  if ONION_URL and not is_onion and request.method in ("GET","HEAD") and 200<=resp.status_code<300 and "text/html" in (resp.headers.get("content-type") or "").lower():
@@ -2056,6 +2060,9 @@ async def security_headers(request,call_next):
  # edge cache instead of running the app. Ingest/health stay uncached.
  if path=="/api/thorchain/xmr-pool" and resp.status_code==200:resp.headers["Cache-Control"]="public, max-age=0, s-maxage=60, stale-while-revalidate=120"
  elif path==PRICE_FEED_PATH:resp.headers["Access-Control-Allow-Origin"]="*"
+ elif path in OPEN_API_PATHS:
+  resp.headers["Access-Control-Allow-Origin"]="*"
+  if request.method!="OPTIONS":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15, stale-while-revalidate=15" if resp.status_code==200 else "no-store"
  elif path.startswith("/api/"):resp.headers["Cache-Control"]="no-store"
  elif resp.status_code==404 and request.method in ("GET","HEAD"):resp.headers["Cache-Control"]="public, max-age=60, s-maxage=3600"
  elif path=="/health":resp.headers["Cache-Control"]="public, max-age=0, s-maxage=15"
@@ -2103,6 +2110,9 @@ async def vendor_chart_library():
 # Public price feed: the averaged price only, never a source's own price or offers. What it may be
 # used for is in pages/developers.html and pages/api-terms.html.
 PRICE_FEED_PATH="/api/v1/price"
+API_STATUS_PATH="/api/v1/status"
+# The version of the price method, given in the API status. tests/test_api_status.py fails when a price rule changes and this doesn't.
+METHOD_VERSION="2026-12-28"
 PRICE_FEED_NOTICE="Indicative reference only: an average of open offers on decentralized markets. Not a price anyone has agreed to trade at. A few offers can move it. May be wrong, delayed or unavailable. Not for settling or pricing trades, loans, contracts or payments. Provided as is, without warranty. You agreed to the API Terms by requesting it with accept_terms=yes."
 PRICE_FEED_FOOTER={"notice":PRICE_FEED_NOTICE,"credit":"Price by ChartXMR, https://www.chartxmr.com","logo":"https://www.chartxmr.com/logo-mark.png","terms":"https://www.chartxmr.com/api-terms"}
 def price_feed_body(a,now=None):
@@ -2136,6 +2146,66 @@ def price_feed_cache(body,now=None,late=False):
 def price_feed_unavailable():
  # The price could not be worked out, which is not the same as "no price". The empty fields are there so simple callers read null.
  return JSONResponse({"error":"unavailable","asset":"XMR","usd":None,"btc":None,"sources":[],"updated_at":None,**PRICE_FEED_FOOTER},status_code=503,headers={"Cache-Control":"no-store","Retry-After":"30"})
+async def price_feed_now():
+ """The price API's answer right now, after a refresh if one is due. None when it could not be worked out."""
+ try:now_held=price_feed_body(A);held=bool(now_held["updated_at"]) and price_feed_cache(now_held)!="no-store"
+ except Exception:held=False
+ wait=PRICE_FEED_HELD_WAIT_SECONDS if held else PRICE_FEED_WAIT_SECONDS
+ try:await asyncio.wait_for(refresh_if(quotes_stale,wait),wait+.5)
+ except asyncio.TimeoutError:pass
+ try:body=price_feed_body(A)
+ except Exception as e:print("Price feed failure:",exception_text(e)[:160]);return None
+ # The refresh failed or was too slow; the last price is still used while its readings are current.
+ return None if quotes_stale() and not body["updated_at"] else body
+# Times the price API had no dollar price. It gives one while two or more sources agree and the newest reading is under 10 minutes old, so with nothing
+# agreed since time t it has none from t + 10 minutes until the next agreed price. That next price saves the stretch, so nothing runs while all is well.
+API_OUTAGE_TABLE="xmr_api_outages";API_OUTAGE_DAYS=90
+API_OUTAGES={"at":0.0,"rows":None}
+def _iso_z(dt):return dt.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00","Z")
+async def note_price_back(last_seen,now_iso):
+ """Called just before an agreed dollar price is saved. last_seen: when this server last had one (epoch), or None."""
+ now=datetime.fromisoformat(now_iso)
+ if not _sb_ready() or (last_seen and now.timestamp()-last_seen<=BRIDGE_FRESHNESS_SECONDS):return
+ row=(await supabase_last_agreed()).get("usd")  # another server may have had one since
+ if not row:return
+ start=datetime.fromisoformat(row[1].replace("Z","+00:00"))+timedelta(seconds=BRIDGE_FRESHNESS_SECONDS)
+ if (now-start).total_seconds()<60:return
+ r=await C.post(s.supabase_url.rstrip("/")+"/rest/v1/"+API_OUTAGE_TABLE+"?on_conflict=started_at",json={"started_at":_iso_z(start),"ended_at":_iso_z(now)},headers=_sb_headers({"Content-Type":"application/json","Prefer":"resolution=ignore-duplicates,return=minimal"}))
+ if r.status_code>=400:raise RuntimeError("HTTP "+str(r.status_code)+" "+r.text[:160])
+ API_OUTAGES["at"]=0.0
+async def api_outages():
+ """[{from, to, minutes}] newest first, or None when they can't be read. Cached 5 minutes."""
+ import time as _t
+ if API_OUTAGES["rows"] is not None and _t.time()-API_OUTAGES["at"]<=300:return API_OUTAGES["rows"]
+ if not _sb_ready():return None
+ since=_iso_z(datetime.now(timezone.utc)-timedelta(days=API_OUTAGE_DAYS))
+ try:
+  r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+API_OUTAGE_TABLE,headers=_sb_headers(),params={"select":"started_at,ended_at","ended_at":"gte."+since,"order":"started_at.desc","limit":"200"});r.raise_for_status()
+  rows=[]
+  for x in r.json():
+   a,b=(datetime.fromisoformat(str(x[k]).replace("Z","+00:00")) for k in ("started_at","ended_at"))
+   rows.append({"from":_iso_z(a),"to":_iso_z(b),"minutes":max(1,round((b-a).total_seconds()/60))})
+ except Exception as e:print("API outage read failure:",exception_text(e)[:160]);return API_OUTAGES["rows"]
+ API_OUTAGES.update(at=_t.time(),rows=rows)
+ return rows
+API_OUTAGES_FROM="2026-12-24"  # first full day with a record of when two or more sources agreed
+def api_status_body(feed,outages,total,now=None):
+ now=now or datetime.now(timezone.utc);f=feed or {}
+ at=datetime.fromisoformat(f["updated_at"].replace("Z","+00:00")) if f.get("updated_at") else None
+ return {"status":"ok" if f.get("usd") else "no_price","price_available":{"usd":bool(f.get("usd")),"btc":bool(f.get("btc"))},
+  "sources":{"in_price":len(f.get("sources") or []),"total":total},
+  "updated_at":f.get("updated_at"),"age_seconds":max(0,round((now-at).total_seconds())) if at else None,"max_age_seconds":BRIDGE_FRESHNESS_SECONDS,
+  "method_version":METHOD_VERSION,"outages_from":API_OUTAGES_FROM,"outages":outages,
+  "documentation":"https://www.chartxmr.com/developers"}
+def sources_total():
+ # The four sources, plus THORChain and Morphit while they report.
+ return 4+sum(any(x.get("provider")==n for x in A.quotes) for n in ("THORChain","Morphit"))
+@app.api_route(API_STATUS_PATH,methods=["GET","HEAD"])
+async def api_status():
+ # Whether the price API has a price and how fresh it is, for whoever builds on it. No price in it, so nothing to agree to first.
+ feed,outages=await asyncio.gather(price_feed_now(),api_outages())
+ return JSONResponse(api_status_body(feed,outages,sources_total()))
+@app.options(API_STATUS_PATH)
 @app.options(PRICE_FEED_PATH)
 async def price_feed_preflight():
  # Browsers ask first when a site adds a header such as Content-Type to its request.
@@ -2145,16 +2215,9 @@ async def price_feed(request:Request):
  # Whoever builds with the feed has to say yes to the API Terms first; there is no price without it.
  if set(request.query_params.getlist("accept_terms"))!={"yes"}:
   return JSONResponse({"error":"terms_not_accepted","message":"Read the API Terms at https://www.chartxmr.com/api-terms. If you agree to all of them, add accept_terms=yes to the address. If you do not agree, do not use this API.","terms":"https://www.chartxmr.com/api-terms"},status_code=403,headers={"Cache-Control":"public, max-age=300, s-maxage=3600"})
- try:now_held=price_feed_body(A);held=bool(now_held["updated_at"]) and price_feed_cache(now_held)!="no-store"
- except Exception:held=False
- wait=PRICE_FEED_HELD_WAIT_SECONDS if held else PRICE_FEED_WAIT_SECONDS
- try:await asyncio.wait_for(refresh_if(quotes_stale,wait),wait+.5)
- except asyncio.TimeoutError:pass
- late=quotes_stale()  # the refresh failed or was too slow; the last price is still used while its readings are current
- try:body=price_feed_body(A)
- except Exception as e:print("Price feed failure:",exception_text(e)[:160]);return price_feed_unavailable()
- if late and not body["updated_at"]:return price_feed_unavailable()
- return JSONResponse(body,headers={"Cache-Control":price_feed_cache(body,late=late)})
+ body=await price_feed_now()
+ if body is None:return price_feed_unavailable()
+ return JSONResponse(body,headers={"Cache-Control":price_feed_cache(body,late=quotes_stale())})
 @app.api_route("/embed",methods=["GET","HEAD"],response_class=HTMLResponse)
 async def embed_page():
  # No frame-ancestors rule at all: "*" would still refuse apps that load pages from their own scheme.
@@ -2456,8 +2519,7 @@ async def bisq_ingest(request:Request,x_api_key:str=Header(default="",alias="X-A
  return await ingest_bridge_snapshots(request,x_api_key,"Bisq","pi_bisq")
 @app.get("/health")
 async def health():
- # Newest source reading. An uptime monitor can alert when this returns 503, i.e. no source has reported for 5 minutes (earlier than the 10-minute price
- # cutoff).
+ # For uptime monitors. 503 when no source has reported for 5 minutes (earlier than the 10-minute price cutoff), or when the price API has no dollar price.
  newest=None
  for attr in ("pi_basicswap","pi_eigenwallet","pi_haveno","pi_bisq"):
   rec=getattr(A,attr,None) if A else None
@@ -2476,8 +2538,10 @@ async def health():
    except Exception:pass
  age=(datetime.now(timezone.utc)-newest).total_seconds() if newest else None
  stale=age is None or age>300
- body={"status":"stale" if stale else "ok","data_age_seconds":round(age) if age is not None else None,"last_poll":A.last if A else None,"chart_library_sha256":LWC_CACHE["sha256"]}
- return JSONResponse(body,status_code=503 if stale else 200)
+ # A source can still be reporting while the price API has no dollar price, for example with one source left. That is a failure for whoever uses it.
+ feed=await price_feed_now();priced=bool(feed and feed["usd"])
+ body={"status":"stale" if stale else "ok" if priced else "no_price","price":priced,"sources":len(feed["sources"]) if priced else 0,"data_age_seconds":round(age) if age is not None else None,"last_poll":A.last if A else None,"chart_library_sha256":LWC_CACHE["sha256"]}
+ return JSONResponse(body,status_code=200 if priced and not stale else 503)
 DATA_NOTICE="Runs this site's chart only. Not a data feed: use by other sites, apps or bots requires written permission. For the price feed and embeddable chart see https://www.chartxmr.com/developers. No rights are granted in the data, which comes from third-party sources. Indicative reference only, not an executable price. See https://www.chartxmr.com/terms"
 # Short in-memory copy of each unit's full candle list. The CDN caches /candles by
 # exact URL, so changing ?limit= or adding junk to the query skips it; without this

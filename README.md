@@ -121,8 +121,9 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `deploy/`: Pi setup scripts and systemd units (BasicSwap check, Haveno, Bisq node, Tor outbound proxy, and read-only Tor v3 `.onion` Hidden Service in `deploy/onion/`).
 - `static/`: icons, bundled TradingView Lightweight Charts (SHA-256 verified), and bundled pre-launch Bisq daily history (`bisq-history.json`).
 - `deploy/backup-candles.py`: saves a daily copy of the site's own candles from the public `/candles` address (no key needed; `--install` runs it every day).
-- `supabase/`: SQL for source outages (`source-outages.sql`), the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
+- `supabase/`: SQL for source outages (`source-outages.sql`), times without a price (`api-outages.sql`), the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
 - `vercel.json`, `api/index.py`: Vercel entry point and the edge rule that refuses break-in probes.
+- `.github/workflows/price-alarm.yml`: checks `/health` about every 10 minutes and fails when there is no price, which GitHub reports to the repository's owner.
 - `tests/`: price-math tests. Run `python3 -m pytest -q` (after `pip install -r requirements.txt pytest`) before changing any price rule.
 - `CONTRIBUTING.md`, `SECURITY.md`, `TRADEMARKS.md`, `THIRD_PARTY_NOTICES.md`: contributing, reporting a security problem, name and logo, third-party licenses.
 
@@ -131,14 +132,15 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/lite` (`/lite/{30d,90d,1y,all}`, `/lite/btc/{30d,90d,1y,all}`): server-rendered no-JS SVG view for Tor Browser "Safest" mode
 - `/quotes`: current venue quotes, reference, and spread / open-offer depth summary
 - `/candles?unit=usd|btc`: daily candles
-- `/health`: process and polling metadata
+- `/health`: for uptime monitors. 200 while the price API has a dollar price, otherwise 503
 - `/api/v1/price`: public price feed, the averaged price only (USD, BTC, source names, time)
+- `/api/v1/status`: whether the price API has a price, how old it is, how many sources are in it, the version of the method, and past times without a price
 - `/embed` (`?unit=usd|btc&tf=1d|1w|1m|3m|1y&style=bars|candles`): chart that other sites may embed
 - `/developers`: how to use either one, and what the price is and isn't
 - `/terms`, `/privacy`
 - `POST /api/ingest/{basicswap,eigenwallet,haveno,bisq}`: authenticated Pi ingest (aliases `/api/<venue>/ingest`)
 
-`/api/v1/price` and `/embed` are open to other sites and apps under the API Terms. The other read endpoints exist to run this site's chart and are not offered as a public data feed.
+`/api/v1/price` and `/embed` are open to other sites and apps under the API Terms, and `/api/v1/status` to anyone. The other read endpoints exist to run this site's chart and are not offered as a public data feed.
 
 ## Configuration
 Cloud (Vercel environment): `BASICSWAP_INGEST_KEY` (long random secret), optional `HAVENO_INGEST_KEY` (a second secret: once set, `/api/ingest/haveno` takes only that one, so the machine that sends Haveno can't send any other source; put the same value in that machine's `HAVENO_INGEST_KEY`, or in its `BASICSWAP_INGEST_KEY` if Haveno is all it sends), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, and optional `ONION_URL` (emits `Onion-Location` on HTML pages for Tor Browser). See [.env.example](.env.example).

@@ -55,6 +55,7 @@ ALLOWED_PATHS: dict[str, float] = {
     "/api-terms": PAGE_TTL,
     "/embed": PAGE_TTL,
     "/api/v1/price": 15.0,
+    "/api/v1/status": 15.0,
     "/privacy": PAGE_TTL,
     "/pages.css": STATIC_TTL,
     "/robots.txt": STATIC_TTL,
