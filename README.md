@@ -124,7 +124,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `deploy/backup-history.py`: saves a daily copy of every permanent table (bars, hourly prices by source, daily Market depth, outage records) on a machine that already sends prices, with the key it already has (`sudo`, `--install` runs it every day). A copy with fewer rows never replaces a fuller one.
 - `supabase/`: SQL for source outages (`source-outages.sql`), times without a price (`api-outages.sql`), daily Market depth by source (`daily-depth.sql`), the bank's daily rates (`currency-rates.sql`), the snapshot, permanent 1-hour candle (`hourly-candles.sql`), and permanent daily-candle tables (row-level security forced, service-role only).
 - `vercel.json`, `api/index.py`: Vercel entry point and the edge rule that refuses break-in probes.
-- `.github/workflows/price-alarm.yml`: checks `/health` about every 10 minutes and fails when there is no price, which GitHub reports to the repository's owner.
+- `.github/workflows/price-alarm.yml`: checks `/health` and fails when there is no price, which GitHub reports to the repository's owner. It is scheduled every 10 minutes, but GitHub can start scheduled runs hours late, so use an uptime monitor on `/health` for quick alerts.
 - `tests/`: price-math tests. Run `python3 -m pytest -q` (after `pip install -r requirements.txt pytest`) before changing any price rule.
 - `CONTRIBUTING.md`, `SECURITY.md`, `TRADEMARKS.md`, `THIRD_PARTY_NOTICES.md`: contributing, reporting a security problem, name and logo, third-party licenses.
 

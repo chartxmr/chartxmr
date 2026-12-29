@@ -107,3 +107,9 @@ def test_the_method_version_follows_the_price_rules():
 def test_the_alarm_needs_no_key_and_names_no_one():
     w = (Path(app.__file__).parent / ".github/workflows/price-alarm.yml").read_text()
     assert "secrets." not in w and "@" not in w and "/health" in w and "actions: read" in w
+
+
+def test_health_answers_monitors_that_ask_without_a_body(monkeypatch):
+    ok = client(monkeypatch, agg({"Bisq": 400, "Haveno": 402})).head("/health")
+    assert ok.status_code == 200 and ok.content == b""
+    assert client(monkeypatch, agg({"Bisq": 400})).head("/health").status_code == 503
