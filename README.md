@@ -134,7 +134,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/quotes`: current venue quotes, reference, and spread / open-offer depth summary
 - `/candles?unit=usd|btc|eur|...`: daily candles; a converted unit starts at the bank's first rate for it
 - `/depth/history`: Market depth by day and source, the middle of each day's readings, once 30 days are saved that count offers in every currency (empty until then)
-- `/health`: for uptime monitors. 200 while the price API has a dollar price, otherwise 503
+- `/health`: for uptime monitors. 200 while the price API has a dollar price and a reading under 5 minutes old, otherwise 503
 - `/api/v1/price`: public price feed, the averaged price only (USD, BTC, the dollar price in other currencies, source names, time)
 - `/api/v1/status`: whether the price API has a price, how old it is, how many sources are in it, the version of the method, and past times without a price
 - `/api/v1/openapi.json`: both addresses described for software (OpenAPI 3.1, `pages/openapi.json`)
@@ -176,7 +176,7 @@ The code is licensed under the [GNU Affero General Public License v3.0](LICENSE)
 
 ChartXMR shows prices for reference only. Nothing in this repository is financial, legal or tax advice, and nothing here places trades or holds funds.
 
-The ChartXMR name and logo (`static/logo-mark.png`, the `static/icon-*`, `static/favicon*` and `static/apple-touch-icon.png` files) are not covered by that license; see [TRADEMARKS.md](TRADEMARKS.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The ChartXMR name and logo (`static/logo-mark.png`, `static/link-card.png`, the `static/icon-*`, `static/favicon*` and `static/apple-touch-icon.png` files) are not covered by that license; see [TRADEMARKS.md](TRADEMARKS.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ChartXMR is not affiliated with the Monero Project or any source it reads.
 

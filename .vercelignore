@@ -12,3 +12,11 @@ supabase/
 requirements.in
 LICENSE
 LICENSES/
+# Local files, in case of an upload from a work folder. This file replaces .gitignore there.
+.env
+.env.*
+.venv/
+__pycache__/
+*.db
+data/
+haveno_grpc/
