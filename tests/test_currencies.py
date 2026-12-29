@@ -151,3 +151,11 @@ def test_the_described_fields_are_the_real_ones():
 def test_the_developers_page_names_every_currency():
     text = (app.PAGES_DIR / "developers.html").read_text(); part = text[text.index('id="currencies"'):text.index("How often it updates")]
     assert set(re.findall(r"\b[A-Z]{3}\b", part)) == set(app.FX_CODES) and f"{len(app.FX_CODES)} other currencies" in text
+
+
+def test_the_chart_offers_the_same_currencies():
+    page = (app.PAGES_DIR.parent / "dashboard.html").read_text()
+    names = re.search(r"const CURS=\{(.*?)\},CUR_WHOLE=\[(.*?)\]", page)
+    assert set(re.findall(r"\b([A-Z]{3}):'", names.group(1))) == set(app.FX_CODES) and tuple(re.findall(r"'(\w+)'", names.group(2))) == app.FX_WHOLE
+    order = re.findall(r":'([^']+)'", names.group(1))
+    assert order == sorted(order)

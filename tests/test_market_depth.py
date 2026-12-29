@@ -19,7 +19,7 @@ def draw(on="()=>true", venues=VENUES, reference=400, row="null"):
     page = PAGE.read_text()
     code = "\n".join([
         re.search(r"const xmrAmt=.*?;\n", page).group(0),
-        "const SRCN=n=>n,DU={btc:false,f:1},fmtUsd=v=>'$'+Number(v).toFixed(2);",
+        "const SRCN=n=>n,DU={btc:false,f:1},isFiat=()=>false,dFmt=v=>fmtUsd(v),fmtUsd=v=>'$'+Number(v).toFixed(2);",
         re.search(r"function depthSums\(.*?(?=document\.addEventListener\('click',e=>\{const host)", page, re.S).group(0)])
     js = code + f"""
 const DEPTH_ST={{row:{row}}},esc=x=>String(x),d={json.dumps({"row_pct": .5, "max_pct": 2, "reference": reference, "venues": venues})};
