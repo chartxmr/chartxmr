@@ -51,3 +51,12 @@ def test_agree_notice_shows_terms_date():
     html = (Path(__file__).resolve().parent.parent / "dashboard.html").read_text()
     assert "updated __TERMS_DATE__." in html
     assert app.terms_date() == pl.read("terms.html")[0]
+
+
+def test_checkout_rule_and_currency_line_match_on_both_pages():
+    pages = Path(__file__).resolve().parent.parent / "pages"
+    terms = (pages / "api-terms.html").read_text()
+    dev = (pages / "developers.html").read_text()
+    assert "<li>Setting the amount a buyer pays at checkout.</li>" in terms
+    assert "set the amount a buyer pays at checkout" in dev
+    assert "converted at the European Central Bank's daily rates" in terms
