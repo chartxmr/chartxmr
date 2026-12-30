@@ -1289,7 +1289,7 @@ function renderInfo(q){
 <p class="lead">No ads. No tracking. No accounts. Nothing is loaded from other sites.</p>
 <p class="lead">No sponsorships, promotions or paid listings. Donations are the only money this site takes, and they never affect the price or which sources are included. They help keep it running. <a href="/#support">Support ChartXMR</a></p>
 <p class="fine">This site takes no prices directly from centralized exchanges. People who post offers set their own prices, which can follow exchange prices. Bisq and RetoSwap offers can also be a percentage of a market price, which those networks’ own software works out from outside data that includes exchanges.</p>
-<p class="fine">Eigenwallet is read from its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.${thor?" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 10 XMR.":""}${(q.quotes||[]).some(x=>x&&x.provider==="Morphit")?" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3.":""}</p>
+<p class="fine">Eigenwallet is read from its makers and its public maker list; Bisq, RetoSwap and BasicSwap from this site's own nodes.${thor?" THORChain is read from its public XMR pool: the pool's XMR/BTC ratio, included while the pool holds at least 10 XMR.":""}${(q.quotes||[]).some(x=>x&&x.provider==="Morphit")?" Morphit is read from its public order book: the middle of its fixed-price XMR offers, included while it has at least 3.":""}</p>
 <h3>How it works</h3>
 <ul class="short">
 <li>The price is the average of the sources that are reporting. Each source counts equally.</li>

@@ -41,18 +41,18 @@ Raspberry Pi (own nodes)                                Vercel (cloud)          
 -----------------------------------------------         ------------------------       ---------
 BasicSwap node  (127.0.0.1)       --\                    app.py (FastAPI)
 Haveno daemon   (local gRPC)      ---> basicswap_pusher  /api/ingest/*  -> aggregate --> /quotes, /candles
-Eigenwallet public maker registry --/                    Supabase (market data only)    dashboard.html
+Eigenwallet makers (through Tor)  --/                    Supabase (market data only)    dashboard.html
 Bisq statsnode  (own node, no DAO) --> bisq_node_reader
 ```
 
-Three of the four venues are read from ChartXMR's own nodes, which run on Raspberry Pi computers. Only Eigenwallet is read from a public online source.
+Three of the four venues are read from ChartXMR's own nodes, which run on Raspberry Pi computers. Eigenwallet's makers are found at its public rendezvous points and asked for their quotes, as its own app does; its public maker list is the fallback.
 
 | Venue | Where the Pi reads it | Pushed to |
 |---|---|---|
 | BasicSwap | Local BasicSwap node, `http://127.0.0.1:12700/json/offers` | `/api/ingest/basicswap` |
 | Haveno (RetoSwap network) | Local `haveno-daemon`, full offer book over its gRPC API on 127.0.0.1 ([haveno_book.py](haveno_book.py), [deploy/haveno/](deploy/haveno/)) | `/api/ingest/haveno` |
 | Bisq | Own Bisq statsnode (v1.10.13, DAO data skipped so it fits in Pi memory), read from its offer/trade dumps ([deploy/bisq-node/](deploy/bisq-node/)) | `/api/ingest/bisq` |
-| Eigenwallet | Public maker registry, `https://api.eigenwallet.org/api/list` | `/api/ingest/eigenwallet` |
+| Eigenwallet | The makers themselves, through Tor (`eigenwallet_makers.py`); fallback: `https://api.eigenwallet.org/api/list` | `/api/ingest/eigenwallet` |
 
 - `basicswap_pusher.py` reads Eigenwallet about every 30 seconds (`POLL_INTERVAL_SECONDS=30` on the Pi) and BasicSwap at most every 60. Haveno is read from its local daemon every 10 seconds and sent when its price changes, otherwise about every 45 seconds. Venues are read one at a time. One failing venue never skips the others. Its old public-Bisq poll (markets.bisq.network) is off by default, and the site accepts Bisq only from the own node; when the node isn't reporting, Bisq is left out.
 - `deploy/bisq-node/bisq_node_reader.py` reads the Bisq node's data and sends it when the price changes (at least 10 seconds apart), otherwise about every 45 seconds. It sends nothing if the node's data is stale.

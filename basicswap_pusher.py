@@ -18,13 +18,14 @@ Optional environment:
   BASICSWAP_ENABLED       Set to 0/false to skip BasicSwap, e.g. on a machine that only runs RetoSwap (default true)
   EIGENWALLET_URL         Eigenwallet maker registry (default https://api.eigenwallet.org/api/list)
   EIGENWALLET_ENABLED     Set to 0/false to skip the Eigenwallet poll (default true)
+  EIGENWALLET_DIRECT      Set to 0/false to read only the public list, not the makers themselves (default true; needs Tor)
   HAVENO_ENABLED          Set to 0/false to skip Haveno (default true)
   HAVENO_GRPC / HAVENO_API_PASSWORD  Local RetoSwap client (set by deploy/haveno/setup-haveno.sh)
   BISQ_URL                Bisq public offers (default https://markets.bisq.network/api/offers?market=xmr_btc)
   BISQ_ENABLED            Off by default: Bisq comes from the own Bisq node only (server ignores other Bisq pushes)
   POLL_INTERVAL_SECONDS   Seconds between polls (default 60)
 
-Requires Python 3 and httpx. The cloud converts each normalized BTC/XMR price to
+Requires Python 3 and httpx, plus Tor and python3-cryptography to ask Eigenwallet's makers directly. The cloud converts each normalized BTC/XMR price to
 USD with a BTC/USD rate from decentralized offers (Haveno's implied rate and the
 site's own Bisq node, each a 10-minute median, never older than 30 minutes) and
 stores the snapshot in Supabase. Single offers and maker IDs are never sent.
@@ -34,6 +35,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import socket
 import statistics
 import time
 from datetime import datetime, timezone
@@ -82,6 +84,9 @@ BASICSWAP_URL = _env("BASICSWAP_URL", DEFAULT_BASICSWAP_URL) or DEFAULT_BASICSWA
 BASICSWAP_ENABLED = _enabled("BASICSWAP_ENABLED")
 EIGENWALLET_URL = _env("EIGENWALLET_URL", DEFAULT_EIGENWALLET_URL) or DEFAULT_EIGENWALLET_URL
 EIGENWALLET_ENABLED = _enabled("EIGENWALLET_ENABLED")
+# Makers found and asked directly, as Eigenwallet's own app does (eigenwallet_makers.py). The public list stays as the fallback.
+EIGENWALLET_DIRECT = _enabled("EIGENWALLET_DIRECT")
+EIGENWALLET_READER: Any = None
 HAVENO_ENABLED = _enabled("HAVENO_ENABLED")
 # Local RetoSwap daemon (deploy/haveno/setup-haveno.sh). When set, the full Haveno offer book is read from it.
 HAVENO_GRPC = _env("HAVENO_GRPC", "")
@@ -903,16 +908,41 @@ def push_once(client: httpx.Client, endpoint: str) -> None:
     )
 
 
+def start_eigenwallet_reader() -> None:
+    """Start asking makers directly. Without Tor or the cryptography package the public list is used alone."""
+    global EIGENWALLET_READER
+    try:
+        import eigenwallet_makers
+
+        socket.create_connection(eigenwallet_makers.tor_port(), timeout=5).close()
+        EIGENWALLET_READER = eigenwallet_makers.Reader(log)
+        EIGENWALLET_READER.start()
+        log("Eigenwallet: makers are asked directly, through Tor")
+    except Exception as exc:
+        EIGENWALLET_READER = None
+        log(f"Eigenwallet: makers can't be asked directly here ({type(exc).__name__}: {exc}); using the public list")
+
+
 def push_eigenwallet_once(client: httpx.Client, endpoint: str) -> None:
+    payload: Any = []
     try:
         response = (PUBLIC_CLIENT or client).get(EIGENWALLET_URL, headers={"Accept": "application/json"})
         response.raise_for_status()
         payload = response.json()
     except Exception as exc:
         log(f"Eigenwallet registry error: {type(exc).__name__}: {exc}; retrying")
-        return
+        if not EIGENWALLET_READER:
+            return
 
-    snapshot, mainnet, parsed = normalize_eigenwallet(payload)
+    snapshot, mainnet, parsed, how = None, 0, 0, "list"
+    if EIGENWALLET_READER:
+        # Listed makers are asked too, so the list can only add to what is found. Their own answers are used; the list's figures only when no maker answers.
+        EIGENWALLET_READER.also(makers_from_payload(payload))
+        snapshot, mainnet, parsed = normalize_eigenwallet(EIGENWALLET_READER.makers())
+        how = "direct"
+    if snapshot is None:
+        snapshot, mainnet, parsed = normalize_eigenwallet(payload)
+        how = "list"
     if snapshot is None:
         log(
             "no mainnet XMR/BTC maker prices "
@@ -925,7 +955,7 @@ def push_eigenwallet_once(client: httpx.Client, endpoint: str) -> None:
         endpoint,
         snapshot,
         "Eigenwallet",
-        f"XMR/BTC low2={snapshot['btc_per_xmr']:.8f} makers={parsed}/{mainnet}",
+        f"XMR/BTC low2={snapshot['btc_per_xmr']:.8f} makers={parsed}/{mainnet} ({how})",
     )
 
 
@@ -1545,6 +1575,8 @@ def main() -> int:
             if BASICSWAP_ENABLED:
                 tasks.append(("BasicSwap", _basicswap_gated))
             if EIGENWALLET_ENABLED:
+                if EIGENWALLET_DIRECT:
+                    start_eigenwallet_reader()
                 tasks.append(("Eigenwallet", lambda: push_eigenwallet_once(client, eigenwallet_endpoint)))
             if HAVENO_ENABLED:
                 tasks.append(("Haveno", lambda: push_haveno_once(client, haveno_endpoint)))
