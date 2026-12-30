@@ -1924,6 +1924,7 @@ async def depth_day_maintenance(now_utc=None):
 DEPTH_DAY_MIN_HOURS=12  # a source in the price for fewer hours of a day than this shows no amount for it
 # The view over time is offered once this many days are saved that count offers in every currency (basis "all"). Earlier days counted fewer and stay out of it.
 DEPTH_HIST_MIN_DAYS=30
+DEPTH_HIST_FROM="2026-12-31"  # the first full day with Eigenwallet's makers asked directly; before that only those on its public list were counted
 DEPTH_HIST={"at":0.0,"days":None}
 def depth_days(rows):
  """[{day, basis, xmr: {source: total}}] oldest first, with every day in between, from the saved rows."""
@@ -1945,7 +1946,7 @@ async def depth_history():
  rows=[]
  try:
   for page in range(20):
-   r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+DEPTH_DAY_TABLE,headers=_sb_headers(),params={"select":"day,source,total_xmr,hours,basis","basis":"eq.all","order":"day.asc,source.asc","limit":"1000","offset":str(page*1000)});r.raise_for_status();items=r.json();rows+=items
+   r=await C.get(s.supabase_url.rstrip("/")+"/rest/v1/"+DEPTH_DAY_TABLE,headers=_sb_headers(),params={"select":"day,source,total_xmr,hours,basis","basis":"eq.all","day":"gte."+DEPTH_HIST_FROM,"order":"day.asc,source.asc","limit":"1000","offset":str(page*1000)});r.raise_for_status();items=r.json();rows+=items
    if len(items)<1000:break
   DEPTH_HIST.update(at=_t.time(),days=depth_days(rows))
  except Exception as e:print("Depth history read failure:",exception_text(e)[:160])

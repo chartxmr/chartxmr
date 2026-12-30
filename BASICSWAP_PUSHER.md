@@ -98,7 +98,7 @@ sudo apt install tor python3-cryptography
 python3 eigenwallet_makers.py   # looks once and prints what it finds; sends nothing
 ```
 
-A maker that stops answering is dropped after 4 minutes. Without Tor, or when no maker answers, the public list is used as it is. `EIGENWALLET_DIRECT=false` turns this off.
+A maker is asked about every 90 seconds, one with nothing to sell every 10 minutes, and one that doesn't answer less and less often. A maker that stops answering is dropped after 5 minutes. Without Tor, or when no maker answers, the public list is used as it is. `EIGENWALLET_DIRECT=false` turns this off.
 
 ## How Eigenwallet makers are normalized
 Makers' own answers use the same units and pass the same rule. The public registry at `https://api.eigenwallet.org/api/list` returns a JSON array of makers. Each entry has `testnet`, `price` (satoshis per XMR) and swap limits.

@@ -96,3 +96,34 @@ def test_broken_messages_are_refused():
         with pytest.raises(em.PeerError):
             em.fields(raw)
     assert em.fields(em.field(1, 3) + em.field(5, em.field(1, "ns"))) == {1: [3], 5: [em.field(1, "ns")]}
+
+
+def test_busy_makers_are_asked_often_and_silent_ones_rarely(monkeypatch):
+    m = em.Makers()
+    m.add("a", ["/ip4/1.2.3.4/tcp/1"])
+    answers = iter([(840000, 50_000_000), (840000, 0), None, None, None])
+
+    async def answer(peer):
+        got = next(answers)
+        if got:
+            m.quotes[peer] = {"at": 0.0, "maker": maker(*got)}
+        return bool(got)
+
+    monkeypatch.setattr(m, "quote_from", answer)
+    monkeypatch.setattr(em.time, "monotonic", lambda: 1000.0)
+    waits = []
+    for i in range(5):
+        if i == 3:
+            m.quotes.clear()
+        asyncio.run(m.ask_maker("a"))
+        waits.append(m.known["a"]["due"] - 1000)
+        assert m.due() == []
+    assert waits == [em.MAKER_EVERY, em.EMPTY_EVERY, em.FAIL_FIRST, em.FAIL_FIRST * 2, em.FAIL_FIRST * 4]
+
+
+def test_being_listed_again_keeps_the_address_that_worked_and_the_schedule():
+    m = em.Makers()
+    m.add("a", ["/ip4/1.2.3.4/tcp/1", "/ip4/1.2.3.4/tcp/2"])
+    m.known["a"].update(addresses=["/ip4/1.2.3.4/tcp/2", "/ip4/1.2.3.4/tcp/1"], due=5.0, fails=2)
+    m.add("a", ["/ip4/1.2.3.4/tcp/1", "/ip4/1.2.3.4/tcp/2"])
+    assert m.known["a"]["addresses"][0].endswith("/2") and m.known["a"]["due"] == 5.0 and m.known["a"]["fails"] == 2

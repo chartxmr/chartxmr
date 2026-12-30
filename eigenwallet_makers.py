@@ -53,13 +53,17 @@ IDENTIFY_PROTOCOL = "/ipfs/id/1.0.0"
 
 CONNECT_TIMEOUT = 60.0  # Tor can need this long for an onion address
 STEP_TIMEOUT = 30.0
-ROUND_SECONDS = 60.0  # the app asks every 45 seconds
-QUOTE_LIFETIME = 240.0  # a maker that stops answering is dropped after this
+TICK_SECONDS = 10.0
+POINT_EVERY = 300.0  # how often the rendezvous points are asked who is registered
+MAKER_EVERY = 90.0  # a maker with XMR to sell
+EMPTY_EVERY = 600.0  # a maker with nothing to sell, or a version the app can't trade with
+FAIL_FIRST, FAIL_MOST = 60.0, 1800.0  # a maker that doesn't answer: twice as long after each try
+QUOTE_LIFETIME = 300.0  # a maker that stops answering is dropped after this
 MAKER_LIFETIME = 3 * 3600.0  # how long to keep trying a maker no rendezvous point lists any more
 MAX_MAKERS = 200
 MAX_ADDRESSES = 6
 MAX_ANSWER = 1 << 20
-PARALLEL = 12
+PARALLEL = 8
 
 
 class PeerError(Exception):
@@ -590,6 +594,11 @@ class Peer:
 
 
 # ---- the maker list ----
+def usable(maker: dict[str, Any]) -> bool:
+    major = str(maker.get("version") or "").split(".", 1)[0]
+    return maker["price"] > 0 and maker["maxSwapAmount"] > 0 and not (major.isdigit() and int(major) < 5)
+
+
 class Makers:
     """Keeps a current list of makers and their quotes."""
 
@@ -605,7 +614,10 @@ class Makers:
             return
         # Tor addresses first: they need no exit.
         order = sorted(dict.fromkeys(addresses), key=lambda a: not a.startswith("/onion3/"))
-        self.known[peer] = {"addresses": order[:MAX_ADDRESSES], "seen": time.monotonic()}
+        before = self.known.get(peer) or {"due": 0.0, "fails": 0}
+        good = [a for a in before.get("addresses", [])[:1] if a in order]  # the address that worked stays first
+        order = (good + [a for a in order if a not in good])[:MAX_ADDRESSES]
+        self.known[peer] = {**before, "addresses": order, "seen": time.monotonic()}
 
     async def ask_point(self, peer: str, addresses: list[str]) -> bool:
         for address in addresses:
@@ -619,6 +631,19 @@ class Makers:
         return False
 
     async def ask_maker(self, peer: str) -> None:
+        maker = self.known[peer]
+        maker["due"] = float("inf")  # being asked
+        good = await self.quote_from(peer)
+        maker = self.known.get(peer, maker)
+        if good:
+            maker["fails"], wait = 0, MAKER_EVERY if usable(self.quotes[peer]["maker"]) else EMPTY_EVERY
+        else:
+            maker["fails"] += 1
+            # One that answered lately is tried again soon, before its quote runs out.
+            wait = FAIL_FIRST if peer in self.quotes else min(FAIL_MOST, FAIL_FIRST * 2 ** (maker["fails"] - 1))
+        maker["due"] = time.monotonic() + wait
+
+    async def quote_from(self, peer: str) -> bool:
         for address in list(self.known[peer]["addresses"]):
             try:
                 async with self.gate, Peer(address, peer) as p:
@@ -635,24 +660,32 @@ class Makers:
                 # The address that worked is tried first next time.
                 at = self.known[peer]["addresses"]
                 at.sort(key=lambda a: a != address)
-                return
+                return True
             except Exception:
                 continue
+        return False
 
-    async def round(self) -> None:
+    async def ask_points(self) -> None:
         self.gate = self.gate or asyncio.Semaphore(PARALLEL)
         by_peer: dict[str, list[str]] = {}
         for address in self.points:
             by_peer.setdefault((parse_address(address) or {}).get("peer") or address, []).append(address)
-        # Makers already known are asked at once; a slow rendezvous point does not hold them up.
-        known = set(list(self.known))
-        first_pass = [self.ask_maker(m) for m in known]
-        answered = await asyncio.gather(*(self.ask_point(p, a) for p, a in by_peer.items()), *first_pass)
-        self.points_answered = sum(1 for a in answered[: len(by_peer)] if a)
-        await asyncio.gather(*(self.ask_maker(m) for m in set(self.known) - known))
+        self.points_answered = sum(await asyncio.gather(*(self.ask_point(p, a) for p, a in by_peer.items())))
+
+    def due(self) -> list[str]:
+        now = time.monotonic()
+        return [m for m, k in list(self.known.items()) if k["due"] <= now]
+
+    def tidy(self) -> None:
         now = time.monotonic()
         self.quotes = {m: q for m, q in list(self.quotes.items()) if now - q["at"] <= QUOTE_LIFETIME}
         self.known = {m: k for m, k in list(self.known.items()) if now - k["seen"] <= MAKER_LIFETIME}
+
+    async def round(self) -> None:
+        """Everything once."""
+        await self.ask_points()
+        await asyncio.gather(*(self.ask_maker(m) for m in list(self.known)))
+        self.tidy()
 
     def current(self) -> list[dict[str, Any]]:
         now = time.monotonic()
@@ -660,7 +693,7 @@ class Makers:
 
 
 class Reader(threading.Thread):
-    """Looks every minute in the background. makers() is the latest list, empty when nothing answers."""
+    """Looks all the time in the background. makers() is the latest list, empty when nothing answers."""
 
     def __init__(self, log):
         super().__init__(name="eigenwallet-makers", daemon=True)
@@ -681,20 +714,34 @@ class Reader(threading.Thread):
         asyncio.run(self.loop())
 
     async def loop(self) -> None:
-        said = 0.0
+        said, points_due = time.monotonic() - 720, 0.0
+        running: set[asyncio.Task] = set()
+
+        def start(work) -> None:
+            task = asyncio.create_task(work)
+            running.add(task)
+            task.add_done_callback(running.discard)
+
+        self.list.gate = asyncio.Semaphore(PARALLEL)
         while True:
-            began = time.monotonic()
             try:
-                await self.list.round()
+                if time.monotonic() >= points_due:
+                    points_due = time.monotonic() + POINT_EVERY
+                    start(self.list.ask_points())
+                for maker in self.list.due():
+                    self.list.known[maker]["due"] = float("inf")
+                    start(self.list.ask_maker(maker))
+                self.list.tidy()
             except Exception as exc:
                 self.log(f"Eigenwallet makers: {type(exc).__name__}: {exc}")
             if time.monotonic() - said > 900:
                 said = time.monotonic()
                 self.log(
                     f"Eigenwallet: {self.list.points_answered} rendezvous points answered, "
-                    f"{len(self.list.known)} makers known, {len(self.list.current())} gave a quote"
+                    f"{len(self.list.known)} makers known, {len(self.list.current())} gave a quote, "
+                    f"{sum(usable(m) for m in self.list.current())} have XMR to sell"
                 )
-            await asyncio.sleep(max(5.0, ROUND_SECONDS - (time.monotonic() - began)))
+            await asyncio.sleep(TICK_SECONDS)
 
 
 async def look_once() -> int:
