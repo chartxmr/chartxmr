@@ -201,11 +201,11 @@ async def through_tor(host: str, port: int, tls: bool):
     reader, writer = await asyncio.open_connection(*tor_port())
     try:
         # A name and password of its own gives each address its own Tor circuit.
-        user = hashlib.sha256(host.encode()).hexdigest()[:16].encode()
+        circuit = hashlib.sha256(host.encode()).hexdigest()[:16].encode()
         writer.write(b"\x05\x01\x02")
         if await reader.readexactly(2) != b"\x05\x02":
             raise PeerError("the Tor port did not answer as expected")
-        writer.write(b"\x01" + bytes([len(user)]) + user + b"\x01x")
+        writer.write(b"\x01" + bytes([len(circuit)]) + circuit + b"\x01x")
         if (await reader.readexactly(2))[1]:
             raise PeerError("the Tor port refused")
         name = host.encode("ascii")
