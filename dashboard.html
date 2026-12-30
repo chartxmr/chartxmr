@@ -647,18 +647,19 @@ html body .shv-go:active:not(#_):not(#__):not(#___){border-radius:12px!important
 html body #timeframes .tgrp button.tool-btn svg:not(#_):not(#__),html body #drawTray button.tool-btn svg:not(#_):not(#__){width:20px;height:20px;stroke-width:2.3;overflow:visible}
 #timeframes .tool-btn:not(#drawDelete) svg,#drawTray .tool-btn svg{color:var(--t-1)}
 #timeframes #moreBtn[aria-expanded="true"] svg,#timeframes #moreBtn.using svg,#timeframes #toolsBtn[aria-expanded="true"] svg,#drawTray .tool-btn.active svg{color:var(--og)}
-/* Footer: Support on the left, the rest on the right. Contact is in About. */
+/* Footer: the links, then Support in bold at the right edge. On phones with a home bar the row sits midway between the line above it and the bar. */
+html body footer .flinks:not(#_){transform:translateY(calc(env(safe-area-inset-bottom,0px)*.28))}
 html body footer .flinks:not(#_):not(#__):not(#___):not(#____){display:flex;flex:1 1 100%!important;width:100%;gap:20px;font-size:13px;margin:0!important;padding:0}
 html body footer #fSupport:not(#_):not(#__):not(#___){margin-left:auto}
-html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){color:var(--t-1);font-weight:600;font-size:14px;height:36px;box-sizing:border-box;justify-content:center;padding:0 18px;border:1.5px solid #f26822!important;border-radius:9px;background:transparent}
-/* Pressed, the block goes down into the button and lights up; let go, both spring back and the panel opens. */
-html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){transition:transform .38s cubic-bezier(.3,2.1,.5,1),background-color .2s;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;text-decoration:none}
-html body footer #fSupport:not(#_):not(#__):not(#___):not(#____).down{transform:scale(.955);background:rgba(242,104,34,.24);transition-duration:.07s}
+html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){color:var(--t-1);font-weight:700;font-size:inherit;height:40px;padding:0}
+/* Pressed, the word dips and turns orange; let go, it springs back and the panel opens. */
+html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){transition:transform .38s cubic-bezier(.3,2.1,.5,1),color .2s;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;text-decoration:none}
+html body footer #fSupport:not(#_):not(#__):not(#___):not(#____).down{transform:scale(.94);color:var(--og);transition-duration:.07s}
 @media(prefers-reduced-motion:reduce){html body footer #fSupport:not(#_):not(#__):not(#___):not(#____),html body footer #fSupport:not(#_):not(#__):not(#___):not(#____).down{transform:none;transition:none}}
-@media(hover:hover){html body footer #fSupport:not(#_):not(#__):not(#___):not(#____):hover{background:rgba(242,104,34,.12)}}
+@media(hover:hover){html body footer #fSupport:not(#_):not(#__):not(#___):not(#____):hover{color:var(--og)}}
 @media(min-width:600px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){justify-content:center;gap:28px}html body footer #fSupport:not(#_):not(#__):not(#___){margin-left:0}}
 @media(max-width:400px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){gap:14px}}
-@media(max-width:350px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){gap:9px}html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){padding:0 10px;font-size:12.5px}html body footer .flinks:not(#_):not(#__):not(#___):not(#____) a{font-size:12px}}
+@media(max-width:350px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){gap:9px}html body footer .flinks:not(#_):not(#__):not(#___):not(#____) a{font-size:12px}}
 html body #fSupport .supw:not(#_):not(#__){display:inline}
 html body footer .flinks:not(#_):not(#__):not(#___):not(#____):not(#_____) a:not(#fSupport){color:var(--t-1)}
 /* Frame. The page is one instrument: toolbar, chart, Market depth row and footer, edge to edge, split by one hairline.
