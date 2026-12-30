@@ -2723,7 +2723,7 @@ def _font_route(name):
  async def serve():
   return Response(content=(STATIC_DIR/"fonts"/name).read_bytes(),media_type="font/woff2",headers={"Cache-Control":"public, max-age=31536000, s-maxage=31536000, immutable"})
  app.add_api_route("/fonts/"+name,serve,methods=["GET"],include_in_schema=False)
-for _font in ("GeistMono-Regular.woff2","GeistMono-Medium.woff2","Geist-Variable.woff2"):_font_route(_font)
+for _font in ("GeistMono-Regular.woff2","GeistMono-Medium.woff2","Geist-Variable.woff2","Geist-Bold.woff2"):_font_route(_font)
 @app.get("/icon.svg",include_in_schema=False)
 @app.get("/apple-touch-icon.svg",include_in_schema=False)
 async def legacy_icon():

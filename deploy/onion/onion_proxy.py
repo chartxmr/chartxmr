@@ -78,6 +78,7 @@ ALLOWED_PATHS: dict[str, float] = {
     "/support-blocks.jpg": STATIC_TTL,
     "/support-blocks.bin": STATIC_TTL,
     "/fonts/Geist-Variable.woff2": STATIC_TTL,
+    "/fonts/Geist-Bold.woff2": STATIC_TTL,
     "/fonts/GeistMono-Regular.woff2": STATIC_TTL,
     "/fonts/GeistMono-Medium.woff2": STATIC_TTL,
 }

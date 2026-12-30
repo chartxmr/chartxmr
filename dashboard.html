@@ -420,6 +420,8 @@ header>.brand:not(#_){grid-column:1;grid-row:1}header>.hdr-btns:not(#_){grid-col
 <style>
 /* Geist Sans (OFL, self-hosted) everywhere with tabular figures; no borders or divider lines; selected control text is the logo orange. */
 @font-face{font-family:"Geist";src:url(/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* Some phones cannot read the weights in the variable font, so the Support button has its own bold file. */
+@font-face{font-family:"Geist Bold";src:url(/fonts/Geist-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{--k-bg:#101011;--k-s1:#141416;--k-sel:#232327;--k-t1:#f4f4f5;--k-t2:#a1a1aa;--k-t3:#71717a;--k-og:#ff8a3d}
 html body *:not(#_):not(#__):not(#___):not(#____),html body:not(#_){font-family:"Geist",system-ui,-apple-system,sans-serif;letter-spacing:-.01em;font-feature-settings:"tnum" 1}
 html body *:not(#_):not(#__):not(#___):not(#____){border-color:transparent!important}
@@ -647,20 +649,20 @@ html body .shv-go:active:not(#_):not(#__):not(#___){border-radius:12px!important
 html body #timeframes .tgrp button.tool-btn svg:not(#_):not(#__),html body #drawTray button.tool-btn svg:not(#_):not(#__){width:20px;height:20px;stroke-width:2.3;overflow:visible}
 #timeframes .tool-btn:not(#drawDelete) svg,#drawTray .tool-btn svg{color:var(--t-1)}
 #timeframes #moreBtn[aria-expanded="true"] svg,#timeframes #moreBtn.using svg,#timeframes #toolsBtn[aria-expanded="true"] svg,#drawTray .tool-btn.active svg{color:var(--og)}
-/* Footer: the links, then Support in bold at the right edge. On phones with a home bar the row sits midway between the line above it and the bar. */
+/* Footer: the links, then the Support button at the right edge. On phones with a home bar the row sits midway between the line above it and the bar. */
 html body footer .flinks:not(#_){transform:translateY(calc(env(safe-area-inset-bottom,0px)*.28))}
 html body footer .flinks:not(#_):not(#__):not(#___):not(#____){display:flex;flex:1 1 100%!important;width:100%;gap:20px;font-size:13px;margin:0!important;padding:0}
 html body footer #fSupport:not(#_):not(#__):not(#___){margin-left:auto}
-html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){color:var(--t-1);font-weight:700;font-size:inherit;height:40px;padding:0}
-/* Pressed, the word dips and turns orange; let go, it springs back and the panel opens. */
-html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){transition:transform .38s cubic-bezier(.3,2.1,.5,1),color .2s;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;text-decoration:none}
-html body footer #fSupport:not(#_):not(#__):not(#___):not(#____).down{transform:scale(.94);color:var(--og);transition-duration:.07s}
+html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){color:#fff;font:700 14px/1 "Geist Bold","Geist",system-ui,sans-serif;letter-spacing:-.005em;height:34px;box-sizing:border-box;justify-content:center;padding:0 18px;border-radius:9px;background:#f26822}
+/* Pressed, the button dips and darkens; let go, it springs back and the panel opens. */
+html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){transition:transform .38s cubic-bezier(.3,2.1,.5,1),background-color .2s;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;text-decoration:none}
+html body footer #fSupport:not(#_):not(#__):not(#___):not(#____).down{transform:scale(.94);background:#d95612;transition-duration:.07s}
 @media(prefers-reduced-motion:reduce){html body footer #fSupport:not(#_):not(#__):not(#___):not(#____),html body footer #fSupport:not(#_):not(#__):not(#___):not(#____).down{transform:none;transition:none}}
-@media(hover:hover){html body footer #fSupport:not(#_):not(#__):not(#___):not(#____):hover{color:var(--og)}}
+@media(hover:hover){html body footer #fSupport:not(#_):not(#__):not(#___):not(#____):hover{background:#ff7a35}}
 @media(min-width:600px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){justify-content:center;gap:28px}html body footer #fSupport:not(#_):not(#__):not(#___){margin-left:0}}
 @media(max-width:400px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){gap:14px}}
-@media(max-width:350px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){gap:9px}html body footer .flinks:not(#_):not(#__):not(#___):not(#____) a{font-size:12px}}
-html body #fSupport .supw:not(#_):not(#__){display:inline}
+@media(max-width:350px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____){gap:9px}html body footer .flinks:not(#_):not(#__):not(#___):not(#____) a{font-size:12px}html body footer #fSupport:not(#_):not(#__):not(#___):not(#____){padding:0 10px;font-size:13px}}
+html body #fSupport .supw:not(#_):not(#__):not(#___):not(#____){display:inline;font:inherit;letter-spacing:inherit}
 html body footer .flinks:not(#_):not(#__):not(#___):not(#____):not(#_____) a:not(#fSupport){color:var(--t-1)}
 /* Frame. The page is one instrument: toolbar, chart, Market depth row and footer, edge to edge, split by one hairline.
    Controls are plain text and icons with no fill; the selected one is orange, with a thin line under it on the two switches. One gutter (--g) lines up every left and right edge.
@@ -739,7 +741,7 @@ html body #depthBar .dbl:not(#_):not(#__):not(#___):not(#____):not(#_____){font-
 html body #depthBar .dbr{flex:0 0 auto;margin-left:-3px;font-size:13px;font-weight:400;line-height:1;letter-spacing:-.01em;color:#6f747c;white-space:nowrap}html body #depthBar .dbr:empty{display:none}
 html body #depthBar .dbv:not(#_):not(#__){font-size:13px}
 html body #depthBar .dbi:not(#_):not(#__){color:#f4f4f5}html body #depthBar .dbi svg:not(#_):not(#__):not(#___):not(#____) path{stroke-width:2.7!important}
-html body footer:not(#_):not(#__):not(#___):not(#____):not(#_____){margin:0;height:40px;min-height:40px;padding:0 var(--g)}
+html body footer:not(#_):not(#__):not(#___):not(#____):not(#_____){margin:0;height:max(40px,calc(54px - env(safe-area-inset-bottom,0px)));min-height:40px;padding:0 var(--g)}
 html body footer .flinks:not(#_):not(#__):not(#___):not(#____):not(#_____){font-size:12.5px;align-items:center}
 @media(min-width:600px){html body footer .flinks:not(#_):not(#__):not(#___):not(#____):not(#_____){gap:24px}}
 /* Market depth panel */
