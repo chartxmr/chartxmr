@@ -88,14 +88,15 @@ def test_past_stretches_are_listed(monkeypatch):
 
 # Everything that decides the price from what the sources list. A change here changes the method, so METHOD_VERSION must change with it: set it to the
 # day of the change, then put the new value from the failure message below.
-METHOD = {"2026-12-29": "733d7907ea91b33e"}
+METHOD = {"2026-12-30": "76322c83348b81a8"}
 
 
 def method_hash():
-    parts = [app.split_outlier_venues, app.two_agree, app.needs_agreed, app.checked_sources, app.sources_agree, app.reference_price, app.basicswap_dollar_price,
+    parts = [app.split_outlier_venues, app.two_agree, app.needs_agreed, app.checked_sources, app.sources_agree, app.reference_price, app.source_weights, app.weighted_price,
+             app.depth_view, app.depth_totals, app.basicswap_dollar_price,
              app.lone_rate_ok, app.rates_agree, app.combine_btc_usd, app.requote_at, bp.without_small_offers, bp.without_far_offers, bp.book_rule,
              bp.sell_only_price, bp.dollar_book, bp.normalize_eigenwallet, bp.normalize_haveno_book, bp.normalize_bisq]
-    limits = [app.OUTLIER_MAX_DEVIATION, app.SINGLE_SOURCE_LIMIT, app.BRIDGE_FRESHNESS_SECONDS, app.BTCUSD_SMOOTH_MINUTES, app.RATE_MAX_AGE_MINUTES,
+    limits = [app.WEIGHT_LIMIT, app.DEPTH_MAX_PCT, app.OUTLIER_MAX_DEVIATION, app.SINGLE_SOURCE_LIMIT, app.BRIDGE_FRESHNESS_SECONDS, app.BTCUSD_SMOOTH_MINUTES, app.RATE_MAX_AGE_MINUTES,
               app.BTCUSD_AGREE, app.RATE_ALONE_LIMIT, app.DOLLAR_BOOK_MIN_WITH_BTC, app.s.thorchain_min_xmr]
     return hashlib.sha256(("".join(inspect.getsource(f) for f in parts) + repr(limits)).encode()).hexdigest()[:16]
 

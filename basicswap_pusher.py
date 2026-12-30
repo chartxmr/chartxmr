@@ -959,7 +959,7 @@ def push_eigenwallet_once(client: httpx.Client, endpoint: str) -> None:
     )
 
 
-# ---- Market depth in every currency. Display only: nothing below reaches a price. ----
+# ---- Market depth in every currency. It changes no source's own price; the site uses the totals for Market depth and for how much each source counts. ----
 # The price uses only BTC and dollar offers. Market depth counts open offers in every currency, each placed by how far its price is from the source's own:
 #   dollars and dollar stablecoins   as they are
 #   other government currencies      converted with the European Central Bank's daily reference rates (no exchange data)

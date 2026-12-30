@@ -103,7 +103,7 @@ def test_status_reads_only_the_days_it_shows_in_a_fixed_order(monkeypatch):
 def test_the_price_is_complete_before_readings_are_saved():
     import inspect
     code = inspect.getsource(app.Aggregator.refresh)
-    assert code.index("self.quotes=[") < code.index("await store(sum(values)/len(values),now,source=name)")
+    assert code.index("self.quotes=") < code.index("await store(sum(values)/len(values),now,source=name)")
     published = code[code.index("kept,self.outliers=checked_sources"):code.index("self.last=now")]
     assert "await" not in published  # nothing else can run between the parts of one price
 
