@@ -14,7 +14,7 @@ NOTES = re.compile("|".join((
     r"\b(?:told|asked) me\b|\bwe (?:discussed|talked)\b",
     r"(?:#|//|/\*|--)\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}(?: \d{4})?\s*[:.(]",  # dated diary comments
 )), re.I)
-SKIP = (".png", ".ico", ".woff2", ".svg")
+SKIP = (".png", ".jpg", ".bin", ".ico", ".woff2", ".svg")
 
 
 def test_no_conversation_notes():

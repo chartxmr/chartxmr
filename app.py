@@ -2103,7 +2103,7 @@ OPEN_API_PATHS=("/api/v1/price","/api/v1/status",OPENAPI_PATH)  # readable from 
 CHART_UNITS=("usd","btc")+tuple(c.lower() for c in FX_CODES)
 CANDLES_QUERIES={"limit=10000"}|{pre+"unit="+u for pre in ("","limit=10000&") for u in CHART_UNITS}
 EMBED_OPTIONS={"unit":CHART_UNITS,"tf":("1d","1w","1m","3m","1y"),"style":("bars","candles")}
-STATIC_SUFFIXES=(".png",".ico",".css",".js",".woff2",".svg",".webmanifest")
+STATIC_SUFFIXES=(".png",".jpg",".bin",".ico",".css",".js",".woff2",".svg",".webmanifest")
 def clean_query(path,query):
  """The query this path should have. The same string comes back when nothing needs to change."""
  if not query or path==PRICE_FEED_PATH:return query  # the price answer is tiny and comes from memory
@@ -2709,7 +2709,9 @@ ICON_FILES={"/favicon.ico":("favicon.ico","image/x-icon"),"/favicon-16.png":("fa
  "/apple-touch-icon.png":("apple-touch-icon.png","image/png"),"/apple-touch-icon-precomposed.png":("apple-touch-icon.png","image/png"),
  "/icon-192.png":("icon-192.png","image/png"),"/icon-512.png":("icon-512.png","image/png"),"/icon-maskable-512.png":("icon-maskable-512.png","image/png"),"/logo-mark.png":("logo-mark.png","image/png"),
  # Preview picture shown when a link to the site is shared.
- "/link-card.png":("link-card.png","image/png")}
+ "/link-card.png":("link-card.png","image/png"),
+ # The blocks in the Support panel: the first picture, and all of them in one file (a count, their sizes, then the JPEGs). Loaded only when it opens.
+ "/support-blocks.jpg":("support-blocks.jpg","image/jpeg"),"/support-blocks.bin":("support-blocks.bin","application/octet-stream")}
 def _icon_route(path,filename,media):
  async def serve():
   data=(STATIC_DIR/filename).read_bytes()
