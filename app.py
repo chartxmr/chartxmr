@@ -2951,7 +2951,7 @@ def _render_lite(q,candles,unit,rng):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011">
 <link rel="icon" href="/favicon.ico?v=14" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=12">
 <title>ChartXMR · Monero price &amp; chart from decentralized markets (No-JS)</title>
-<link rel="stylesheet" href="/pages.css?v=12">
+<link rel="stylesheet" href="/pages.css?v=13">
 <style>
 .top-price{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 14px}}
 .big-p{{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.04em;color:var(--t-1,#f4f4f5);font-variant-numeric:tabular-nums;line-height:1.08}}
