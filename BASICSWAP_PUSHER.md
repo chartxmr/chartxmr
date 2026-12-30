@@ -93,6 +93,8 @@ The pusher applies the shared book rule (`book_rule()`): offers >50% from the bo
 ## What the listed amounts are used for
 Each summary carries how much XMR is listed at each distance from the source's own price. The site uses these totals for Market depth and for how much a source counts in the price: its share of the XMR listed within 5%, up to 40% (see "Reference" in the README).
 
+It also carries the source's highest buy and lowest sell offer, one each for BTC and for US dollars where it has them: the price and the XMR amount, from offers of 1 XMR or more within 5% of the source's own price. Nothing about who posted an offer is sent. They are shown on the chart page and set no price.
+
 ## How Eigenwallet makers are found
 `eigenwallet_makers.py` does what Eigenwallet's app does: it asks the app's default rendezvous points which makers are registered, connects to each maker and asks for its quote (price, smallest and largest swap) and version. Makers on the public list are asked too. A quote request carries no data, and nothing is reserved or traded. Everything goes through Tor, so it needs `tor` and `python3-cryptography`:
 

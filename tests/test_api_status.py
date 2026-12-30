@@ -88,7 +88,7 @@ def test_past_stretches_are_listed(monkeypatch):
 
 # Everything that decides the price from what the sources list. A change here changes the method, so METHOD_VERSION must change with it: set it to the
 # day of the change, then put the new value from the failure message below.
-METHOD = {"2026-12-30": "76322c83348b81a8"}
+METHOD = {"2026-12-30": "f80d03e64c1abf47"}
 
 
 def method_hash():
