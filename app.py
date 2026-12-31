@@ -117,13 +117,15 @@ def depth_view(contributors,quotes,reference):
   la=positive_number(liq.get("largest_ask_xmr"))
   if la:venues[name]["largest_ask"]=round(la,4)
  return {"row_pct":DEPTH_ROW_PCT,"max_pct":DEPTH_MAX_PCT,"reference":round(float(reference),4),"centre":round(centre,4),"centre_basis":"price","venues":venues,"best_bid":best_bid,"best_ask":best_ask}
-# The highest buy and the lowest sell offer across the sources in the price: BTC and US dollar offers of TOP_MIN_XMR or more, within DEPTH_MAX_PCT of the
-# price. BTC offers are compared in dollars at the site's own BTC/USD rate. Display only: they set no price. The two can overlap, as the sources are
+# The highest buy and the lowest sell offer across the sources in the price: BTC offers of TOP_MIN_XMR or more, within DEPTH_MAX_PCT of the
+# price. Dollar offers are a market of their own (payment methods, and often other prices), so they are not compared with BTC offers here. The dollar
+# figure is the BTC price at the site's own BTC/USD rate. Display only: they set no price. The two can overlap, as the sources are
 # separate markets.
 # A source not heard from for TOP_MAX_AGE seconds is left out of them, sooner than out of the price, as a single offer goes stale faster than an average.
 TOP_MAX_AGE=180.0
 def top_offers(contributors,quotes,reference,btc_usd,now=None):
- if not positive_number(reference):return None
+ rate=positive_number(btc_usd)
+ if not positive_number(reference) or not rate:return None
  now_dt=now or datetime.now(timezone.utc)
  def stale(q):
   ex=q.get("extra") or {};at=ex.get("received_at") or ex.get("supabase_observed_at") or q.get("timestamp")
@@ -135,14 +137,11 @@ def top_offers(contributors,quotes,reference,btc_usd,now=None):
  for c in contributors or []:
   name=str(c.get("provider") or "");q=qby.get(name) or {};top=((q.get("extra") or {}).get("liquidity") or {}).get("top")
   if not positive_number(c.get("price")) or not isinstance(top,dict) or stale(q):continue
-  for cur,sides in top.items():
-   rate=1.0 if cur=="USD" else positive_number(btc_usd)
-   if not rate:continue
-   for side,(p,x) in sides.items():
-    usd=p*rate
-    if abs(usd/float(reference)-1)*100>DEPTH_MAX_PCT:continue
-    now=best.get(side)
-    if now is None or (usd>now["usd"] if side=="buy" else usd<now["usd"]):best[side]={"provider":name,"usd":usd,"btc":p if cur=="BTC" else None,"xmr":x,"currency":cur}
+  for side,(p,x) in (top.get("BTC") or {}).items():
+   usd=p*rate
+   if abs(usd/float(reference)-1)*100>DEPTH_MAX_PCT:continue
+   had=best.get(side)
+   if had is None or (p>had["btc"] if side=="buy" else p<had["btc"]):best[side]={"provider":name,"usd":usd,"btc":p,"xmr":x,"currency":"BTC"}
  for o in best.values():o["usd"]=round(o["usd"],2)
  return {"buy":best.get("buy"),"sell":best.get("sell"),"min_xmr":TOP_MIN_XMR} if best else None
 def depth_totals(view):

@@ -24,16 +24,23 @@ def test_small_and_far_offers_are_left_out():
 
 def test_the_better_source_takes_the_place():
     top = across(source("Bisq", {"BTC": {"buy": [0.0079, 2.0], "sell": [0.00805, 1.5]}}),
-                 source("Haveno", {"USD": {"buy": [390.0, 5.0], "sell": [401.0, 1.0]}}))
+                 source("BasicSwap", {"BTC": {"buy": [0.0078, 5.0], "sell": [0.00802, 1.0]}}))
     assert (top["buy"]["provider"], top["buy"]["usd"], top["buy"]["btc"]) == ("Bisq", 395.0, 0.0079)
-    assert (top["sell"]["provider"], top["sell"]["currency"], top["sell"]["btc"]) == ("Haveno", "USD", None)
+    assert (top["sell"]["provider"], top["sell"]["usd"], top["sell"]["xmr"]) == ("BasicSwap", 401.0, 1.0)
+
+
+def test_dollar_offers_are_not_compared_with_btc_offers():
+    usd = source("Haveno", {"USD": {"buy": [399.0, 3.0], "sell": [396.0, 2.7]}, "BTC": {"sell": [0.0081, 5.0]}})
+    assert across(usd)["buy"] is None and across(usd)["sell"]["btc"] == 0.0081
+    assert across(source("Haveno", {"USD": {"sell": [396.0, 2.7]}})) is None
 
 
 def test_old_readings_far_prices_and_sources_not_in_the_price_are_left_out():
-    good = {"USD": {"sell": [402.0, 1.0]}}
+    good = {"BTC": {"sell": [0.00804, 1.0]}}
     assert across(source("Haveno", good, age=200)) is None
-    assert across(source("Haveno", {"USD": {"sell": [370.0, 1.0]}})) is None
+    assert across(source("Haveno", {"BTC": {"sell": [0.0074, 1.0]}})) is None
     assert across(source("Haveno", good, price=None)) is None
+    assert across(source("Haveno", good), rate=None) is None
     assert across(source("Haveno", good))["buy"] is None
 
 
