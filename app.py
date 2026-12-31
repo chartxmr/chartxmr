@@ -43,7 +43,6 @@ def positive_number(*values):
 # Venue liquidity reported by the Pi: XMR on each side of the book and how much
 # sits within 5% of the venue midpoint. Only known numeric keys are kept.
 LIQUIDITY_KEYS=("ask_xmr","bid_xmr","ask_xmr_5pct","bid_xmr_5pct","ask_xmr_2pct","bid_xmr_2pct","ask_offers","bid_offers","largest_xmr","largest_ask_xmr")
-TOP_MIN_XMR=1.0  # the smallest offer shown as the highest buy or lowest sell; the pusher uses the same number
 def clean_liquidity(value):
  if not isinstance(value,dict):return None
  out={}
@@ -61,16 +60,6 @@ def clean_liquidity(value):
   for k in ("best_bid_off","best_ask_off"):
    v=value.get(k)
    if isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and abs(v)<0.5:out[k]=round(float(v),6)
- if out:
-  top={}
-  for cur,most in (("BTC",100),("USD",1e6)):
-   for side in ("buy","sell"):
-    o=((value.get("top") if isinstance(value.get("top"),dict) else {}).get(cur) or {})
-    o=o.get(side) if isinstance(o,dict) else None
-    if isinstance(o,list) and len(o)==2:
-     p,x=positive_number(o[0]),positive_number(o[1])
-     if p and x and p<most and TOP_MIN_XMR<=x<1e7:top.setdefault(cur,{})[side]=[round(p,8),round(x,4)]
-  if top:out["top"]=top
  basis=value.get("basis")
  if out and isinstance(basis,str):out["basis"]=basis[:60]
  return out or None
@@ -117,33 +106,6 @@ def depth_view(contributors,quotes,reference):
   la=positive_number(liq.get("largest_ask_xmr"))
   if la:venues[name]["largest_ask"]=round(la,4)
  return {"row_pct":DEPTH_ROW_PCT,"max_pct":DEPTH_MAX_PCT,"reference":round(float(reference),4),"centre":round(centre,4),"centre_basis":"price","venues":venues,"best_bid":best_bid,"best_ask":best_ask}
-# The highest buy and the lowest sell offer across the sources in the price: BTC offers of TOP_MIN_XMR or more, within DEPTH_MAX_PCT of the
-# price. Dollar offers are a market of their own (payment methods, and often other prices), so they are not compared with BTC offers here. The dollar
-# figure is the BTC price at the site's own BTC/USD rate. Display only: they set no price. The two can overlap, as the sources are
-# separate markets.
-# A source not heard from for TOP_MAX_AGE seconds is left out of them, sooner than out of the price, as a single offer goes stale faster than an average.
-TOP_MAX_AGE=180.0
-def top_offers(contributors,quotes,reference,btc_usd,now=None):
- rate=positive_number(btc_usd)
- if not positive_number(reference) or not rate:return None
- now_dt=now or datetime.now(timezone.utc)
- def stale(q):
-  ex=q.get("extra") or {};at=ex.get("received_at") or ex.get("supabase_observed_at") or q.get("timestamp")
-  try:
-   t=datetime.fromisoformat(str(at).replace("Z","+00:00"))
-   return (now_dt-(t if t.tzinfo else t.replace(tzinfo=timezone.utc))).total_seconds()>TOP_MAX_AGE
-  except ValueError:return True
- qby={str(q.get("provider")):q for q in quotes or [] if isinstance(q,dict)};best={}
- for c in contributors or []:
-  name=str(c.get("provider") or "");q=qby.get(name) or {};top=((q.get("extra") or {}).get("liquidity") or {}).get("top")
-  if not positive_number(c.get("price")) or not isinstance(top,dict) or stale(q):continue
-  for side,(p,x) in (top.get("BTC") or {}).items():
-   usd=p*rate
-   if abs(usd/float(reference)-1)*100>DEPTH_MAX_PCT:continue
-   had=best.get(side)
-   if had is None or (p>had["btc"] if side=="buy" else p<had["btc"]):best[side]={"provider":name,"usd":usd,"btc":p,"xmr":x,"currency":"BTC"}
- for o in best.values():o["usd"]=round(o["usd"],2)
- return {"buy":best.get("buy"),"sell":best.get("sell"),"min_xmr":TOP_MIN_XMR} if best else None
 def depth_totals(view):
  # One [buy, sell] pair of XMR per source, the same rows the Market depth adds up.
  return {name:[round(sum(v["bid"]),2),round(sum(v["ask"]),2)] for name,v in ((view or {}).get("venues") or {}).items()}
@@ -1500,9 +1462,7 @@ class Eigenwallet(Adapter):
     ask_m=sum(lows_m)/len(lows_m)
     # Depth shows the same sources as the price. When the price uses this read, summarize the same makers the same way the pusher does, from this same
     # response. Display only; no extra fetch, no price change.
-    try:
-     lv_m=[("sell",x["btc_per_xmr"],(positive_number(x.get("maxSwapAmount")) or 0)/1e8/x["btc_per_xmr"]) for x in kept_m]
-     liq_m=clean_liquidity(_bp.with_top(_bp.book_liquidity(lv_m,ask_m,"maker max swap size (stated)"),{"BTC":(lv_m,ask_m)}))
+    try:liq_m=clean_liquidity(_bp.book_liquidity([("sell",x["btc_per_xmr"],(positive_number(x.get("maxSwapAmount")) or 0)/1e8/x["btc_per_xmr"]) for x in kept_m],ask_m,"maker max swap size (stated)"))
     except Exception:liq_m=None
     ex_m={"maker_count":len(usd),"price_unit":"BTC per XMR","endpoint":endpoint}
     if liq_m:ex_m["liquidity"]=liq_m
@@ -1790,7 +1750,7 @@ class Aggregator:
    except Exception:continue
    if latest is None or stamp>latest:latest=stamp
   price_btc=self.benchmark_btc  # never converted from dollars
-  return {"timestamp":self.last,"thorchain_pool":next((a.pool for a in self.adapters if isinstance(a,ThorChain)),None),"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":self.fx,"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"top_offers":top_offers(self.contributors,self.quotes,self.benchmark,self.btcusd),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and on order books offers <0.5 XMR when >=2 larger remain, and offers <0.1 XMR when any larger remains on that side); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 5% of each other (otherwise the one closer to the last rate they agreed on); one alone, or kept when they disagree, is used only within 10% of the last rate used and of the rate in BasicSwap's own offers, when it has dollar offers; with neither, the latest reading within 30 minutes, never older. The reference is the average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. Each source is weighted by its share of the XMR listed within 5% of the sources' plain average, up to 40%; what is over 40% goes to the others by size. With two sources each counts for half, and if any source's listed XMR can't be read all count equally. A source that would count on its own is used only within 10% of the last price that two or more agreed on. The BTC price is worked out the same way from the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
+  return {"timestamp":self.last,"thorchain_pool":next((a.pool for a in self.adapters if isinstance(a,ThorChain)),None),"onion_url":ONION_URL or None,"bridges":bridges,"bridge_latest":(latest.isoformat() if latest else None),"price_read_at":self.price_read_at,"benchmark":{"pair":"XMR/USD","price":self.benchmark,"price_btc":price_btc,"btc_usd":self.btcusd,"fx":self.fx,"bisq_paused":BISQ_PAUSED,"paused_sources":paused_sources(),"conversion":CONVERSION_DISCLOSURE,"sources":[x["provider"] for x in self.contributors if x.get("price") or not self.benchmark],"venue_contributors":self.contributors,"outliers_excluded":self.outliers,"outliers_excluded_btc":self.outliers_btc,"p2p_market":self._p2p_market_summary(price_btc),"depth":depth_view(self.contributors,self.quotes,self.benchmark),"methodology":"Each source's price is the midpoint of its best buy and best sell offer (after ignoring offers >50% from the source's middle when >=3 remain, and on order books offers <0.5 XMR when >=2 larger remain, and offers <0.1 XMR when any larger remains on that side); where a source lists only sell offers, the average of its two lowest sell offers is used (ignoring <0.005 BTC max-swap makers when >=2 larger exist). When BasicSwap's book is more than 10% wide or has no buy offers, the average of its two lowest sell offers is used instead. BasicSwap's USD price is the median of its XMR/BTC reading (converted) and its USDT0 (Stable) and USDC (Arc) books (each stablecoin = $1; a book counts with >=2 offers per side and best buy/sell <=10% apart, and with >=3 per side when BasicSwap also has an XMR/BTC reading; books >15% from their median dropped), each book counting equally; its BTC price is its XMR/BTC reading only. BTC prices are converted to USD with a BTC/USD rate from offers on decentralized markets: Haveno's implied rate (its USD price / its BTC price) and Bisq's BTC/USD offers from the site's own Bisq node (middle of the median buy and median sell, ignoring offers >50% from the book's middle when >=3 remain and offers <0.005 BTC when >=3 larger remain on that side), each the median of its last 10 minutes, averaged when within 5% of each other (otherwise the one closer to the last rate they agreed on); one alone, or kept when they disagree, is used only within 10% of the last rate used and of the rate in BasicSwap's own offers, when it has dollar offers; with neither, the latest reading within 30 minutes, never older. The reference is the average of the reporting sources' prices, after leaving out any source more than 5% from the median when three or more report. Each source is weighted by its share of the XMR listed within 5% of the sources' plain average, up to 40%; what is over 40% goes to the others by size. With two sources each counts for half, and if any source's listed XMR can't be read all count equally. A source that would count on its own is used only within 10% of the last price that two or more agreed on. The BTC price is worked out the same way from the sources' own BTC prices, with no conversion.","tracked_venues":sorted({str(x.get("provider")) for x in self.quotes if x.get("status")=="ok"})},"quotes":[public_quote(x) for x in self.quotes]}
 async def backfill():
  # Fallback /history series from the Bisq trade-history candles (no exchange prices).
  try:

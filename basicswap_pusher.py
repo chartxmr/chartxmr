@@ -240,7 +240,7 @@ def book_liquidity(levels: list[tuple[str, float, float]], mid: float | None, ba
 # XMR in each BUCKET_STEP_PCT slice of distance from this book's middle, out to BUCKET_COUNT slices, per side. Index 0 holds offers 0-0.25% from the
 # middle, index 1 0.25-0.5%, and so on; offers further out are not counted here. bid_over_buckets and ask_over_buckets hold buys above the middle and
 # sells below it, so an overlapping offer keeps its real place. Also each side's best price as an offset from the middle (offers >=
-# MIN_OFFER_XMR when at least two exist on that side, else all). Totals only; the one highest buy and lowest sell are sent by top_offers(). No price math.
+# MIN_OFFER_XMR when at least two exist on that side, else all). Only these totals are sent, never single offers. No price math.
 BUCKET_STEP_PCT = 0.25
 BUCKET_COUNT = 48
 
@@ -276,31 +276,6 @@ def depth_buckets(levels: list[tuple[str, float, float]], mid: float) -> dict[st
         if pool:
             out[key] = round(pick(pool), 6)
     return out
-
-
-# The highest buy and the lowest sell offer of a source, sent on their own next to the totals: only price and XMR amount, nothing about who posted it.
-# BTC and US dollar offers only (stablecoins and other currencies are left out), TOP_MIN_XMR or more, and within TOP_NEAR of the source's own price.
-TOP_MIN_XMR = 1.0
-TOP_NEAR = 0.05
-
-
-def top_offers(markets: dict[str, tuple[list[tuple[str, float, float | None]], float | None]]) -> dict[str, dict[str, list[float]]]:
-    """{"BTC": {"buy": [price, XMR], "sell": [price, XMR]}, ...} from {currency: (levels, the source's own price in it)}. Display only, no price math."""
-    out: dict[str, dict[str, list[float]]] = {}
-    for code, (levels, own) in markets.items():
-        if not own or own <= 0:
-            continue
-        for side in ("buy", "sell"):
-            good = [(p, a) for s, p, a in levels if s == side and p and a and a >= TOP_MIN_XMR and abs(p / own - 1) <= TOP_NEAR]
-            if good:  # at the same price, the larger one
-                p, a = max(good) if side == "buy" else min(good, key=lambda o: (o[0], -o[1]))
-                out.setdefault(code, {})[side] = [round(p, 8), round(a, 4)]
-    return out
-
-
-def with_top(liq: dict[str, Any] | None, markets: dict[str, tuple[list[tuple[str, float, float | None]], float | None]]) -> dict[str, Any] | None:
-    top = top_offers(markets) if liq else None
-    return {**liq, "top": top} if liq and top else liq
 
 
 def merge_depth(combined: dict[str, Any], liq: dict[str, Any]) -> None:
@@ -483,9 +458,6 @@ def with_dollar_books(snapshot: dict[str, Any] | None, books: dict[str, dict[str
     out = dict(snapshot)
     out["dollar_books"] = slim
     out["liquidity"] = merge_liquidity([snapshot.get("liquidity")] + [b["liquidity"] for b in books.values()])
-    top = (snapshot.get("liquidity") or {}).get("top")  # the XMR/BTC book's; stablecoin offers are not shown there
-    if top and out["liquidity"]:
-        out["liquidity"]["top"] = top
     return out
 
 
@@ -545,7 +517,7 @@ def normalize(payload: Any) -> tuple[dict[str, Any] | None, int, int]:
             "price_basis": basis,
             "matched_offers": matched,
             "parsed_price_count": len(rates),
-            "liquidity": with_top(book_liquidity(liq_levels, mid, "offer amounts (local node)"), {"BTC": (liq_levels, mid)}),
+            "liquidity": book_liquidity(liq_levels, mid, "offer amounts (local node)"),
         },
         matched,
         len(rates),
@@ -657,7 +629,7 @@ def normalize_eigenwallet(payload: Any) -> tuple[dict[str, Any] | None, int, int
     ask_price = sum(lows) / len(lows)
     if not (0 < ask_price < 100):
         return None, len(mainnet), len(prices)
-    liquidity = with_top(book_liquidity(kept_levels, ask_price, "maker max swap size (stated)"), {"BTC": (kept_levels, ask_price)})
+    liquidity = book_liquidity(kept_levels, ask_price, "maker max swap size (stated)")
 
     return (
         {
@@ -1290,9 +1262,6 @@ def normalize_haveno_book(offers_by_currency: dict[str, list[dict[str, Any]]]) -
     if combined:
         combined = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in combined.items()}
         combined["basis"] = "offer amounts (local Haveno daemon)"
-        btc_mid = next((s["btc_per_xmr"] for s in snapshots if s["pair"] == "XMR/BTC"), None)
-        combined = with_top(combined, {"USD": (haveno_book.offer_levels(offers_by_currency.get("USD") or [], "USD"), dollar_price),
-                                       "BTC": (btc_levels, btc_mid)})
         for snap in snapshots:
             snap["liquidity"] = combined
     return snapshots
@@ -1421,7 +1390,7 @@ def normalize_bisq(payload: Any) -> dict[str, Any] | None:
 
     far_buys, far_sells, _ = without_far_offers(buy_offers, sell_offers)
     liq_levels = [("buy", p, a) for p, a in far_buys if a] + [("sell", p, a) for p, a in far_sells if a]
-    liquidity = with_top(book_liquidity(liq_levels, (bid + ask) / 2, "offer amounts (public book)"), {"BTC": (liq_levels, (bid + ask) / 2)})
+    liquidity = book_liquidity(liq_levels, (bid + ask) / 2, "offer amounts (public book)")
     return {
         "source": "Bisq",
         "pair": "XMR/BTC",
