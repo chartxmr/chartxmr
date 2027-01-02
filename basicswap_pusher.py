@@ -1002,16 +1002,19 @@ def fiat_usd_rates(client: httpx.Client) -> dict[str, float]:
 
 
 def site_btc_usd(client: httpx.Client) -> float | None:
-    """This site's own BTC/USD rate, from its public price API. Asked only when a book can't be placed without it, at most every 5 minutes."""
+    """This site's own BTC/USD rate, from the address its chart reads. Asked only when a book can't be placed without it, at most every 5 minutes."""
     now = time.time()
     if now >= SITE_RATE["next"]:
         SITE_RATE["next"] = now + SITE_RATE_EVERY
         try:
-            resp = client.get(f"{SITE_URL}/api/v1/price?accept_terms=yes")
+            resp = client.get(f"{SITE_URL}/quotes")
             resp.raise_for_status()
             data = resp.json()
-            usd, btc = number(data.get("usd")), number(data.get("btc"))
-            if usd and btc and 1000 < usd / btc < 10_000_000:
+            bench = data.get("benchmark") or {}
+            usd, btc = number(bench.get("price")), number(bench.get("price_btc"))
+            read_at = datetime.fromisoformat(str(data.get("price_read_at")).replace("Z", "+00:00"))
+            fresh = (datetime.now(timezone.utc) - read_at).total_seconds() <= 600
+            if fresh and usd and btc and 1000 < usd / btc < 10_000_000:
                 SITE_RATE.update(at=now, rate=usd / btc)
         except Exception as exc:
             log(f"site BTC/USD rate unavailable ({type(exc).__name__})")

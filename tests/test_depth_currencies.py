@@ -19,7 +19,7 @@ def two_sided(bid, ask, xmr=1):
 
 
 class Client:
-    """Answers the ECB, the site's own price API and BasicSwap."""
+    """Answers the ECB, the site's own chart address and BasicSwap."""
 
     def __init__(self, rows=(), ecb=ECB_XML, price=(400.0, 0.008)):
         self.rows, self.ecb, self.price, self.asked = list(rows), ecb, price, []
@@ -30,7 +30,8 @@ class Client:
             if self.ecb is None:
                 raise RuntimeError("down")
             return Answer(self.ecb)
-        return Answer({"usd": self.price[0], "btc": self.price[1]})
+        read_at = bp.datetime.now(bp.timezone.utc).isoformat()
+        return Answer({"price_read_at": read_at, "benchmark": {"price": self.price[0], "price_btc": self.price[1]}})
 
     def post(self, url, json=None, **_):
         self.asked.append(json)
@@ -177,3 +178,19 @@ def test_senders_never_look_at_who_posted_an_offer():
         text = (root / name).read_text()
         for field in ("owner_node_address", "ownerNodeAddress", "pub_key_ring", "addr_from", "makerNodeAddress"):
             assert field not in text, (name, field)
+
+
+def test_site_rate_comes_from_the_chart_address_and_only_while_fresh():
+    class Site:
+        def __init__(self, read_at):
+            self.read_at, self.asked = read_at, []
+
+        def get(self, url):
+            self.asked.append(url)
+            return Answer({"price_read_at": self.read_at, "benchmark": {"price": 400.0, "price_btc": 0.008}})
+
+    site = Site(bp.datetime.now(bp.timezone.utc).isoformat())
+    assert bp.site_btc_usd(site) == pytest.approx(50000)
+    assert site.asked == [bp.SITE_URL + "/quotes"]
+    bp.SITE_RATE.update(next=0.0, at=0.0, rate=None)
+    assert bp.site_btc_usd(Site("2020-01-01T00:00:00+00:00")) is None
