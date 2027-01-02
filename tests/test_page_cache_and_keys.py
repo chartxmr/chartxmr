@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 client = TestClient(app.app, follow_redirects=False, base_url="https://www.chartxmr.com")
 
 
-@pytest.mark.parametrize("path", ["/", "/terms", "/privacy", "/developers", "/api-terms", "/embed", "/pages.css", "/favicon.ico", "/link-card.png", "/fonts/Geist-Variable.woff2"])
+@pytest.mark.parametrize("path", ["/", "/terms", "/privacy", "/pages.css", "/favicon.ico", "/link-card.png", "/fonts/Geist-Variable.woff2"])
 def test_fixed_pages_are_kept_by_the_cdn(path):
     r = client.get(path)
     assert r.status_code == 200
@@ -151,10 +151,10 @@ def test_saved_readings_are_fetched_together(monkeypatch):
 
 
 def test_every_text_page_leads_back_to_the_chart_and_to_the_others():
-    for path in ("/developers", "/terms", "/privacy", "/api-terms"):
+    for path in ("/terms", "/privacy"):
         nav = client.get(path).text.split("<nav>")[1].split("</nav>")[0]
         assert nav.startswith('<a class="home" href="/"') and 'class="bk"' in nav
-        assert [h for h in ("/developers", "/terms", "/privacy") if f'<a href="{h}"' in nav] == ["/developers", "/terms", "/privacy"], path
+        assert [h for h in ("/terms", "/privacy") if f'<a href="{h}"' in nav] == ["/terms", "/privacy"], path
 
 
 def test_a_page_header_change_does_not_ask_visitors_to_agree_again(monkeypatch, tmp_path):
@@ -189,3 +189,9 @@ def test_a_not_ready_answer_from_quotes_is_never_kept(monkeypatch):
     monkeypatch.setattr(app, "refresh_if", nothing)
     r = client.get("/quotes")
     assert r.status_code == 503 and r.headers["cache-control"] == "no-store"
+
+
+def test_the_price_api_and_embedded_chart_are_gone():
+    for path in ("/api/v1/price?accept_terms=yes", "/api/v1/status", "/api/v1/openapi.json", "/embed", "/developers", "/api-terms"):
+        r = client.get(path)
+        assert r.status_code == 404 and "access-control-allow-origin" not in r.headers, path

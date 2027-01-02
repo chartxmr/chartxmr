@@ -22,16 +22,13 @@ def served(monkeypatch, key, ttl, expired_for):
 
 
 def test_old_data_is_not_repeated_forever(monkeypatch):
-    price = "/api/v1/price?accept_terms=yes"
-    assert served(monkeypatch, price, 15.0, 30) == 200
-    assert served(monkeypatch, price, 15.0, 90) == 502
     assert served(monkeypatch, "/quotes", 15.0, 300) == 200
     assert served(monkeypatch, "/quotes", 15.0, 700) == 502
     assert served(monkeypatch, "/static/x.png", proxy.STATIC_TTL, 90000) == 200
 
 
-@pytest.mark.parametrize("price,field", [("/api/v1/price?accept_terms=yes", "updated_at"), ("/quotes", "price_read_at")])
-def test_a_price_over_ten_minutes_old_is_never_repeated(monkeypatch, price, field):
+def test_a_price_over_ten_minutes_old_is_never_repeated(monkeypatch):
+    price, field = "/quotes", "price_read_at"
     import json
     from datetime import datetime, timedelta, timezone
 

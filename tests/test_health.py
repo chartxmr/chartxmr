@@ -1,13 +1,11 @@
-"""Health, the API status address and the record of times without a price."""
+"""Health, and the version of the price method."""
 import asyncio
 import hashlib
 import inspect
-import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-import httpx
 from fastapi.testclient import TestClient
 
 import app
@@ -26,64 +24,16 @@ def agg(prices, age=20):
 
 def client(monkeypatch, a):
     monkeypatch.setattr(app, "A", a); monkeypatch.setattr(app, "quotes_stale", lambda: False)
-    monkeypatch.setitem(app.API_OUTAGES, "rows", None)
     return TestClient(app.app)
 
 
-def test_health_fails_when_the_api_has_no_price(monkeypatch):
+def test_health_fails_without_two_agreeing_sources(monkeypatch):
     ok = client(monkeypatch, agg({"Bisq": 400, "Haveno": 402})).get("/health")
     assert ok.status_code == 200 and ok.json()["status"] == "ok" and ok.json()["sources"] == 2
-    # One source still reports, so there is data, but the price API gives no price.
+    # One source still reports, so there is data, but there is no agreed price.
     one = client(monkeypatch, agg({"Bisq": 400})).get("/health")
     assert one.status_code == 503 and one.json()["status"] == "no_price" and one.json()["price"] is False
     assert client(monkeypatch, agg({"Bisq": 400, "Haveno": 402}, age=400)).get("/health").json()["status"] == "stale"
-
-
-def test_status_says_how_healthy_the_price_is_without_showing_it(monkeypatch):
-    r = client(monkeypatch, agg({"Bisq": 400, "Haveno": 402, "Eigenwallet": 404})).get("/api/v1/status")
-    b = r.json()
-    assert r.status_code == 200 and b["status"] == "ok" and b["price_available"] == {"usd": True, "btc": True}
-    assert b["sources"] == {"in_price": 3, "total": 4} and 0 <= b["age_seconds"] < 60 and b["max_age_seconds"] == 600
-    assert r.headers["access-control-allow-origin"] == "*" and "s-maxage=15" in r.headers["cache-control"]
-    assert "402" not in r.text and "Bisq" not in r.text  # no price and no source by name
-    none = client(monkeypatch, agg({"Bisq": 400})).get("/api/v1/status")
-    assert none.status_code == 200 and none.json()["status"] == "no_price" and none.json()["updated_at"] is None
-    assert client(monkeypatch, agg({})).options("/api/v1/status").status_code == 204
-
-
-def database(monkeypatch, last_agreed, saved):
-    monkeypatch.setattr(app.s, "supabase_url", "https://db.test"); monkeypatch.setattr(app.s, "supabase_service_role_key", "k")
-
-    def answer(req):
-        if req.method == "POST":
-            saved.append(json.loads(req.content)); return httpx.Response(201)
-        if "xmr_api_outages" in req.url.path:
-            return httpx.Response(200, json=[{"started_at": "2026-12-24T10:00:00+00:00", "ended_at": "2026-12-24T10:12:30+00:00"}])
-        usd = req.url.params["select"].endswith("agreed_usd") and last_agreed
-        return httpx.Response(200, json=[{"observed_at": last_agreed.isoformat(), "agreed": "400"}] if usd else [])
-    monkeypatch.setattr(app, "C", httpx.AsyncClient(transport=httpx.MockTransport(answer)))
-
-
-def test_a_stretch_without_a_price_is_saved_when_it_ends(monkeypatch):
-    now = datetime.now(timezone.utc).replace(microsecond=0); saved = []
-    database(monkeypatch, now - timedelta(minutes=35), saved)
-    asyncio.run(app.note_price_back((now - timedelta(minutes=50)).timestamp(), now.isoformat()))
-    # The last price stays valid for 10 minutes, so 25 of the 35 minutes were without one.
-    assert saved == [{"started_at": app._iso_z(now - timedelta(minutes=25)), "ended_at": app._iso_z(now)}]
-
-
-def test_nothing_is_saved_while_all_is_well(monkeypatch):
-    now = datetime.now(timezone.utc); saved = []
-    database(monkeypatch, now - timedelta(minutes=2), saved)
-    asyncio.run(app.note_price_back((now - timedelta(seconds=40)).timestamp(), now.isoformat()))
-    asyncio.run(app.note_price_back(None, now.isoformat()))  # a new server: another one had a price 2 minutes ago
-    assert saved == []
-
-
-def test_past_stretches_are_listed(monkeypatch):
-    database(monkeypatch, datetime.now(timezone.utc), [])
-    monkeypatch.setitem(app.API_OUTAGES, "rows", None)
-    assert asyncio.run(app.api_outages()) == [{"from": "2026-12-24T10:00:00Z", "to": "2026-12-24T10:12:30Z", "minutes": 12}]
 
 
 # Everything that decides the price from what the sources list. A change here changes the method, so METHOD_VERSION must change with it: set it to the

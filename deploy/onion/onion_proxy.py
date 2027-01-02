@@ -5,8 +5,7 @@
 
 Binds strictly to 127.0.0.1:8088 behind Tor's HiddenServicePort 80.
 Security & DoS properties:
-  * GET and HEAD only (405 on everything else, except the OPTIONS question a browser asks
-    before it reads the public price API; no other /api/ path is reachable).
+  * GET and HEAD only (405 on everything else; no /api/ path is reachable).
   * Strict exact path allowlist + canonicalized query parameters so random query
     strings over Tor can never bust the cache (every possible copy fits in MAX_COPIES).
   * Single-flight lock per cache key + short in-memory TTLs so a Tor flood
@@ -53,12 +52,6 @@ ALLOWED_PATHS: dict[str, float] = {
     "/status.json": 30.0,
     "/depth/history": 300.0,
     "/terms": PAGE_TTL,
-    "/developers": PAGE_TTL,
-    "/api-terms": PAGE_TTL,
-    "/embed": PAGE_TTL,
-    "/api/v1/price": 15.0,
-    "/api/v1/status": 15.0,
-    "/api/v1/openapi.json": STATIC_TTL,
     "/privacy": PAGE_TTL,
     "/pages.css": STATIC_TTL,
     "/robots.txt": STATIC_TTL,
@@ -92,25 +85,10 @@ BASE_HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
     "X-Permitted-Cross-Domain-Policies": "none",
 }
-# As on the site itself: the embeddable chart may be framed by other sites and the public price API read by them. Nothing else may.
-OPEN_API_PATHS = ("/api/v1/price", "/api/v1/status", "/api/v1/openapi.json")
-PREFLIGHT = {"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS", "Access-Control-Allow-Headers": "*", "Access-Control-Max-Age": "86400"}
 
 
-def base_headers(path: str) -> dict[str, str]:
-    headers = dict(BASE_HEADERS)
-    if path == "/embed":
-        del headers["X-Frame-Options"]
-    if path in ("/embed", "/logo-mark.png", *OPEN_API_PATHS):
-        headers["Cross-Origin-Resource-Policy"] = "cross-origin"
-    if path in OPEN_API_PATHS:
-        headers["Access-Control-Allow-Origin"] = "*"
-    return headers
-
-
-EMBED_OPTIONS = {'unit': ('usd', 'btc', 'eur', 'aud', 'brl', 'cad', 'chf', 'cny', 'czk', 'dkk', 'gbp', 'hkd', 'huf', 'idr', 'ils', 'inr', 'isk', 'jpy', 'krw', 'mxn',
-                          'myr', 'nok', 'nzd', 'php', 'pln', 'ron', 'sek', 'sgd', 'thb', 'try', 'zar'),
-                 'tf': ('1d', '1m', '1w', '1y', '3m'), 'style': ('bars', 'candles')}
+CHART_UNITS = ('usd', 'btc', 'eur', 'aud', 'brl', 'cad', 'chf', 'cny', 'czk', 'dkk', 'gbp', 'hkd', 'huf', 'idr', 'ils', 'inr', 'isk', 'jpy', 'krw', 'mxn',
+                          'myr', 'nok', 'nzd', 'php', 'pln', 'ron', 'sek', 'sgd', 'thb', 'try', 'zar')
 
 MAX_THREADS = 48
 MAX_COPIES = 128
@@ -132,11 +110,8 @@ def canonical_target(raw_target: str) -> tuple[str, float] | None:
     qs = parse_qs(parts.query, keep_blank_values=False)
     if path == "/candles":
         unit = (qs.get("unit") or ["usd"])[0].lower()
-        unit = unit if unit in EMBED_OPTIONS["unit"] else "usd"
+        unit = unit if unit in CHART_UNITS else "usd"
         return f"/candles?limit=10000&unit={unit}", ttl
-    if path in ("/api/v1/price", "/embed") and qs.get("accept_terms") == ["yes"]:
-        # The embed page is the same for every option: its script reads them from the visitor's own address. One copy serves them all.
-        return f"{path}?accept_terms=yes", ttl
     return path, ttl
 
 
@@ -151,10 +126,10 @@ def _key_lock(key: str) -> threading.Lock:
 
 def _price_too_old(key: str, body: bytes) -> bool:
     # The gateway never repeats a price whose own reading time is over 10 minutes old.
-    if not key.startswith(("/api/v1/price", "/quotes")):
+    if not key.startswith("/quotes"):
         return False
     try:
-        at = json.loads(body).get("price_read_at" if key.startswith("/quotes") else "updated_at")
+        at = json.loads(body).get("price_read_at")
         if not at:
             return False
         return time.time() - datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp() > 600
@@ -182,7 +157,7 @@ def fetch_cached(key: str, ttl: float) -> tuple[int, dict[str, str], bytes]:
             resp = _CLIENT.get(UPSTREAM_URL + key)
         except Exception:
             # Serve stale entry briefly if upstream had a transient hiccup.
-            limit = float("inf") if ttl >= STATIC_TTL else 60.0 if key.startswith("/api/v1/price") else 600.0
+            limit = float("inf") if ttl >= STATIC_TTL else 600.0
             if hit and time.monotonic() - hit[0] <= limit and not _price_too_old(key, hit[3]):
                 return hit[1], hit[2], hit[3]
             body = b'{"detail":"Upstream temporarily unavailable"}'
@@ -241,7 +216,7 @@ class OnionGatewayHandler(BaseHTTPRequestHandler):
         key, ttl = resolved
         status, headers, body = fetch_cached(key, ttl)
         self.send_response(status)
-        for k, v in base_headers(key.partition("?")[0]).items():
+        for k, v in BASE_HEADERS.items():
             self.send_header(k, v)
         for k, v in headers.items():
             self.send_header(k, v)
@@ -261,16 +236,7 @@ class OnionGatewayHandler(BaseHTTPRequestHandler):
 
     do_PUT = do_DELETE = do_PATCH = do_POST
 
-    def do_OPTIONS(self) -> None:  # noqa: N802
-        resolved = canonical_target(self.path)
-        path = resolved[0].partition("?")[0] if resolved else ""
-        if path not in OPEN_API_PATHS:
-            self._reject(405, b"Method not allowed (read-only mirror)\n")
-            return
-        self.send_response(204)
-        for k, v in {**base_headers(path), **PREFLIGHT}.items():
-            self.send_header(k, v)
-        self.end_headers()
+    do_OPTIONS = do_POST
 
 
 class BoundedServer(ThreadingHTTPServer):

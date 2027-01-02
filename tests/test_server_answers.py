@@ -45,7 +45,7 @@ def test_a_broken_number_from_a_sender_never_reaches_the_price_page(monkeypatch,
     assert r.status_code == 400  # a price that is no number is still refused
 
 
-@pytest.mark.parametrize("path", ["/terms", "/privacy", "/developers", "/api-terms", "/robots.txt", "/", "/favicon.ico", "/pages.css"])
+@pytest.mark.parametrize("path", ["/terms", "/privacy", "/robots.txt", "/", "/favicon.ico", "/pages.css"])
 def test_header_only_requests_get_the_same_answer_and_are_never_kept_as_the_page(path):
     page, head = client.get(path), client.head(path)
     assert page.status_code == head.status_code == 200

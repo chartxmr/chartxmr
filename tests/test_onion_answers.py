@@ -54,36 +54,15 @@ def ask(server, method, path):
 OPEN = ("access-control-allow-origin", "cross-origin-resource-policy", "x-frame-options")
 
 
-@pytest.mark.parametrize("path", ["/", "/terms", "/logo-mark.png", "/embed?accept_terms=yes", "/api/v1/openapi.json"])
+@pytest.mark.parametrize("path", ["/", "/terms", "/logo-mark.png"])
 def test_framing_and_reading_from_other_sites_match_the_site(gateway, path):
     here, there = ask(gateway, "GET", path)[1], site.get(path).headers
     assert {k: here.get(k) for k in OPEN} == {k: there.get(k) for k in OPEN}
 
 
-def test_a_browser_may_ask_before_reading_the_price(gateway):
-    names = ("access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-max-age")
-    for path in ("/api/v1/price", "/api/v1/status"):
-        code, here = ask(gateway, "OPTIONS", path)
-        there = site.options(path)
-        assert code == there.status_code == 204
-        assert {k: here.get(k) for k in names} == {k: there.headers.get(k) for k in names}
-    assert ask(gateway, "OPTIONS", "/quotes")[0] == 405 and ask(gateway, "POST", "/api/v1/price")[0] == 405
-    assert gateway.upstream.asked == []
-
-
-def test_embed_options_share_one_copy_and_other_copies_stay(gateway):
-    ask(gateway, "GET", "/terms")
-    for unit in proxy.EMBED_OPTIONS["unit"]:
-        for tf in proxy.EMBED_OPTIONS["tf"]:
-            ask(gateway, "GET", f"/embed?accept_terms=yes&unit={unit}&tf={tf}")
-    ask(gateway, "GET", "/terms")
-    assert gateway.upstream.asked == ["/terms", "/embed?accept_terms=yes"]
-
-
 def test_every_possible_copy_fits():
     keys = {proxy.canonical_target(p)[0] for p in proxy.ALLOWED_PATHS}
-    keys |= {proxy.canonical_target(f"/candles?unit={u}")[0] for u in proxy.EMBED_OPTIONS["unit"]}
-    keys |= {proxy.canonical_target(p + "?accept_terms=yes")[0] for p in ("/embed", "/api/v1/price")}
+    keys |= {proxy.canonical_target(f"/candles?unit={u}")[0] for u in proxy.CHART_UNITS}
     assert len(keys) <= proxy.MAX_COPIES
 
 
@@ -95,3 +74,9 @@ def test_a_dropped_connection_leaves_no_trace(gateway, capfd):
         s.close()
     time.sleep(.3)
     assert capfd.readouterr() == ("", "")
+
+
+def test_the_mirror_is_read_only(gateway):
+    for method in ("OPTIONS", "POST"):
+        assert ask(gateway, method, "/quotes")[0] == 405
+    assert gateway.upstream.asked == []

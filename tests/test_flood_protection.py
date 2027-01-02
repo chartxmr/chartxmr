@@ -16,8 +16,6 @@ client = TestClient(app.app, follow_redirects=False, base_url="https://www.chart
     ("/?x=1", "/"), ("/?utm_source=a&fbclid=b", "/"), ("/quotes?_=17", "/quotes"), ("/status.json?a", "/status.json"),
     ("/candles?x=1", "/candles?limit=10000"), ("/candles?limit=37", "/candles?limit=10000"), ("/candles?unit=BTC&z=1", "/candles?limit=10000&unit=btc"),
     ("/pages.css?v=123", "/pages.css"), ("/fonts/Geist-Variable.woff2?x=1", "/fonts/Geist-Variable.woff2"), ("/api/thorchain/xmr-pool?x=1", "/api/thorchain/xmr-pool"),
-    ("/embed?accept_terms=yes&junk=1", "/embed?accept_terms=yes"), ("/embed?accept_terms=yes&accept_terms=no", "/embed?accept_terms=no"),
-    ("/embed?accept_terms=yes&unit=btc&unit=usd&tf=9z", "/embed?accept_terms=yes&unit=btc"),
 ])
 def test_junk_is_sent_to_the_plain_address(asked, plain):
     r = client.get(asked)
@@ -25,7 +23,7 @@ def test_junk_is_sent_to_the_plain_address(asked, plain):
     assert app.clean_query(*(plain + "?").split("?")[:2]) == (plain + "?").split("?")[1], "a plain address must not redirect again"
 
 
-@pytest.mark.parametrize("path", ["/embed?accept_terms=yes&unit=btc&tf=1w&style=candles", "/embed?unit=BTC&accept_terms=yes", "/pages.css?v=8", "/favicon.ico?v=14", "/api/v1/price?accept_terms=yes&_=5"])
+@pytest.mark.parametrize("path", ["/pages.css?v=8", "/favicon.ico?v=14"])
 def test_real_addresses_are_untouched(path):
     assert client.get(path).status_code != 308
 

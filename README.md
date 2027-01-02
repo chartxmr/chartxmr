@@ -10,25 +10,6 @@ ChartXMR takes no prices directly from centralized exchanges. The offers it read
 
 No ads, no tracking, no accounts, and nothing loaded from other sites. [`/lite`](https://www.chartxmr.com/lite) works without JavaScript, for Tor Browser's Safest setting. The site is paid for by its maintainer and optional donations. No sponsorships, promotions or paid listings. Donations are the only money this site takes, and they never affect the price or which sources are included.
 
-## Use it on your site
-Free for any website, wallet or app, with no key and no sign-up. Full documentation: [chartxmr.com/developers](https://www.chartxmr.com/developers).
-
-Both need `accept_terms=yes`, which means you have read and agree to all of the [API Terms](https://www.chartxmr.com/api-terms).
-
-**Price API** (averaged USD and BTC price, plus 29 ECB-converted currencies):
-
-```sh
-curl "https://www.chartxmr.com/api/v1/price?accept_terms=yes"
-```
-
-**Embeddable chart:**
-
-```html
-<iframe src="https://www.chartxmr.com/embed?accept_terms=yes" title="Monero price chart by ChartXMR" width="100%" height="420" style="border:0" loading="lazy"></iframe>
-```
-
-It is a reference price, not one anyone has agreed to trade at. Credit ChartXMR with a link. Whoever uses it is responsible for that use, and ChartXMR is not liable for it.
-
 This project is built with the help of AI coding tools. The maintainer directs the work and decides what is published, and the price rules are covered by automated tests.
 
 ## Scope
@@ -79,7 +60,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - **Per venue:** the midpoint of best bid and best sell, used only with a two-sided book (up to 5% overlap tolerated, where the best buy is above the best sell; best buy and best sell at most 10% apart, the same limit for BasicSwap, Bisq and each Haveno market). When BasicSwap's best buy and best sell are more than 10% apart, or it has no buys, its price is the average of its two lowest sell offers, so it stays in. BasicSwap's USD price also counts its XMR/USDT0 (Stable) and XMR/USDC (Arc) books (BasicSwap 0.19.4+), each stablecoin = $1, by the Haveno dollar-market rule: a book needs ≥2 offers per side (≥3 per side when BasicSwap also has an XMR/BTC reading) and best buy/sell ≤10% apart, books >15% from the median of BasicSwap's books are dropped, and its USD price is the median of the rest (XMR/BTC converted with the BTC/USD rate counts as one book; two books → their average). Its BTC price is its XMR/BTC reading only; with no usable XMR/BTC book it reports USD only. Eigenwallet lists only asks, so it uses the average of its two lowest maker asks, ignoring dust-size makers (< 0.005 BTC max swap when ≥2 larger makers exist). Makers quoting a max swap of 0 (no XMR available) or running a version below 5.0.0 (which Eigenwallet's own app treats as incompatible) are left out entirely. All four sources ignore offers more than 50% from that source's middle (when ≥3 offers remain); Bisq, Haveno and BasicSwap also ignore offers under 0.5 XMR (when ≥2 larger offers remain on that side), and an offer under 0.1 XMR never counts while a larger one is on its side.
 - **THORChain:** read on the site's server from a public THORNode (`THORNODE_URL`, comma-separated fallbacks; default Liquify gateway, then thornode.thorchain.network, then api.redacted.money). Its XMR pool joins the price only while its status is `Available`, it holds at least 10 XMR (`THORCHAIN_MIN_XMR`), and THORChain reports trading open on both the Monero and Bitcoin chains. Price: XMR/BTC = (pool RUNE ÷ pool XMR) ÷ (BTC pool RUNE ÷ BTC pool BTC), converted to USD with the same BTC/USD rate as the other BTC sources; the 5% outlier check applies like any other source. It is a pool priced partly by arbitrage, not posted offers: once it counts, its part of Market depth is how much XMR the pool can buy or sell before its own price has moved that far. Until it qualifies it has no price here; the source list shows it as "Coming soon", and once there is a pool, how much XMR it holds out of the 10 (`thorchain_pool` in `/quotes`, checked every 15 seconds while the site is in use). `/api/thorchain/xmr-pool` shows its current status.
 - **Outliers:** with three or more venues reporting, a venue more than 5% from the median is left out (checked independently in USD and BTC). If that leaves only one, it counts on its own, by the rule below.
-- **Fewer than three venues:** a median can't show which one is wrong, so the check is the last price that two or more venues agreed on (`checked_sources()` in `app.py`). Two venues up to 5% apart both count; further apart, only the one closer to that price can count. A venue that counts on its own, either way or as the only one left of three or more, must be within 10% of it; otherwise there is no price. With no agreed price on record, one venue alone, or venues that all disagree, give no price. A price set by one venue never becomes the last agreed price, so it can't be walked away from it step by step. USD and BTC are checked separately. The price API (and so the embedded chart's live price) is stricter: it gives a price only when at least two venues count and, with exactly two, only when they are within 5% of each other.
+- **Fewer than three venues:** a median can't show which one is wrong, so the check is the last price that two or more venues agreed on (`checked_sources()` in `app.py`). Two venues up to 5% apart both count; further apart, only the one closer to that price can count. A venue that counts on its own, either way or as the only one left of three or more, must be within 10% of it; otherwise there is no price. With no agreed price on record, one venue alone, or venues that all disagree, give no price. A price set by one venue never becomes the last agreed price, so it can't be walked away from it step by step. USD and BTC are checked separately. The `/health` check is stricter: it reports a price only when at least two venues count and, with exactly two, only when they are within 5% of each other.
 - **A failed read is not a missing venue:** if the server can't read a venue's saved reading, or is paused partway through a round, that round gives no price. The last price stays, with its own time, until the next round.
 - **Reference:** a weighted average of the remaining venues (`weighted_price()` in `app.py`). A venue's weight is its share of all the XMR listed, buy and sell together, within 5% of the venues' plain average. No venue gets more than 40%; what is over goes to the others by size. With two venues each counts for half, and if the listed amount of any venue can't be read, all count equally. The weights are worked out again each time the price is, separately for USD and BTC, and `/quotes` lists them (`weight`, `weight_btc`). Before December 30, 2026 every venue counted equally, and bars saved until then keep that price. A venue with no fresh reading in the last 10 minutes is left out. Saved candles keep the price as recorded, so a day when a venue was down reflects only the venues that were reporting.
 - **Status:** the footer's Status panel shows connected minutes divided by the minutes a source was open, over the last 30 days (UTC, today included; the record starts Dec 6, 2026), for each source and for all of them together (minutes are added up, not percentages). A minute counts when a reading from the last 10 minutes was held. Outages of a source itself are saved in `xmr_source_outages` while they last: RetoSwap's network reports a trading halt, or Eigenwallet's maker list gives no answer, a server error or an empty list to both the node and the site. Earlier ones are listed in `SOURCE_OFFLINE` in `app.py`. Only minutes without a reading inside an outage are left out. Every other gap counts. `/status.json` carries the same figures (`connected`) and the plain record of the last 24 hours, 7 days and 30 days with nothing left out (`windows`).
@@ -114,7 +95,7 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 ## Files
 - `app.py`: FastAPI app with venue adapters, aggregator, daily candles, Supabase persistence, endpoints and security headers.
 - `dashboard.html`: the chart (TradingView Lightweight Charts, served from this site) and About panel.
-- `pages/`: Terms, Privacy, API Terms, API and embed pages.
+- `pages/`: Terms and Privacy pages.
 - `basicswap_pusher.py`, `haveno_book.py`: Pi-side pusher and Haveno gRPC reader (`haveno_grpc/` stubs are generated on the Pi, not committed).
 - **Chart tools (in the browser only):** zones, trend channels, measurements, Fibonacci retracements and extensions (worked out on the log scale), a magnet that places points on wick tips, and moving averages of the closing price at any length from 2 to 1,000 bars, kept separately for each time frame and drawn in blue, from light for the shortest to dark for the longest. They use the bars on screen, never change the price, and stay on the visitor's device.
 - **Depth view:** each source's Pi summary also carries XMR per 0.25% slice of distance from that source's middle, out to 12% (`bid_buckets`/`ask_buckets`), plus its best buy and sell as offsets (offers ≥0.5 XMR when ≥2 exist). Only these totals leave the Pi. Open offers in every currency and of every size are counted, not only the BTC and dollar offers that set the price: government currencies are converted with the European Central Bank's daily reference rates (read by the Pi every 6 hours), and any other coin is placed from the middle of its own offers, so it is left out when it has only buyers or only sellers, or no usable middle. The site lines the slices up against the price in 0.5% rows out to 5%, buys below it and sells above it (a sell below the price or a buy above it goes in the first row) (`benchmark.depth`), for sources in the price, and shows them in the Depth view. Eigenwallet sizes are each maker's largest single swap, which Eigenwallet's maker software limits to the XMR the maker has available ("up to"); they are measured from Eigenwallet's own price (its two lowest asks), since it has no middle. A THORChain pool has no offers: `pool_liquidity()` in `thorchain_watch.py` works out how much XMR it trades per slice from the pool's size. Nothing here feeds the price.
@@ -134,17 +115,12 @@ Each dollar stablecoin counts as $1. "Converted" means multiplied by the BTC/USD
 - `/quotes`: current venue quotes, reference, and spread / open-offer depth summary
 - `/candles?unit=usd|btc|eur|...`: daily candles; a converted unit starts at the bank's first rate for it
 - `/depth/history`: Market depth by day and source, the middle of each day's readings, once 30 days are saved that count offers in every currency (empty until then)
-- `/health`: for uptime monitors. 200 while the price API has a dollar price and a reading under 5 minutes old, otherwise 503
-- `/api/v1/price`: public price feed, the averaged price only (USD, BTC, the dollar price in other currencies, source names, time)
-- `/api/v1/status`: whether the price API has a price, how old it is, how many sources are in it, the version of the method, and past times without a price
-- `/api/v1/openapi.json`: both addresses described for software (OpenAPI 3.1, `pages/openapi.json`)
-- `/embed` (`?unit=usd|btc|eur|...&tf=1d|1w|1m|3m|1y&style=bars|candles`): chart that other sites may embed
-- `/developers`: how to use either one, and what the price is and isn't
+- `/health`: for uptime monitors. 200 while two agreeing sources give a dollar price and a reading under 5 minutes old, otherwise 503
 - `/terms`, `/privacy`
 - `/api/backup`, `/api/backup/{table}/{month}`: the permanent tables, for the backup script only (needs the ingest key)
 - `POST /api/ingest/{basicswap,eigenwallet,haveno,bisq}`: authenticated Pi ingest (aliases `/api/<venue>/ingest`)
 
-`/api/v1/price` and `/embed` are open to other sites and apps under the API Terms, and `/api/v1/status` to anyone. The other read endpoints exist to run this site's chart and are not offered as a public data feed.
+The read endpoints exist to run this site's chart and are not offered as a public data feed.
 
 ## Configuration
 Cloud (Vercel environment): `BASICSWAP_INGEST_KEY` (long random secret), optional `HAVENO_INGEST_KEY` (a second secret: once set, `/api/ingest/haveno` takes only that one, so the machine that sends Haveno can't send any other source; put the same value in that machine's `HAVENO_INGEST_KEY`, or in its `BASICSWAP_INGEST_KEY` if Haveno is all it sends), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, and optional `ONION_URL` (emits `Onion-Location` on HTML pages for Tor Browser). See [.env.example](.env.example).

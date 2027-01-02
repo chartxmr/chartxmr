@@ -7,7 +7,7 @@ Suggestions and fixes are welcome. The maintainer decides what is merged, and no
 - **No centralized-exchange data**, tracking, analytics, ads or files loaded from other sites. Only totals and summaries leave a node machine, never single offers or maker IDs.
 - **The chart:** never limit or reset its log price scale, autoscale or a saved zoom. Bars and candles only. Nothing moves on its own except the loading state and status dot.
 - **Layout:** desktop and mobile stay the same. Check every visual change at 320, 375, 390, 430, 820 and 1440 px.
-- **Terms, Privacy and API Terms** (`pages/`): a text change needs a new "Effective" date, then `python3 tools/policy_lock.py`.
+- **Terms and Privacy** (`pages/`): a text change needs a new "Effective" date, then `python3 tools/policy_lock.py`.
 - **Keep** `.vercelignore` and the `routes` rules in `vercel.json`, the "Source code" links, and the notices in THIRD_PARTY_NOTICES.md. A page that needs a query option must list it in `clean_query()` (`app.py`).
 - **Comments** explain what the code does and why. Git holds the history, so no dates or names.
 - **Run the tests:** `pip install -r requirements.txt pytest`, then `python3 -m pytest -q`.

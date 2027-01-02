@@ -41,7 +41,7 @@ def test_open_source_notices_stay():
     root = Path(__file__).resolve().parent.parent
     link = "https://github.com/chartxmr/chartxmr"
     assert "GNU AFFERO GENERAL PUBLIC LICENSE" in (root / "LICENSE").read_text()
-    for f in ("dashboard.html", "app.py", "pages/terms.html", "pages/embed.html"):
+    for f in ("dashboard.html", "app.py", "pages/terms.html"):
         assert link in (root / f).read_text(), f
     notices = (root / "THIRD_PARTY_NOTICES.md").read_text()
     assert "Lightweight Charts" in notices and "European Central Bank" in notices
@@ -54,7 +54,7 @@ def test_agree_notice_shows_terms_date():
     assert app.terms_date() == pl.read("terms.html")[0]
 
 
-def test_lite_page_and_price_api_show_when_the_terms_changed(monkeypatch):
+def test_lite_page_shows_when_the_terms_changed(monkeypatch):
     import app
     from fastapi.testclient import TestClient
     monkeypatch.setattr(app, "A", app.Aggregator()); monkeypatch.setattr(app, "quotes_stale", lambda: False)
@@ -62,20 +62,3 @@ def test_lite_page_and_price_api_show_when_the_terms_changed(monkeypatch):
     monkeypatch.setattr(app, "_candles_for", no_bars)
     c = TestClient(app.app)
     assert f'<a href="/terms">Terms</a> (updated {pl.read("terms.html")[0]}).' in c.get("/lite").text
-    day = datetime.strptime(pl.read("api-terms.html")[0], "%B %d, %Y").strftime("%Y-%m-%d")
-    assert c.get("/api/v1/price").json()["terms_updated"] == day  # asks for agreement
-    assert app.PRICE_FEED_FOOTER["terms_updated"] == day  # in every price answer
-    assert json.loads(app.price_feed_unavailable().body)["terms_updated"] == day
-
-
-def test_use_rules_and_currency_line_match_on_both_pages():
-    pages = Path(__file__).resolve().parent.parent / "pages"
-    terms = (pages / "api-terms.html").read_text()
-    dev = (pages / "developers.html").read_text()
-    for rule in ("any lawful website or application", "solely responsible for that use and its results", "use it to automatically execute, settle or liquidate trades, swaps, loans or bets", "use it to set the amount anyone pays or receives", "use it to set the rates or quotes of any exchange, decentralized exchange, swap service or automated market-making bot", "sell access to the price or chart, or build a stored history or competing data feed from it"):
-        assert rule in terms and rule in dev
-    assert "without written permission" not in terms
-    assert "sanctions" in terms and "sanctioned" in dev
-    assert "checkout" not in terms + dev
-    assert "does not hold, receive, send or convert money or Monero for anyone" in terms and "in good faith" in terms
-    assert "converted at the European Central Bank's daily rates" in terms

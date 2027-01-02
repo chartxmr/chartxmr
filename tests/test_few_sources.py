@@ -78,8 +78,8 @@ def site(monkeypatch):
             setattr(a, "pi_" + n.lower(), {"received_at": now, "quote": q} if b else None)
         asyncio.run(a.refresh())
         names = sorted(c["provider"] for c in a.contributors if c["price"])
-        body = app.price_feed_body(a)
-        # The site may show one source; the price API never does.
+        body = app.price_check(a)
+        # The site may show one source; the health check never counts it.
         assert len(body["sources"]) != 1 and (len(names) >= 2 or body["usd"] is None)
         return a.benchmark and round(a.benchmark, 2), a.benchmark_btc, names
     a = app.Aggregator(); a.adapters = []
@@ -116,8 +116,8 @@ def test_every_view_treats_one_left_of_three_the_same_way(site):
 
     def views():
         q = a.payload(); b = q["benchmark"]; page = app._render_lite(q, [], "usd", "1y")
-        return b["price"], b["price_btc"], b["sources"], b["depth"], a.fresh_benchmark, app.price_feed_body(a)["usd"], page
-    # Far apart, the middle one is near the last agreed price: it counts alone on the site, and the price API gives none.
+        return b["price"], b["price_btc"], b["sources"], b["depth"], a.fresh_benchmark, app.price_check(a)["usd"], page
+    # Far apart, the middle one is near the last agreed price: it counts alone on the site, and the health check counts none.
     assert price(a, Bisq=.008, BasicSwap=.008)[0] == 384.0
     assert price(a, Bisq=.008, BasicSwap=.0072, Eigenwallet=.0088) == (384.0, .008, ["Bisq"])
     assert views()[2] == ["Bisq"] and views()[4] == 384.0 and views()[5] is None
@@ -155,11 +155,11 @@ def test_a_failed_lookup_never_shows_an_unconfirmed_price(site, monkeypatch):
 
 def test_the_price_api_needs_two_sources(site):
     a, price = site
-    assert price(a, Bisq=.008, BasicSwap=.0081)[2] == ["BasicSwap", "Bisq"] and app.price_feed_body(a)["usd"] == 386.4
+    assert price(a, Bisq=.008, BasicSwap=.0081)[2] == ["BasicSwap", "Bisq"] and app.price_check(a)["usd"] == 386.4
     assert price(a, Eigenwallet=.00805)[0] == 386.4  # shown on the site
-    body = app.price_feed_body(a)
+    body = app.price_check(a)
     assert body["usd"] is None and body["btc"] is None and body["sources"] == [] and body["updated_at"] is None
     a.agreed.clear()  # nothing on record and the two disagree: the API gives no price
     price(a, Bisq=.008, Eigenwallet=.0048)
-    assert app.price_feed_body(a)["usd"] is None and app.price_feed_body(a)["btc"] is None
-    assert price(a, Bisq=.008, BasicSwap=.0077)[0] and app.price_feed_body(a)["usd"] == 376.8
+    assert app.price_check(a)["usd"] is None and app.price_check(a)["btc"] is None
+    assert price(a, Bisq=.008, BasicSwap=.0077)[0] and app.price_check(a)["usd"] == 376.8

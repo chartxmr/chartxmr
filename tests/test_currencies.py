@@ -12,7 +12,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app
-from test_price_feed import agg
 
 RATES = {"USD": 1.25, "JPY": 200.0, "GBP": 0.85, "CHF": 0.95, "CNY": 8.0, "ISK": 140.0, **{c: 10.0 for c in ("AUD", "BRL", "CAD", "CZK", "DKK", "HKD", "HUF", "IDR", "ILS", "INR", "KRW", "MXN")}}
 FX = {"day": "2026-12-22", "rates": app.fx_per_usd(RATES)}
@@ -44,19 +43,6 @@ def test_the_history_file_is_read_oldest_first():
     rows = app.parse_ecb_history(f.getvalue())
     assert [x["day"] for x in rows] == ["2016-07-04", "2026-12-23"]
     assert "ISK" not in rows[0]["rates"] and rows[1]["rates"]["ISK"] == 140
-
-
-def test_the_api_adds_currencies_and_changes_nothing_else():
-    a = agg(20); now = datetime(2026, 12, 23, 1, tzinfo=timezone.utc); plain = app.price_feed_body(a, now)
-    assert plain["converted"] is None  # no rate: the price itself stays
-    p = a.payload(); p["benchmark"]["fx"] = FX; a.payload = lambda: p
-    b = app.price_feed_body(a, now)
-    assert {k: v for k, v in b.items() if k != "converted"} == {k: v for k, v in plain.items() if k != "converted"}
-    got = b["converted"]
-    assert got["rates_date"] == "2026-12-22" and got["rates_source"] == "European Central Bank"
-    assert got["prices"]["EUR"] == 320.1 and got["prices"]["JPY"] == 64020 and isinstance(got["prices"]["JPY"], int)
-    assert all(isinstance(got["prices"][c], int) == (c in app.FX_WHOLE) for c in got["prices"])
-    assert app.price_feed_body(agg(3600), now)["converted"] is None  # an old price is not converted either
 
 
 def test_old_rates_are_not_used(monkeypatch):
@@ -126,31 +112,6 @@ def test_chart_data_in_another_currency(monkeypatch):
     none = c.get("/candles?unit=jpy")
     assert none.json()["candles"] == [] and none.headers["cache-control"] == "no-store"
     assert c.get("/candles?limit=10000&unit=xyz", follow_redirects=False).headers["location"] == "/candles?limit=10000"
-
-
-def test_every_page_lists_the_same_currencies():
-    pages = app.PAGES_DIR
-    embed = (pages / "embed.html").read_text()
-    assert tuple(re.findall(r"'(\w+)'", re.search(r"pick\('unit',\[(.*?)\]", embed).group(1))) == app.CHART_UNITS
-    assert tuple(re.findall(r"'(\w+)'", re.search(r"whole=\[(.*?)\]", embed).group(1))) == tuple(c.lower() for c in app.FX_WHOLE)
-
-
-def test_the_described_fields_are_the_real_ones():
-    spec = json.loads((app.PAGES_DIR / "openapi.json").read_text()); shapes = spec["components"]["schemas"]
-    p = agg(20).payload(); p["benchmark"]["fx"] = FX
-    price = app.price_feed_body(type("A", (), {"payload": lambda self: p})(), datetime(2026, 12, 23, 1, tzinfo=timezone.utc))
-    assert set(price) == set(shapes["Price"]["required"]) == set(shapes["Price"]["properties"]) - {"error"}
-    assert set(price["converted"]) == set(shapes["Price"]["properties"]["converted"]["properties"])
-    status = app.api_status_body(price, [], 4)
-    assert set(status) == set(shapes["Status"]["required"]) == set(shapes["Status"]["properties"])
-    r = TestClient(app.app).get("/api/v1/openapi.json")
-    assert r.json() == spec and r.headers["access-control-allow-origin"] == "*" and "max-age=0" in r.headers["cache-control"]
-    assert set(spec["paths"]) == set(app.OPEN_API_PATHS) - {app.OPENAPI_PATH}
-
-
-def test_the_developers_page_names_every_currency():
-    text = (app.PAGES_DIR / "developers.html").read_text(); part = text[text.index('id="currencies"'):text.index("How often it updates")]
-    assert set(re.findall(r"\b[A-Z]{3}\b", part)) == set(app.FX_CODES) and f"{len(app.FX_CODES)} other currencies" in text
 
 
 def test_the_chart_offers_the_same_currencies():
